@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="780" viewBox="0 0 1200 780">
+  <!-- Original UI-only print. Reference: the actual game's More Features
+       overlay has broad tilted graphic fragments behind its feature tiles.
+       No character artwork, game logo, screenshot, or lifted typography. -->
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1c1d20"/><stop offset=".58" stop-color="#17181b"/><stop offset="1" stop-color="#222327"/></linearGradient>
+    <pattern id="grain" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(34)"><path d="M0 0v6" stroke="#dadbd8" stroke-opacity=".055" stroke-width="1"/></pattern>
+    <pattern id="dots" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".75" fill="#e2e3dd" opacity=".15"/></pattern>
+    <clipPath id="cut"><rect width="1200" height="780" rx="19"/></clipPath>
+  </defs>
+  <g clip-path="url(#cut)">
+    <rect width="1200" height="780" fill="url(#base)"/>
+    <g transform="rotate(-22 600 390)">
+      <!-- Broad dark ribbons, cut-out geometric forms, cropped at the edges
+           like the menu's printed backdrop instead of a scene illustration. -->
+      <rect x="-280" y="-72" width="1770" height="188" rx="13" fill="#101114"/>
+      <path d="M-160 140h450l80 80-80 80h-450z" fill="#323438"/>
+      <path d="M330 138h226v72H423v92h-93Z" fill="#2a2c30"/>
+      <path d="M548 142h180v160H548Zm49 46v68h83v-68Z" fill="#393b3e" fill-rule="evenodd"/>
+      <path d="M755 138h145l112 165H867Z" fill="#27292d"/>
+      <path d="M1035 136h290v166h-290z" fill="#333539"/>
+      <rect x="-260" y="332" width="1740" height="125" rx="8" fill="#0e0f12"/>
+      <g transform="translate(-65 350)" fill="#34363a">
+        <rect width="80" height="80" rx="12"/><rect x="103" width="80" height="80" rx="12"/><rect x="206" width="80" height="80" rx="12"/>
+        <rect x="352" width="200" height="20" rx="6"/><rect x="352" y="34" width="145" height="13" rx="4"/><rect x="352" y="63" width="223" height="13" rx="4"/>
+      </g>
+      <g transform="translate(600 337)"><circle cx="58" cy="58" r="56" fill="#37393d"/><circle cx="58" cy="58" r="34" fill="#141519"/><circle cx="58" cy="58" r="11" fill="#37393d"/></g>
+      <path d="M739 350h345l35 35-35 45H739Z" fill="#333539"/>
+      <g transform="translate(1030 340)" fill="#27292d"><rect width="22" height="100"/><rect x="32" width="15" height="100"/><rect x="56" width="31" height="100"/><rect x="94" width="10" height="100"/><rect x="111" width="45" height="100"/></g>
+      <path d="M-230 481H214l100 208h-544Z" fill="#303236"/>
+      <path d="M154 483h138l96 207H251Z" fill="#1a1c20"/>
+      <path d="M360 481h300v215H360Zm58 57v100h184V538Z" fill="#303236" fill-rule="evenodd"/>
+      <g transform="translate(700 473)"><circle cx="115" cy="115" r="113" fill="#34363a"/><circle cx="115" cy="115" r="70" fill="#16171a"/><circle cx="115" cy="115" r="29" fill="#303236"/></g>
+      <path d="M964 480h336l-90 215H874Z" fill="#2e3034"/>
+      <rect x="-200" y="715" width="1650" height="84" fill="#0f1013"/>
+      <!-- understated print registration bars -->
+      <path d="M-20 312h124M128 312h34M750 314h405M1030 465h200" stroke="#595b5e" stroke-width="3" opacity=".65"/>
+    </g>
+    <rect width="1200" height="780" fill="url(#grain)"/>
+    <path d="M0 0h380L0 380Z M1200 780H850l350-350Z" fill="url(#dots)" opacity=".7"/>
+  </g>
+</svg>

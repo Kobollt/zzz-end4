@@ -1,0 +1,238 @@
+import QtQuick
+import QtTest
+import "presentation" as P
+import "presentation/GearMask.js" as Gear
+import "presentation/AccessStrings.js" as Lang
+import "presentation/MediaSelection.js" as Media
+
+Item {
+    id: scene
+    width: 1920; height: 1080
+    property string outputDir: ""
+    Component { id: pickerMaker; P.ManualAccentPicker {} }
+    Component {
+        id: fixtureMaker
+        Rectangle {
+            id: fixture
+            color: "#29242b"
+            property alias face: face
+            property alias bar: footer
+            property alias media: media
+            property bool playerPresent: true
+            property string locale: "en_US"
+            property bool withPlayer: true
+            property real unit: Math.min(width/1920,height/1080)
+            gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: "#111219" } GradientStop { position: 1; color: "#6d3530" } }
+            P.AccessFace {
+                id: face
+                anchors.fill: parent
+                languageCode: fixture.locale
+                reservePlayerSpace: fixture.withPlayer
+                count: 0
+                spinTime: 90
+                accent: "#ff8457"
+                username: "Demo"
+                usePhoto: false
+                heading: ""
+                currentTime: new Date(2026,11,26,14,26)
+                equipmentPath: Qt.resolvedUrl("equipment.png")
+            }
+            P.LockMediaCard {
+                id: media
+                visible: fixture.playerPresent && fixture.withPlayer
+                languageCode: fixture.locale
+                unit: fixture.unit
+                accent: "#ff8457"
+                width: Math.min(implicitWidth,fixture.width*.42)
+                height: implicitHeight
+                x: Math.round(fixture.width*.73-width/2)
+                y: Math.round((fixture.height-height)/2)
+                identity: "mpv"
+                title: fixture.locale==="ru_RU" ? "Синтетический пример" : "Synthetic example"
+                artist: ""
+                playing: false
+                canPrevious: true; canToggle: true; canNext: false
+            }
+            P.SessionBar { id: footer; languageCode: fixture.locale; accent: "#ff8457"; layoutCode: "US"; wallpaperSource: Qt.resolvedUrl("presentation/media-preview-cover.svg") }
+        }
+    }
+    TestCase {
+        name: "AccessPresentation"
+        when: windowShown
+        function shownPositions(face) {
+            let positions=[]
+            for(let i=0;i<6;i++) {
+                const b=findChild(face,"maskedBridge"+i)
+                verify(b!==null)
+                if(b.shown>0)positions.push(b.shown)
+            }
+            return positions.sort((a,b)=>a-b).join(",")
+        }
+        function test_slot_math() {
+            for(let length=0;length<=8;length++) {
+                const expected=[]
+                for(let n=Math.max(1,length-5);n<=length;n++) expected.push(n)
+                const masks=[]
+                for(let i=0;i<6;i++){
+                    const s=Gear.slotState(length,i)
+                    if(s.position){compare(s.opacity,1); masks.push(s.position)}
+                    else compare(s.opacity,0)
+                }
+                compare(masks.sort((a,b)=>a-b).join(","),expected.join(","))
+            }
+            const old=Gear.slotState(6.55,1)
+            compare(old.position,1); verify(old.opacity>0.3&&old.opacity<1)
+            const before=Gear.slotState(6.799,1), after=Gear.slotState(6.801,1)
+            compare(before.position,1); compare(after.position,7)
+            verify(before.opacity>.299&&after.opacity>.299)
+            verify(Math.abs(before.opacity-after.opacity)<.01)
+            compare(Gear.slotState(6,1).position,1)
+            compare(Gear.slotState(7.5,2).position,2)
+            compare(Gear.slotState(7.9,2).position,8)
+            compare(Gear.slotState(7,2).position,2)
+        }
+        function test_live_animation() {
+            const c=createTemporaryObject(fixtureMaker,scene,{width:1280,height:720})
+            verify(c)
+            for(let i=1;i<=8;i++){c.face.count=i;wait(12)}
+            tryCompare(c.face,"presentedStep",8,700)
+            compare(shownPositions(c.face),"3,4,5,6,7,8")
+            c.face.count=7;tryCompare(c.face,"presentedStep",7,700)
+            compare(shownPositions(c.face),"2,3,4,5,6,7")
+            c.face.count=6;tryCompare(c.face,"presentedStep",6,700)
+            compare(shownPositions(c.face),"1,2,3,4,5,6")
+            for(let i=5;i>=0;i--){c.face.count=i;wait(12)}
+            tryCompare(c.face,"presentedStep",0,700)
+            compare(shownPositions(c.face),"")
+        }
+        function test_avatar_is_passive() {
+            const c=createTemporaryObject(fixtureMaker,scene,{width:1280,height:720})
+            verify(c)
+            const avatar=findChild(c.face,"accessAvatar")
+            verify(avatar)
+            let submits=0
+            c.face.submit.connect(()=>submits++)
+            mouseClick(avatar)
+            compare(submits,0)
+        }
+        function test_locale_clock_data() {
+            return [{tag:"en-large",locale:"en_US",w:1920,h:1080,player:true},
+                    {tag:"ru-small",locale:"ru_RU",w:1280,h:720,player:true},
+                    {tag:"ru-large-solo",locale:"ru_RU",w:1920,h:1080,player:false},
+                    {tag:"en-small-solo",locale:"en_US",w:1280,h:720,player:false}]
+        }
+        function test_locale_clock(row) {
+            const c=createTemporaryObject(fixtureMaker,scene,{width:row.w,height:row.h,locale:row.locale,withPlayer:row.player})
+            verify(c)
+            wait(70)
+            const clock=findChild(c.face,"accessClock"),date=findChild(c.face,"accessDate"),time=findChild(c.face,"accessTime")
+            verify(clock&&date&&time)
+            for (let mode=0;mode<3;mode++) {
+                c.face.clockPlate=mode
+                compare(clock.mode,mode)
+                fuzzyCompare(clock.x+clock.width/2,row.w/2,.51)
+                fuzzyCompare(c.face.centerX,row.w*(row.player ? .275 : .5),.1)
+                const gear=findChild(c.face,"passwordGear")
+                fuzzyCompare(gear.width*gear.scale,463.6,.1)
+                verify(clock.width>0 && clock.width<row.w*.5)
+                verify(clock.y>=0 && clock.y+clock.height<=clock.parent.height+1)
+                verify(!time.truncated && !date.truncated)
+                compare(time.formatted.replace(/\s/g," "),row.locale==="ru_RU"?"14:26":"2:26 PM")
+                if(mode===0) {
+                    compare(clock.today,row.locale==="ru_RU"?5:6)
+                    verify(findChild(clock,"clockDay"+clock.today).selected)
+                } else verify(date.text.endsWith(row.locale==="ru_RU"?"26 декабря":"December 26"))
+            }
+            c.face.currentTime=new Date(2027,0,1,0,5)
+            verify(clock.night)
+            c.face.clockPlate=0
+            compare(findChild(clock,"clockDay0").day.getFullYear(),2026)
+            c.face.currentTime=new Date(2026,11,26,14,26)
+            verify(!clock.night)
+            c.face.clockPlate=2
+            const wallpaper=findChild(c.bar,"accessDockWallpaper")
+            verify(wallpaper)
+            tryCompare(wallpaper,"status",Image.Ready,2000)
+            verify(wallpaper.width>0 && wallpaper.opacity>0)
+            verify(row.locale==="ru_RU" ? /декабр/.test(date.text) : /December/.test(date.text))
+            compare(c.face.labels.password, row.locale==="ru_RU"?"Введите пароль":"Enter password")
+            compare(c.bar.labels.shutdown, row.locale==="ru_RU"?"Выключить":"Shut down")
+            compare(c.media.visible,row.player)
+            c.playerPresent=false;compare(c.media.visible,false)
+            c.playerPresent=true
+            c.face.count=8;tryCompare(c.face,"presentedStep",8,700)
+            wait(80)
+            let done=false,ok=false
+            c.grabToImage(result=>{ok=result.saveToFile(scene.outputDir+"/"+row.tag+".png");done=true},Qt.size(row.w,row.h))
+            tryVerify(()=>done,2000)
+            verify(ok)
+        }
+        function test_manual_accent_responsive_data() {
+            return [{tag:"narrow",w:190,wrapped:true},{tag:"wide",w:420,wrapped:false}]
+        }
+        function test_manual_accent_responsive(row) {
+            const picker=createTemporaryObject(pickerMaker,scene,{width:row.w,height:120})
+            verify(picker)
+            picker.chosen.connect(v=>picker.selected=v)
+            wait(70)
+            const a=findChild(picker,"accentSwatch0"),b=findChild(picker,"accentSwatch6")
+            verify(a&&b)
+            compare(b.y>a.y,row.wrapped)
+            verify(picker.implicitHeight>0)
+            verify(b.x+b.width<=row.w)
+            compare(a.checked,true)
+            mouseClick(b)
+            compare(picker.selected,"#f6f3eb")
+            compare(b.checked,true);compare(a.checked,false)
+        }
+        function test_media_selection_and_controls() {
+            const other={identity:"Other",desktopEntry:"other"}
+            const player={identity:"mpv",desktopEntry:"io.mpv.Mpv"}
+            compare(Media.chooseMpv(other,[other,player],true),player)
+            compare(Media.chooseMpv(player,[other,player],true),player)
+            compare(Media.chooseMpv(other,[other],true),null)
+            compare(Media.chooseMpv(player,[player],false),null)
+            const c=createTemporaryObject(fixtureMaker,scene,{width:1280,height:720})
+            let count=0
+            c.media.toggle.connect(()=>count++)
+            wait(50)
+            const play=findChild(c.media,"mediaKey-play"),next=findChild(c.media,"mediaKey-next")
+            verify(play&&next);compare(play.enabled,true);compare(next.enabled,false)
+            mouseClick(play);compare(count,1)
+            c.media.canToggle=false
+            mouseClick(play);compare(count,1)
+            c.playerPresent=false;compare(c.media.visible,false)
+        }
+        function test_live_locale_switch_and_reopen() {
+            const c=createTemporaryObject(fixtureMaker,scene,{width:1280,height:720,locale:"ru_RU"})
+            verify(c)
+            const date=findChild(c.face,"accessDate")
+            compare(c.face.labels.password,"Введите пароль")
+            verify(/декабр/.test(date.text))
+            c.face.count=8
+            tryCompare(c.face,"presentedStep",8,700)
+            const before=shownPositions(c.face)
+            c.locale="en_US"
+            tryCompare(c.face,"languageCode","en_US",300)
+            compare(c.face.labels.password,"Enter password")
+            compare(c.bar.labels.shutdown,"Shut down")
+            verify(/December/.test(date.text))
+            compare(shownPositions(c.face),before)
+            c.locale="ru_RU"
+            tryCompare(c.face,"languageCode","ru_RU",300)
+            compare(c.face.labels.password,"Введите пароль")
+            const reopened=createTemporaryObject(fixtureMaker,scene,{width:1280,height:720,locale:c.locale})
+            compare(reopened.face.labels.password,"Введите пароль")
+            compare(reopened.bar.labels.restart,"Перезапустить")
+            reopened.locale="C"
+            compare(reopened.face.labels.password,"Enter password")
+        }
+        function test_all_bundled_languages() {
+            for(const l of ["en_US","ru_RU","de_DE","es_MX","fr_FR","he_HE","id_ID","it_IT","ja_JP","pt_BR","tr_TR","uk_UA","vi_VN","zh_CN"]){
+                verify(Lang.labels(l).password.length>0)
+                if(l!=="en_US")verify(Lang.labels(l).password!==Lang.labels("en_US").password)
+            }
+        }
+        function initTestCase() { scene.outputDir=String(Qt.resolvedUrl(".")).replace("file://","").replace(/\/$/,"") }
+    }
+}

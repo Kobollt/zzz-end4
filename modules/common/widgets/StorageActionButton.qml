@@ -1,0 +1,132 @@
+import QtQuick
+import QtQuick.Controls
+import qs.modules.common
+
+AbstractButton {
+    id: root
+    property string iconName: ""
+    property real iconRotation: 0
+    property string subtitle: ""
+    property bool selected: false
+    property bool compact: false
+    property bool refined: false
+    property string visualStyle: "normal" // Options navigation, profile, or utility
+    property bool showChevron: true
+    property bool motionEnabled: true
+    property int iconPixelSize: refined ? 24 : 26
+    property Component leadingArt: null
+    property string toolTipText: ""
+    // Use Qt's actual keyboard-focus modality; a click must not draw a
+    // white frame merely because the control legitimately owns focus.
+    property bool pointerFocused: false
+    property bool keyboardInteracted: false
+    readonly property bool keyboardFocusOutline: activeFocus && !pointerFocused && (visualFocus || keyboardInteracted)
+    onActiveFocusChanged: if (!activeFocus) { pointerFocused = false; keyboardInteracted = false }
+    onFocusReasonChanged: {
+        if (focusReason === Qt.TabFocusReason || focusReason === Qt.BacktabFocusReason || focusReason === Qt.ShortcutFocusReason) {
+            pointerFocused = false
+            keyboardInteracted = true
+        }
+    }
+    PointHandler {
+        // Passive observer: preserve native click/touch/keyboard activation and
+        // focus ownership, including clicking a button already tab-focused.
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onActiveChanged: if (active) { root.pointerFocused = true; root.keyboardInteracted = false }
+    }
+    Keys.onPressed: event => {
+        root.pointerFocused = false
+        root.keyboardInteracted = true
+        event.accepted = false
+    }
+    hoverEnabled: true
+    opacity: root.enabled ? 1 : 0.4
+    focusPolicy: Qt.StrongFocus
+    padding: 0
+    implicitHeight: visualStyle === "profile" ? 64 : 56
+    implicitWidth: compact ? 56 : 230
+    Accessible.name: text
+    Accessible.selected: selected
+    HoverHandler { enabled: root.enabled; cursorShape: Qt.PointingHandCursor }
+    ToolTip.visible: (root.hovered || root.keyboardFocusOutline) && (root.toolTipText !== "" || root.compact || title.truncated)
+    ToolTip.text: root.toolTipText || (root.subtitle ? root.text + " · " + root.subtitle : root.text)
+    ToolTip.delay: 350
+    background: StorageChoiceSurface {
+        id: tile
+        selected: root.selected
+        hovered: root.enabled && (root.hovered || root.down)
+        hoverSelect: false
+        pressed: root.enabled && root.down
+        color: root.down ? Qt.darker(restingColor, 1.13)
+            : root.hovered ? Qt.lighter(restingColor, 1.32) : restingColor
+        focusOutline: root.keyboardFocusOutline
+        motionEnabled: root.motionEnabled
+        restingColor: root.selected ? ZzzStyle.accent : root.visualStyle === "profile" ? "#212125" : "#1a1a1d"
+        radius: root.visualStyle === "profile" ? 17 : height/2
+        border.width: focusOutline ? 2 : 1
+        border.color: focusOutline ? ZzzStyle.paper : root.selected ? "transparent" : "#343438"
+    }
+    contentItem: Item {
+        Item {
+            id: leadingSlot
+            readonly property real center: root.compact ? parent.width / 2 : 30
+            x: center - width / 2
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(42, parent.width)
+            height: width
+            Loader {
+                anchors.fill: parent
+                active: root.leadingArt !== null
+                sourceComponent: root.leadingArt
+            }
+            Rectangle {
+                anchors.centerIn: parent
+                width: Math.min(37, parent.width); height: width; radius: width/2
+                visible: root.visualStyle === "navigation"
+                color: "#09090b"
+            }
+            MaterialSymbol {
+                anchors.centerIn: parent
+                visible: root.leadingArt === null
+                text: root.iconName
+                iconSize: root.iconPixelSize
+                rotation: root.iconRotation
+                color: root.visualStyle === "navigation" ? (root.selected ? ZzzStyle.accent : ZzzStyle.paper) : tile.foreground
+            }
+        }
+        Column {
+            visible: !root.compact
+            x: 58
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.max(0, parent.width - (root.showChevron ? (root.visualStyle === "profile" ? 94 : 104) : 68))
+            spacing: 1
+            Text {
+                id: title
+                width: parent.width
+                text: root.text
+                color: tile.foreground
+                elide: Text.ElideRight
+                font { family: ZzzStyle.body; pixelSize: root.visualStyle === "profile" ? 17 : root.refined ? 17 : 19; weight: root.visualStyle === "profile" ? Font.Bold : Font.Black; italic: root.visualStyle === "navigation" || !root.refined }
+                minimumPixelSize: 13
+                fontSizeMode: root.subtitle ? Text.FixedSize : Text.HorizontalFit
+            }
+            Text {
+                visible: root.subtitle !== ""
+                width: parent.width
+                text: root.subtitle
+                color: tile.secondaryForeground
+                elide: Text.ElideRight
+                font { family: ZzzStyle.body; pixelSize: 13; weight: root.visualStyle === "profile" ? Font.Medium : Font.DemiBold }
+            }
+        }
+        MaterialSymbol {
+            visible: !root.compact && root.showChevron
+            anchors.right: parent.right
+            anchors.rightMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            text: "chevron_right"
+            iconSize: root.refined ? 22 : 28
+            color: tile.foreground
+        }
+    }
+}

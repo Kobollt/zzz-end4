@@ -1,0 +1,59 @@
+import qs.modules.common
+import QtQuick
+import QtQuick.Layouts
+import qs.services
+
+Item {
+    id: root
+    property bool optionsStyle: false
+    default property list<Item> items
+    property real bigRadius: optionsStyle ? 25 : Appearance.rounding.normal
+    property real smallRadius: optionsStyle ? 25 : Appearance.rounding.unsharpenmore
+    property color bgcolor: Appearance.colors.colLayer1
+    property real itemVerticalPadding: optionsStyle ? 16 : 24
+    Layout.fillWidth: true
+    implicitHeight: col.implicitHeight
+
+    ColumnLayout {
+        id: col
+        anchors.fill: parent
+        spacing: root.optionsStyle ? 8 : 2
+
+        Repeater {
+            model: root.items.length
+            delegate: Rectangle {
+                required property int index
+                readonly property bool isFirst: index === 0
+                readonly property bool isLast: index === root.items.length - 1
+                Layout.fillWidth: true
+                implicitHeight: (root.items[index]?.implicitHeight ?? 0) + root.itemVerticalPadding
+                color: root.optionsStyle ? hover.hovered ? "#363639" : "#232326" : root.bgcolor
+                HoverHandler { id: hover; enabled: root.optionsStyle }
+                border.width: root.optionsStyle ? 1 : 0
+                border.color: "#13ffffff"
+                Behavior on color {
+                    enabled: !root.optionsStyle || (WM.compositor === "niri" ? NiriConfig.options.animations.enable : Config.options.hyprland.animations.enable)
+                    ColorAnimation { duration: 125; easing.type: Easing.OutCubic }
+                }
+                topLeftRadius:     isFirst ? root.bigRadius : root.smallRadius
+                topRightRadius:    isFirst ? root.bigRadius : root.smallRadius
+                bottomLeftRadius:  isLast  ? root.bigRadius : root.smallRadius
+                bottomRightRadius: isLast  ? root.bigRadius : root.smallRadius
+
+                Component.onCompleted: {
+                    const child = root.items[index]
+                    if (child) {
+                        child.parent = contentArea
+                        child.Layout.fillWidth = true
+                    }
+                }
+
+                ColumnLayout {
+                    id: contentArea
+                    anchors { fill: parent; margins: root.optionsStyle ? 4 : 8; leftMargin: root.optionsStyle ? 25 : 8; rightMargin: root.optionsStyle ? 11 : 8 }
+                    spacing: 0
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,693 @@
+// Config created by Keyitdev https://github.com/Keyitdev/sddm-astronaut-theme
+// Copyright (C) 2022-2025 Keyitdev
+// Distributed under the GPLv3+ License
+// Modified by 3d3f for the "ii-sddm-theme" project (2025)
+
+import QtQml.Models
+import QtQuick
+import QtQuick.Controls
+import QtCore as Core
+import QtQuick.Effects
+import QtQuick.Layouts
+import QtMultimedia
+import Qt5Compat.GraphicalEffects
+import "Components"
+import "Components/Commons"
+import SddmComponents
+import "AccessStrings.js" as AccessStrings
+
+Item {
+    id: root
+    width: 1920
+    height: 1080
+    focus: true
+
+    Core.Settings {
+        id: loginOptions
+        location: Qt.resolvedUrl("Login.ini")
+        property int photo: 1
+        property int background: 0
+        property int video: 1
+        property int spin: 285
+        property int clockPlate: 2
+        property int follow: 0
+        property int autoAccent: 1
+        property int idle: 30
+        property int blurEnabled: 0
+        property int blurSamples: 20
+        property int blurZoom: 110
+        property int blurRadius: 100
+        property string accent: "#ff8457"
+        property string language: ""
+    }
+    // Shell-selected UI language, independent of OS/PAM and keyboard layout.
+    Core.Settings {
+        id: localeOptions
+        location: "file:///var/lib/zzz-end4/ui-locale-1001/locale.ini"
+        property string language: ""
+    }
+    readonly property string languageCode: localeOptions.language || loginOptions.language || Qt.locale().name
+    readonly property var accessLabels: AccessStrings.labels(languageCode)
+    readonly property bool playIntro: loginOptions.video === 1
+    readonly property bool usePhoto: loginOptions.photo === 1
+    readonly property bool customBackground: loginOptions.background === 1
+    readonly property int spinTime: loginOptions.spin
+    readonly property bool follow: loginOptions.follow === 1
+    Core.Settings {
+        id: last
+        location: "file:///var/lib/zzz-end4/1001/session.ini"
+        property string accent: "#ff8457"
+    }
+    readonly property int idleTime: loginOptions.idle
+    readonly property bool wallpaperBlurEnabled: loginOptions.blurEnabled === 1
+    readonly property int wallpaperBlurSamples: Math.max(1, Math.min(200, loginOptions.blurSamples))
+    readonly property real wallpaperBlurZoom: Math.max(1, Math.min(150, loginOptions.blurZoom)) / 100
+    readonly property real wallpaperBlurRadius: Math.max(0, Math.min(42, loginOptions.blurRadius * 0.18))
+    property bool introScreen: true
+    property bool tvTransition: false
+    property bool userMenuOpen: false
+    property bool wmMenuOpen: false
+
+    readonly property string introVideoPath: "Assets/videos/Lock Screen ZZZ.mp4"
+    readonly property string equipmentPath: "Assets/icons/equipment.png"
+    readonly property string lockWallpaperPath: follow ? "file:///var/lib/zzz-end4/1001/wall.png" : customBackground ? "Backgrounds/login-wall.png" : config.Background || config.background || "Backgrounds/background.png"
+
+    property int currentUserIndex: (typeof userModel !== "undefined" && userModel.lastIndex >= 0) ? userModel.lastIndex : 0
+    property int currentSessionIndex: (typeof sessionModel !== "undefined" && sessionModel.lastIndex >= 0) ? sessionModel.lastIndex : 0
+    property date currentTime: new Date()
+    property alias password: passwordBox
+
+    Connections {
+        target: userModel
+        function onLastIndexChanged() {
+            if (userModel.lastIndex >= 0)
+                root.currentUserIndex = userModel.lastIndex
+        }
+    }
+    Connections {
+        target: sessionModel
+        function onLastIndexChanged() {
+            if (sessionModel.lastIndex >= 0)
+                root.currentSessionIndex = sessionModel.lastIndex
+        }
+    }
+
+    function getCurrentUserName() {
+        if (typeof userModel !== "undefined" && userModel.rowCount() > 0
+            && root.currentUserIndex >= 0 && root.currentUserIndex < userModel.rowCount()) {
+            var idx = userModel.index(root.currentUserIndex, 0)
+            var name = userModel.data(idx, Qt.DisplayRole)
+            if (!name || name === "")
+                name = userModel.data(idx, Qt.UserRole + 1)
+            if (name && name !== "")
+                return name
+        }
+        if (typeof userModel !== "undefined" && userModel.lastUser)
+            return userModel.lastUser
+        return root.accessLabels.user
+    }
+
+    function getCurrentSessionName() {
+        if (typeof sessionModel !== "undefined" && root.currentSessionIndex >= 0
+            && root.currentSessionIndex < sessionModel.rowCount()) {
+            var idx = sessionModel.index(root.currentSessionIndex, 0)
+            return sessionModel.data(idx, Qt.UserRole + 1) || sessionModel.data(idx, Qt.DisplayRole) || root.accessLabels.session
+        }
+        return root.accessLabels.session
+    }
+
+    function getLoginUsername() {
+        if (typeof userModel !== "undefined" && userModel.rowCount() > 0
+            && root.currentUserIndex >= 0 && root.currentUserIndex < userModel.rowCount()) {
+            var idx = userModel.index(root.currentUserIndex, 0)
+            var name = userModel.data(idx, Qt.UserRole + 1)
+            if (name && name !== "")
+                return name
+            name = userModel.data(idx, Qt.DisplayRole)
+            if (name && name !== "")
+                return name
+        }
+        if (typeof userModel !== "undefined" && userModel.lastUser)
+            return userModel.lastUser
+        return ""
+    }
+
+    Timer {
+        interval: 1000
+        running: true
+        repeat: true
+        onTriggered: root.currentTime = new Date()
+    }
+
+    Timer {
+        id: inactivityTimer
+        interval: root.idleTime * 1000
+        running: !root.introScreen && !root.tvTransition
+        repeat: false
+        onTriggered: root.exitTvScreen()
+    }
+
+    Connections {
+        target: sddm
+        function onLoginFailed() {
+            passwordBox.text = ""
+            root.failed = true
+
+            inactivityTimer.restart()
+        }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        hoverEnabled: true
+        acceptedButtons: Qt.LeftButton
+        onClicked: {
+            inactivityTimer.restart()
+            if (root.introScreen) {
+                if (root.wmMenuOpen || root.userMenuOpen) {
+                    root.wmMenuOpen = false
+                    root.userMenuOpen = false
+                    return
+                }
+                root.startTvScreen()
+            } else {
+                if (root.wmMenuOpen) { root.wmMenuOpen = false; return }
+                passwordBox.forceActiveFocus()
+                Qt.inputMethod.hide()
+            }
+        }
+    }
+
+    Component.onCompleted: {
+        root.forceActiveFocus()
+        if (typeof userModel !== "undefined" && userModel.lastIndex >= 0)
+            root.currentUserIndex = userModel.lastIndex
+        if (typeof sessionModel !== "undefined" && sessionModel.lastIndex >= 0)
+            root.currentSessionIndex = sessionModel.lastIndex
+    }
+
+    Keys.onPressed: function (event) {
+        inactivityTimer.restart()
+        if (root.wmMenuOpen) {
+            if (event.key === Qt.Key_Escape) {
+                root.wmMenuOpen = false
+                event.accepted = true
+                return
+            }
+        }
+        if (root.userMenuOpen) {
+            if (event.key === Qt.Key_Escape) {
+                root.userMenuOpen = false
+                event.accepted = true
+                return
+            }
+        }
+        if (root.introScreen) {
+            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
+                root.startTvScreen()
+                event.accepted = true
+            }
+            return
+        }
+        if (event.key === Qt.Key_Escape) {
+            if (passwordBox.length > 0)
+                passwordBox.text = ""
+            else
+                root.exitTvScreen()
+            event.accepted = true
+            return
+        }
+        if (!passwordBox.activeFocus) {
+            passwordBox.forceActiveFocus()
+            Qt.inputMethod.hide()
+        }
+    }
+
+    function startTvScreen() {
+        if (!root.introScreen || root.tvTransition)
+            return
+        root.userMenuOpen = false
+        root.wmMenuOpen = false
+        root.tvTransition = true
+        root.failed = false
+        root.introScreen = false
+        passwordBox.forceActiveFocus()
+        inactivityTimer.restart()
+        tvEnterAnimation.start()
+    }
+
+    function exitTvScreen() {
+        if (root.introScreen || root.tvTransition)
+            return
+        root.userMenuOpen = false
+        root.wmMenuOpen = false
+        root.tvTransition = true
+        passwordBox.text = ""
+        root.leaving = true
+        root.forceActiveFocus()
+        inactivityTimer.stop()
+        tvExitAnimation.start()
+    }
+
+    // =========================================================
+    // SYSTEM BUTTONS (модуль SystemButtons — слева снизу, intro)
+    // =========================================================
+    SessionBar {
+        id: sessionBar
+        objectName: "sddmSessionBar"
+        z: 100
+        wallpaperSource: Qt.resolvedUrl(root.lockWallpaperPath)
+        accent: root.accent
+        languageCode: root.languageCode
+        intro: root.showIntro
+        showLanguage: !intro
+        showSession: true
+        sessionName: root.getCurrentSessionName()
+        sessionOpen: root.wmMenuOpen
+        sessionEnabled: !root.tvTransition && typeof sessionModel !== "undefined" && sessionModel.rowCount() > 0
+        onChooseSession: {
+            inactivityTimer.restart()
+            root.wmMenuOpen = !root.wmMenuOpen
+            root.userMenuOpen = false
+        }
+        powerVisible: config.HideSystemButtons != "true"
+        canShutdown: sddm.canPowerOff
+        canRestart: sddm.canReboot
+        onShutdown: sddm.powerOff()
+        onRestart: sddm.reboot()
+        layoutCode: {
+            if (typeof keyboard === "undefined" || !keyboard.layouts?.length) return "US"
+            const layout = keyboard.layouts[keyboard.currentLayout]
+            return (layout?.shortName || layout?.name || "US").toUpperCase().slice(0, 3)
+        }
+        onChangeLayout: {
+            inactivityTimer.restart()
+            if (typeof keyboard !== "undefined" && keyboard.layouts?.length)
+                keyboard.currentLayout = (keyboard.currentLayout + 1) % keyboard.layouts.length
+            passwordBox.forceActiveFocus()
+        }
+    }
+
+    Item {
+        id: lockVideoBackground
+        anchors.fill: parent
+        z: -100
+        visible: opacity > 0
+        opacity: root.showIntro ? 1 : 0
+
+
+        Rectangle { anchors.fill: parent; color: "#0c0c0d" }
+        Image {
+            anchors.fill: parent
+            source: Qt.resolvedUrl(root.lockWallpaperPath)
+            onStatusChanged: if (status === Image.Error && root.follow) source = Qt.resolvedUrl("Backgrounds/laying.png")
+            fillMode: Image.PreserveAspectCrop
+            opacity: 0.75
+        }
+        MediaPlayer {
+            id: lockVideoPlayer
+            source: Qt.resolvedUrl(root.introVideoPath)
+            videoOutput: lockVideoOutput
+            loops: MediaPlayer.Infinite
+            autoPlay: root.playIntro && root.showIntro
+        }
+            Connections {
+                target: root
+                function onShowIntroChanged() {
+                    if (root.showIntro && root.playIntro) lockVideoPlayer.play()
+                    else lockVideoPlayer.pause()
+                }
+            }
+        VideoOutput {
+            id: lockVideoOutput
+            visible: root.playIntro && lockVideoPlayer.hasVideo && GraphicsInfo.api !== GraphicsInfo.Software
+            anchors.fill: parent
+            fillMode: VideoOutput.PreserveAspectCrop
+        }
+    }
+
+    // =========================================================
+    // INTRO UI
+    // =========================================================
+    Item {
+        id: introScreenLayer
+        anchors.fill: parent
+        z: 20
+        visible: opacity > 0
+        opacity: root.showIntro ? 1 : 0
+
+
+        Text {
+            anchors {
+                horizontalCenter: parent.horizontalCenter
+                bottom: usernameContainer.top
+                bottomMargin: 34
+            }
+            visible: !root.userMenuOpen
+            text: root.accessLabels.tap
+            color: "#EEEEEE"
+            font { family: "Sans"; pixelSize: 31; weight: Font.Black; italic: true }
+            style: Text.Outline
+            styleColor: "#B0000000"
+            SequentialAnimation on opacity {
+                loops: Animation.Infinite
+                NumberAnimation { to: 0.25; duration: 700; easing.type: Easing.InOutSine }
+                NumberAnimation { to: 1; duration: 700; easing.type: Easing.InOutSine }
+            }
+        }
+
+        Item {
+            id: usernameContainer
+            objectName: "sddmUserSelector"
+            anchors {
+                horizontalCenter: parent.horizontalCenter
+                bottom: parent.bottom
+                bottomMargin: sessionBar.height + 22
+            }
+            width: Math.min(parent.width - 24, usernameLabel.implicitWidth + 82)
+            height: usernameRow.implicitHeight + 18
+
+            MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    inactivityTimer.restart()
+                    root.userMenuOpen = !root.userMenuOpen
+                    root.wmMenuOpen = false
+                }
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: height / 2
+                color: "#18000000"
+                border { width: 1; color: "#35FFFFFF" }
+            }
+            Row {
+                id: usernameRow
+                anchors.centerIn: parent
+                spacing: 9
+                Avatar {
+                    width: 18
+                    height: 18
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    id: usernameLabel
+                    text: root.getCurrentUserName()
+                    width: Math.min(implicitWidth, Math.max(20, usernameContainer.width - 82))
+                    elide: Text.ElideRight
+                    color: "#E8E8E8"
+                    font { family: "Sans"; pixelSize: 18; weight: Font.Medium }
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.userMenuOpen ? "▲" : "▼"
+                    font.pixelSize: 12
+                    color: "#BFC4C8"
+                }
+            }
+        }
+
+        Item {
+            id: userMenu
+            objectName: "sddmUserMenu"
+            visible: root.userMenuOpen
+            width: Math.min(250, parent.width - 24)
+            height: Math.max(0, Math.min(300, 50 * userModel.rowCount() + 16, usernameContainer.y - 22))
+            anchors {
+                horizontalCenter: usernameContainer.horizontalCenter
+                bottom: usernameContainer.top
+                bottomMargin: 10
+            }
+            z: 50
+            opacity: root.userMenuOpen ? 1 : 0
+            scale: root.userMenuOpen ? 1 : 0.94
+            Behavior on opacity { NumberAnimation { duration: 150 } }
+            Behavior on scale {
+                NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: 14
+                color: "#E61A1C20"
+                border { width: 1; color: "#45FFFFFF" }
+                ListView {
+                    id: userList
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    clip: true
+                    spacing: 2
+                    model: userModel
+                    currentIndex: root.currentUserIndex
+                    delegate: Item {
+                            objectName: "sddmUserChoice" + index
+                            width: userList.width
+                            height: 48
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: 9
+                                color: userMa.containsMouse ? "#30FFFFFF" : index === root.currentUserIndex ? "#16ffffff" : "transparent"
+                                MouseArea {
+                                    id: userMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        root.currentUserIndex = index
+                                        root.userMenuOpen = false
+                                        inactivityTimer.restart()
+                                    }
+                                }
+                                Row {
+                                    anchors {
+                                        left: parent.left
+                                        leftMargin: 12
+                                        verticalCenter: parent.verticalCenter
+                                    }
+                                    spacing: 10
+                                    Avatar {
+                                        width: 16
+                                        height: 16
+                                        anchors.verticalCenter: parent.verticalCenter
+                                    }
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: (model.realName && model.realName !== "")
+                                            ? model.realName
+                                            : model.name
+                                        color: "#E5E5E5"
+                                        font.pixelSize: 15
+                                        width: Math.max(20, userList.width - 50)
+                                        elide: Text.ElideRight
+                                    }
+                                }
+                            }
+                        }
+                }
+            }
+        }
+    }
+
+    Item {
+        id: wmMenu
+        objectName: "sddmSessionMenu"
+        visible: root.wmMenuOpen && !root.tvTransition
+        anchors.right: parent.right
+        anchors.rightMargin: sessionBar.edgeMargin
+        anchors.bottom: sessionBar.top
+        anchors.bottomMargin: 10
+        width: Math.min(260, parent.width - 2 * sessionBar.edgeMargin)
+        height: Math.max(0, Math.min(280, 46 * sessionModel.rowCount() + 16, sessionBar.y - 22))
+        z: 110
+        Rectangle {
+            anchors.fill: parent
+            radius: 14
+            color: "#f21a1c20"
+            border { width: 1; color: "#45ffffff" }
+        }
+        ListView {
+            id: sessionList
+            anchors.fill: parent
+            anchors.margins: 8
+            clip: true
+            spacing: 2
+            model: sessionModel
+            currentIndex: root.currentSessionIndex
+            delegate: Item {
+                objectName: "sddmSessionChoice" + index
+                width: sessionList.width
+                height: 44
+                Rectangle {
+                    anchors.fill: parent
+                    radius: 9
+                    color: sessionMa.containsMouse ? "#30ffffff" : "transparent"
+                }
+                MouseArea {
+                    id: sessionMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        root.currentSessionIndex = index
+                        root.wmMenuOpen = false
+                        inactivityTimer.restart()
+                        if (!root.introScreen) passwordBox.forceActiveFocus()
+                    }
+                }
+                Row {
+                    anchors.left: parent.left
+                    anchors.leftMargin: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 10
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: index === root.currentSessionIndex ? "●" : "○"
+                        color: index === root.currentSessionIndex ? root.accent : "#e5e5e5"
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: model.name
+                        color: "#e5e5e5"
+                        font.pixelSize: 14
+                        width: Math.max(20, sessionList.width - 48)
+                        elide: Text.ElideRight
+                    }
+                }
+            }
+        }
+    }
+
+    // =========================================================
+    // The six sockets are positioned relative to the original 852 × 780 artwork.
+    readonly property color accent: follow && loginOptions.autoAccent ? last.accent : loginOptions.accent
+    property real reveal: 0
+    property bool leaving: false
+    property bool failed: false
+    readonly property bool showIntro: introScreen || (tvTransition && reveal < 0.5)
+
+    Item {
+        id: tvScreen
+        anchors.fill: parent
+        z: 30
+        visible: !root.showIntro
+        readonly property real unit: Math.min(width / 1920, height / 1080)
+        readonly property real settle: Math.min(1, Math.max(0, (root.reveal - 0.46) / 0.54))
+
+        Rectangle { anchors.fill: parent; color: "#101012" }
+        Image {
+            objectName: "sddmLoginWallpaper"
+            anchors.fill: parent
+            source: Qt.resolvedUrl(root.lockWallpaperPath)
+            onStatusChanged: if (status === Image.Error && root.follow) source = Qt.resolvedUrl("Backgrounds/laying.png")
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            scale: (1 + (1 - tvScreen.settle) * 0.065) * (root.wallpaperBlurEnabled ? root.wallpaperBlurZoom : 1)
+            // Same wallpaper-only blur as Lock Screen. Intro video and login
+            // controls are never blurred. A software-only backend keeps the
+            // still image visible instead of attempting an unsupported shader.
+            layer.enabled: root.wallpaperBlurEnabled && root.wallpaperBlurSamples > 1 && !root.showIntro && GraphicsInfo.api !== GraphicsInfo.Software
+            layer.effect: GaussianBlur {
+                radius: root.wallpaperBlurRadius
+                samples: Math.max(2, root.wallpaperBlurSamples)
+            }
+        }
+        TextInput {
+            id: passwordBox
+            anchors.fill: parent
+            readOnly: root.leaving
+            selectByMouse: false
+            opacity: 0
+            color: "transparent"
+            selectionColor: "transparent"
+            cursorVisible: false
+            echoMode: TextInput.Password
+            focus: true
+            enabled: !root.leaving && !root.introScreen
+            inputMethodHints: Qt.ImhHiddenText | Qt.ImhNoAutoUppercase
+                              | Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
+            TapHandler {
+                onTapped: if (root.wmMenuOpen) root.wmMenuOpen = false
+            }
+            onActiveFocusChanged: {
+                if (activeFocus)
+                    Qt.inputMethod.hide()
+            }
+            onTextChanged: {
+                root.failed = false
+                inactivityTimer.restart()
+
+            }
+            onAccepted: {
+                if (root.leaving || root.introScreen) return
+                var user = root.getLoginUsername()
+                sddm.login(user, passwordBox.text, root.currentSessionIndex)
+            }
+        }
+
+
+        AccessFace {
+            anchors.fill: parent
+            anchors.bottomMargin: Math.max(0, sessionBar.height - parent.height * .08)
+            count: passwordBox.length
+            accent: root.accent
+            spinTime: root.spinTime
+            clockPlate: loginOptions.clockPlate
+            settle: tvScreen.settle
+            leaving: root.leaving
+            failed: root.failed
+            usePhoto: root.usePhoto
+            username: root.getCurrentUserName()
+            currentTime: root.currentTime
+            languageCode: root.languageCode
+            avatarPath: Qt.resolvedUrl("Assets/icons/avatar.png")
+            equipmentPath: Qt.resolvedUrl(root.equipmentPath)
+            onBack: root.exitTvScreen()
+            onSubmit: {
+                passwordBox.forceActiveFocus()
+                if (passwordBox.length > 0) passwordBox.accepted()
+            }
+        }
+    }
+
+    // Skewed shutter masks the swap at 50% in both directions.
+    Item {
+        anchors.fill: parent
+        visible: root.tvTransition
+        clip: true
+        z: 200
+        Rectangle {
+            width: parent.width + parent.height * 0.55
+            height: parent.height * 2
+            y: -parent.height / 2
+            x: (parent.width - width) / 2 + (root.reveal - 0.5) * (parent.width + width + parent.height * 0.45)
+            rotation: -15
+            color: "#101012"
+            Rectangle { width: 24; height: parent.height; color: root.accent }
+            Rectangle { x: 35; width: 5; height: parent.height; color: root.accent }
+            Rectangle { anchors.right: parent.right; width: 12; height: parent.height; color: root.accent }
+        }
+    }
+    NumberAnimation {
+        id: tvEnterAnimation
+        target: root; property: "reveal"
+        from: 0; to: 1; duration: 610; easing.type: Easing.InOutCubic
+        onFinished: {
+            root.tvTransition = false
+            passwordBox.forceActiveFocus()
+            Qt.inputMethod.hide()
+        }
+    }
+    NumberAnimation {
+        id: tvExitAnimation
+        target: root; property: "reveal"
+        from: 1; to: 0; duration: 440; easing.type: Easing.InOutCubic
+        onFinished: {
+            root.introScreen = true
+            root.tvTransition = false
+            root.leaving = false
+            root.forceActiveFocus()
+        }
+    }
+}

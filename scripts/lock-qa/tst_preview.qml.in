@@ -1,0 +1,144 @@
+import QtQuick
+import QtTest
+import "preview" as Preview
+import "intro-preview" as IntroPreview
+import "blur-preview" as BlurPreview
+import "low-preview" as LowPreview
+import "single-preview" as SinglePreview
+Item {
+    id: harness
+    width: 1280; height: 720
+    ListModel {
+        id: userModel
+        property int lastIndex: -1
+        property string lastUser: "Demo"
+        function rowCount() {return count}
+    }
+    ListModel { id: sessionModel; property int lastIndex: -1; function rowCount(){return count} }
+    property var config: ({Background:"Backgrounds/laying.png",HideSystemButtons:"false"})
+    QtObject {
+        id: keyboard
+        property var layouts: [{shortName:"US"},{shortName:"RU"}]
+        property int currentLayout: 0
+    }
+    QtObject {
+        id: sddm
+        property bool canPowerOff: false
+        property bool canReboot: false
+        signal loginFailed()
+    }
+    Component { id: previewFactory; Preview.Main { width:1280; height:720 } }
+    Component { id: introFactory; IntroPreview.Main { width:1280; height:720 } }
+    Component { id: blurFactory; BlurPreview.Main { width:1280; height:720 } }
+    Component { id: lowFactory; LowPreview.Main { width:1280; height:720 } }
+    Component { id: singleFactory; SinglePreview.Main { width:1280; height:720 } }
+    TestCase {
+        name: "ActualSddmPreview"
+        when: windowShown
+        function saveWallpaper(item,name) {
+            let done=false,ok=false
+            item.grabToImage(result=>{ok=result.saveToFile(String(Qt.resolvedUrl(name)).replace("file://",""));done=true})
+            tryVerify(()=>done,2000);verify(ok)
+        }
+        function test_blur_wallpaper() {
+            const clear=createTemporaryObject(previewFactory,harness)
+            verify(clear)
+            const clearWall=findChild(clear,"sddmLoginWallpaper")
+            verify(clearWall)
+            tryCompare(clearWall,"status",Image.Ready,2000)
+            compare(clear.wallpaperBlurEnabled,false)
+            compare(clearWall.layer.enabled,false)
+            saveWallpaper(clear,"clear-login.png")
+            clear.visible=false
+            const blurred=createTemporaryObject(blurFactory,harness)
+            verify(blurred)
+            const wall=findChild(blurred,"sddmLoginWallpaper")
+            verify(wall)
+            tryCompare(wall,"status",Image.Ready,2000)
+            compare(blurred.wallpaperBlurEnabled,true)
+            compare(blurred.wallpaperBlurSamples,30)
+            compare(blurred.wallpaperBlurZoom,1)
+            fuzzyCompare(blurred.wallpaperBlurRadius,18,.01)
+            compare(wall.layer.enabled,harness.GraphicsInfo.api!==GraphicsInfo.Software)
+            wait(350)
+            saveWallpaper(blurred,"blur-login.png")
+        }
+        function test_samples_below_twenty() {
+            const low=createTemporaryObject(lowFactory,harness)
+            verify(low)
+            const lowWall=findChild(low,"sddmLoginWallpaper")
+            verify(lowWall)
+            tryCompare(lowWall,"status",Image.Ready,2000)
+            compare(low.wallpaperBlurSamples,5)
+            compare(lowWall.layer.enabled,harness.GraphicsInfo.api!==GraphicsInfo.Software)
+            wait(200)
+            saveWallpaper(low,"low-samples-login.png")
+            low.visible=false
+            const single=createTemporaryObject(singleFactory,harness)
+            verify(single)
+            const singleWall=findChild(single,"sddmLoginWallpaper")
+            verify(singleWall)
+            tryCompare(singleWall,"status",Image.Ready,2000)
+            compare(single.wallpaperBlurSamples,1)
+            compare(singleWall.layer.enabled,false)
+            saveWallpaper(single,"one-sample-login.png")
+        }
+        function test_intro_enabled_transition() {
+            const item=createTemporaryObject(introFactory,harness)
+            verify(item)
+            tryVerify(()=>item.playIntro && item.showIntro, 2000)
+            compare(item.reveal,0)
+            compare(item.wallpaperBlurEnabled,true)
+            const introWall=findChild(item,"sddmLoginWallpaper")
+            verify(introWall)
+            compare(introWall.layer.enabled,false)
+            verify(item.activeFocus)
+            keyClick(Qt.Key_Space)
+            tryVerify(()=>!item.showIntro && !item.tvTransition, 2000)
+            compare(item.reveal,1)
+            compare(introWall.layer.enabled,harness.GraphicsInfo.api!==GraphicsInfo.Software)
+            verify(item.password.activeFocus)
+            item.exitTvScreen()
+            tryVerify(()=>item.showIntro && !item.tvTransition, 2000)
+            compare(item.reveal,0)
+            verify(item.activeFocus)
+            mouseClick(item, 600, 300)
+            tryVerify(()=>!item.showIntro && !item.tvTransition, 2000)
+            compare(item.reveal,1)
+        }
+        function test_intro_disabled_stays_on_login() {
+            const item=createTemporaryObject(previewFactory,harness)
+            verify(item)
+            compare(item.playIntro,false)
+            compare(item.showIntro,false)
+            compare(item.reveal,1)
+            item.exitTvScreen()
+            compare(item.showIntro,false)
+            compare(item.reveal,1)
+        }
+        function test_preview_layout() {
+            const item=createTemporaryObject(previewFactory,harness)
+            verify(item)
+            item.currentTime=new Date(2026,11,26,14,26)
+            wait(150)
+            compare(item.languageCode,"ru_RU")
+            compare(item.showIntro,false)
+            const c=findChild(item,"accessClock"),d=findChild(item,"accessDate"),t=findChild(item,"accessTime")
+            verify(c&&d&&t)
+            compare(c.mode,1)
+            fuzzyCompare(c.x+c.width/2,item.width/2,.51)
+            const gear=findChild(item,"passwordGear")
+            fuzzyCompare(gear.mapToItem(item,gear.width/2,gear.height/2).x,item.width/2,1)
+            verify(c.y>=0 && c.y+c.height<=c.parent.height+1)
+            compare(t.text,"14:26")
+            verify(d.text.endsWith("26 декабря"))
+            verify(!t.truncated && !d.truncated)
+            const wallpaper=findChild(item,"accessDockWallpaper")
+            verify(wallpaper)
+            tryCompare(wallpaper,"status",Image.Ready,2000)
+            let done=false,ok=false
+            item.grabToImage(result=>{ok=result.saveToFile(String(Qt.resolvedUrl("full-preview-ru.png")).replace("file://",""));done=true})
+            tryVerify(()=>done,2000);verify(ok)
+        }
+    }
+}

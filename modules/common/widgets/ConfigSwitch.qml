@@ -1,0 +1,55 @@
+import qs.modules.common.widgets
+import qs.modules.common
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls
+
+RippleButton {
+    id: root
+    property bool optionsStyle: false
+    property string buttonIcon
+    property alias iconSize: iconWidget.iconSize
+    colBackgroundHover: "transparent"
+    rippleEnabled: !optionsStyle
+    buttonRadius: optionsStyle ? 14 : Appearance.rounding.small
+
+    Layout.fillWidth: true
+    Layout.bottomMargin: 6 //Visually it works and I don't know why this should be handled by the parent.
+    implicitHeight: contentItem.implicitHeight + 8 
+    font.pixelSize: optionsStyle ? 16 : Appearance.font.pixelSize.small
+    font.weight: optionsStyle ? Font.Bold : Font.Normal
+    font.family: optionsStyle ? ZzzStyle.body : Appearance.font.family.main
+    font.italic: false
+    
+    onClicked: checked = !checked
+
+    contentItem: RowLayout {
+        spacing: 10
+        OptionalMaterialSymbol {
+            id: iconWidget
+            icon: root.buttonIcon
+            opacity: root.enabled ? 1 : 0.4
+            iconSize: Appearance.font.pixelSize.larger
+        }
+        StyledText {
+            id: labelWidget
+            Layout.fillWidth: true
+            text: root.text
+            font: root.font
+            color: root.optionsStyle ? ZzzStyle.paper : Appearance.colors.colOnSecondaryContainer
+            opacity: root.enabled ? 1 : 0.4
+        }
+        StyledSwitch {
+            id: switchWidget
+            activeColor: root.optionsStyle ? ZzzStyle.accent : Appearance.colors.colPrimaryContainer
+            inactiveColor: root.optionsStyle ? ZzzStyle.controlSurface : Appearance.m3colors.m3surfaceBright
+            down: root.down
+            useShadowEffect: !root.optionsStyle
+            thumbColor: root.optionsStyle ? (root.checked ? ZzzStyle.controlAccentThumb : ZzzStyle.controlThumb) : Appearance.colors.colPrimary
+            Layout.fillWidth: false
+            checked: root.checked
+            onClicked: root.clicked()
+        }
+    }
+}
+

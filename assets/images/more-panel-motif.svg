@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="620" viewBox="0 0 960 620">
+  <!-- Original monochrome menu insert: perforation, indexing marks and a
+       modular abstract feature-symbol. Distinct from the fullscreen print. -->
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="0.34" y2="1"><stop offset="0" stop-color="#35363c"/><stop offset=".55" stop-color="#2b2c31"/><stop offset="1" stop-color="#222328"/></linearGradient>
+    <pattern id="perforation" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".92" fill="#8b8d95" opacity=".36"/></pattern>
+    <pattern id="micro" width="13" height="13" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r=".7" fill="#9da0a8" opacity=".20"/></pattern>
+    <linearGradient id="wash" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5e6069" stop-opacity=".07"/><stop offset="1" stop-color="#5e6069" stop-opacity=".26"/></linearGradient>
+  </defs>
+  <path fill="url(#base)" d="M0 0H960V620H0z"/>
+  <!-- Quiet asymmetrical technical fields, underneath fully opaque app tiles. -->
+  <path fill="url(#wash)" d="M598 0h362v164L838 98H692zM0 466l116 65h179l124 89H0z"/>
+  <path fill="url(#perforation)" d="M702 0h258v118l-75-34H751zM0 482l104 63h210l102 75H0z"/>
+  <path fill="url(#micro)" d="M452 376h508v244H644l-62-53H452z"/>
+  <!-- A low-contrast gear/register graphic, not a logo. -->
+  <g transform="translate(775 525) rotate(-12)" fill="none" stroke="#7c7f88" opacity=".22">
+    <path d="M-152 0a152 152 0 1 1 304 0v30" stroke-width="15" stroke-dasharray="64 14 33 12 135 17"/>
+    <circle r="108" stroke-width="2" stroke-dasharray="3 7"/>
+    <path d="M-87-52h70v70h-70zm95 0h70v70H8zM-87 43h70v70h-70zm95 0h70v70H8z" stroke-width="4"/>
+    <path d="M-75-40h46v46h-46zm95 0h46v46H20zM-75 55h46v46h-46zm95 0h46v46H20z" stroke-width="9" opacity=".44"/>
+  </g>
+  <!-- Small print registration bars at the outer margin, kept out of search. -->
+  <g fill="#9799a0" opacity=".18">
+    <rect x="12" y="96" width="4" height="114" rx="2"/><rect x="20" y="96" width="3" height="42" rx="1"/>
+    <rect x="938" y="206" width="5" height="112" rx="2"/><rect x="946" y="241" width="2" height="48" rx="1"/>
+    <rect x="27" y="590" width="88" height="3" rx="1"/><rect x="120" y="590" width="27" height="3" rx="1"/>
+  </g>
+</svg>

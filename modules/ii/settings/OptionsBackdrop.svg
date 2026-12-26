@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="750" viewBox="0 0 1100 750">
+  <!-- Original monochrome shell artwork. No game logos or external imagery. -->
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#26262b"/><stop offset="1" stop-color="#161619"/></linearGradient>
+    <linearGradient id="band" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#414147"/><stop offset="1" stop-color="#303035"/></linearGradient>
+    <pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.3" fill="#515157"/></pattern>
+  </defs>
+  <path fill="url(#base)" d="M0 0H1100V750H0z"/>
+  <!-- Offset, asymmetric screen-print strips. -->
+  <path fill="#101013" d="M-125 133 387-77 457 24-36 259zM-25 671 1099 193 1167 335 122 827z"/>
+  <path fill="url(#band)" d="M-105 438 955-62 1112-62 21 546zM327 838 1100 481 1210 592 837 800z"/>
+  <path fill="#505057" d="M-95 461 971-38 1008-38-81 474zM387 805 1175 447 1183 460 426 806z"/>
+  <!-- Giant record-like open ring and offset block glyphs. -->
+  <g transform="translate(866 415) rotate(-23)">
+    <circle r="290" fill="#17171b"/>
+    <circle r="259" fill="none" stroke="#414147" stroke-width="62"/>
+    <circle r="184" fill="none" stroke="#2c2c32" stroke-width="26"/>
+    <circle r="142" fill="#37373d"/>
+    <circle r="54" fill="#19191d"/>
+    <path d="M-70-304H75V-199H-70zM-282-86h93v72h-93zM201 42h96v70h-96z" fill="#202024"/>
+    <path d="M-149-114H-111V-58H-149zM61 78h90v35H61z" fill="#4b4b50"/>
+  </g>
+  <path fill="#44444a" d="M312 51h157l-95 142h-62l91-130-91 46zm101 153h156l-18 25H395z" opacity=".8"/>
+  <path fill="#0e0e11" d="M42 575h126l-55 94H-12zM136 575h98l-46 79h-43l42-65h-59z" opacity=".8"/>
+  <path fill="url(#dots)" d="M0 285 233 188 269 254 0 385zM993 653 1100 603V739l-107 11z" opacity=".65"/>
+  <!-- Thin foil registration accents are distinct at small scales. -->
+  <path fill="none" stroke="#53535a" stroke-width="2" opacity=".75" d="M-6 538 289 403M0 551 195 461M580 746 1100 501"/>
+</svg>

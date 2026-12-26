@@ -1,0 +1,15 @@
+.kilo/
+__pycache__/
+*.py[cod]
+*.log
+*.bak
+*.zzz-backup
+.env
+.env.*
+scripts/lock-qa/evidence/
+scripts/lock-qa/latest-fixture.txt
+scripts/lock-qa/README.md
+assets/videos/Lock Screen ZZZ.mp4
+assets/images/more-zzz.jpg
+assets/images/options-zzz.jpg
+assets/images/ZZZ_BACKDROP_SOURCES.md

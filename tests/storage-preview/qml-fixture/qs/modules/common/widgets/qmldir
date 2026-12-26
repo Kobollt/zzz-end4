@@ -1,0 +1,3 @@
+module qs.modules.common.widgets
+MaterialSymbol 1.0 MaterialSymbol.qml
+StorageChoiceSurface 1.0 StorageChoiceSurface.qml

@@ -1,0 +1,87 @@
+import QtQuick
+import QtTest
+Item {
+    id: host
+    width: 400; height: 300
+    Component {
+        id: fixtureMaker
+        Item {
+            id: fixture
+            property alias ui: ui
+            property alias backend: backend
+            property alias shell: shell
+            property alias lifecycle: lifecycle
+            QtObject { id: ui; property bool screenLocked: false }
+            QtObject {
+                id: backend
+                property bool locked: false
+                property bool secure: false
+                signal lockStateChanged()
+                signal secureStateChanged()
+                onLockedChanged: lockStateChanged()
+                onSecureChanged: secureStateChanged()
+            }
+            QtObject { id: shell; property bool watchFiles: true }
+            LockLifecycle { id: lifecycle; backend: fixture.backend; ui: fixture.ui; shell: fixture.shell }
+        }
+    }
+    TestCase {
+        name: "LockLifecycle"; when: windowShown
+        function fixture(){return createTemporaryObject(fixtureMaker,host)}
+        function request(f){f.lifecycle.prepareRequest();f.ui.screenLocked=true}
+        function test_failed_without_notify(){
+            const f=fixture();verify(f);request(f)
+            compare(f.shell.watchFiles,false);compare(f.ui.screenLocked,true)
+            // Installed v0.3.2 may not notify for false→false acquisition.
+            tryCompare(f.ui,"screenLocked",false,500)
+            compare(f.backend.locked,false);compare(f.backend.secure,false)
+            tryCompare(f.shell,"watchFiles",true,500)
+            request(f);tryCompare(f.ui,"screenLocked",false,500)
+        }
+        function test_pending_is_never_canceled(){
+            const f=fixture();request(f);f.backend.locked=true
+            wait(350)
+            compare(f.ui.screenLocked,true);compare(f.backend.locked,true)
+            compare(f.shell.watchFiles,false)
+            f.lifecycle.prepareRequest();wait(180)
+            compare(f.ui.screenLocked,true)
+            f.backend.secure=true;wait(180)
+            compare(f.lifecycle.secureConfirmed,true);compare(f.ui.screenLocked,true)
+            // A fake AUTHORIZED callback releases our synthetic backend,
+            // then clears the global flag as the original production path.
+            f.ui.screenLocked=false;wait(150)
+            compare(f.shell.watchFiles,false) // never watch before both flags drop
+            f.backend.locked=false;wait(150)
+            compare(f.shell.watchFiles,false)
+            f.backend.secure=false;tryCompare(f.shell,"watchFiles",true,500)
+        }
+        function test_secure_loss_is_fail_closed(){
+            const f=fixture();request(f);f.backend.locked=true;f.backend.secure=true
+            wait(150);verify(f.lifecycle.secureConfirmed)
+            f.backend.locked=false;f.backend.secure=false;wait(250)
+            compare(f.ui.screenLocked,true);compare(f.shell.watchFiles,false)
+            compare(f.lifecycle.secureConfirmed,true)
+            // No backend request/release or UI clear by the helper.
+        }
+        function test_proxy_secure_not_released(){
+            const f=fixture();f.backend.secure=true;request(f);wait(300)
+            compare(f.ui.screenLocked,true);compare(f.backend.secure,true)
+            compare(f.shell.watchFiles,false)
+            // Other lock was already secure; only after both backend flags
+            // genuinely false can failed local request reconcile its UI.
+            f.backend.secure=false;tryCompare(f.ui,"screenLocked",false,500)
+            tryCompare(f.shell,"watchFiles",true,500)
+        }
+        function test_existing_disabled_watcher_and_ui_entry(){
+            const f=fixture();f.shell.watchFiles=false
+            f.ui.screenLocked=true // existing Dock / UserCard direct entry
+            tryCompare(f.ui,"screenLocked",false,500)
+            compare(f.shell.watchFiles,false)
+        }
+        function test_async_rejection(){
+            const f=fixture();request(f);f.backend.locked=true;wait(150)
+            compare(f.ui.screenLocked,true);f.backend.locked=false
+            tryCompare(f.ui,"screenLocked",false,500);tryCompare(f.shell,"watchFiles",true,500)
+        }
+    }
+}

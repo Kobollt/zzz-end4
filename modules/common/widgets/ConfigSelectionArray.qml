@@ -1,0 +1,111 @@
+import QtQuick
+import QtQuick.Layouts
+import qs.services
+import qs.modules.common
+import qs.modules.common.widgets
+import qs.modules.common.functions
+
+RowLayout {
+    id: root
+    property bool optionsStyle: false
+    property string text: ""
+    property string icon: ""
+    property list<var> options: [
+        {
+            "displayName": "Option 1",
+            "icon": "check",
+            "value": 1
+        },
+        {
+            "displayName": "Option 2",
+            "icon": "close",
+            "value": 2
+        },
+    ]
+    property var currentValue: null
+
+    signal selected(var newValue)
+
+    spacing: 10
+    Layout.leftMargin: 8
+    Layout.rightMargin: 8
+
+    RowLayout {
+        id: labelRow
+        spacing: 10
+        Layout.fillWidth: root.text !== ""
+        visible: root.text !== ""
+        OptionalMaterialSymbol {
+            icon: root.icon
+            opacity: root.enabled ? 1 : 0.4
+        }
+        StyledText {
+            id: labelWidget
+            Layout.fillWidth: true
+            text: root.text
+            color: root.optionsStyle ? ZzzStyle.paper : Appearance.colors.colOnSecondaryContainer
+            font.weight: root.optionsStyle ? Font.Bold : Font.Normal
+            font.family: root.optionsStyle ? ZzzStyle.body : Appearance.font.family.main
+            font.italic: false
+            opacity: root.enabled ? 1 : 0.4
+        }
+    }
+
+    Flow {
+        id: buttonsFlow
+        // Flow's implicit width follows the current wrap and can collapse to
+        // one button in a RowLayout. Measure the natural group once from its
+        // actual delegates, then let it wrap only when space is genuinely short.
+        property int itemRevision: 0
+        readonly property real naturalWidth: {
+            const revision = itemRevision
+            let total = Math.max(0, choices.count - 1) * spacing
+            for (let i = 0; i < choices.count; ++i)
+                total += choices.itemAt(i)?.implicitWidth ?? 0
+            return total
+        }
+        Layout.fillWidth: !root.text
+        Layout.preferredWidth: root.text === "" ? naturalWidth
+            : Math.min(naturalWidth, Math.max(64, root.width - labelRow.implicitWidth - root.spacing))
+        Layout.minimumWidth: Math.min(naturalWidth, 64)
+        Layout.alignment: Qt.AlignRight
+        spacing: 2
+
+        Repeater {
+            id: choices
+            model: root.options
+            onItemAdded: buttonsFlow.itemRevision++
+            onItemRemoved: buttonsFlow.itemRevision++
+            delegate: SelectionGroupButton {
+                id: paletteButton
+                colBackground: root.optionsStyle ? "#101012" : Appearance.colors.colSecondaryContainer
+                colBackgroundHover: root.optionsStyle ? ZzzStyle.controlHover : Appearance.colors.colSecondaryContainerHover
+                colBackgroundActive: root.optionsStyle ? ZzzStyle.controlPressed : Appearance.colors.colSecondaryContainerActive
+                colBackgroundToggledActive: root.optionsStyle ? Qt.darker(ZzzStyle.accent, 1.10) : Appearance.colors.colPrimaryActive
+                colBackgroundToggled: root.optionsStyle ? ZzzStyle.accent : Appearance.colors.colPrimary
+                colBackgroundToggledHover: root.optionsStyle ? Qt.lighter(ZzzStyle.accent, 1.12) : Appearance.colors.colPrimaryHover
+                colText: root.optionsStyle ? (toggled ? ZzzStyle.ink : ZzzStyle.paper) : (toggled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer)
+                required property var modelData
+                required property int index
+                onYChanged: {
+                    if (index === 0) {
+                        paletteButton.leftmost = true
+                    } else {
+                        var prev = buttonsFlow.children[index - 1]
+                        var thisIsOnNewLine = prev && prev.y !== paletteButton.y
+                        paletteButton.leftmost = thisIsOnNewLine
+                        if (prev && prev.rightmost !== undefined) prev.rightmost = thisIsOnNewLine
+                    }
+                }
+                leftmost: index === 0
+                rightmost: index === root.options.length - 1
+                buttonIcon: modelData.icon || ""
+                buttonText: modelData.displayName
+                toggled: root.currentValue == modelData.value
+                onClicked: {
+                    root.selected(modelData.value);
+                }
+            }
+        }
+    }
+}
