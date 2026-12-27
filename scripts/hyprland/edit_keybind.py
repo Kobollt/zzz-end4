@@ -1,5 +1,6 @@
 """Create and rebind literal Hyprland shortcuts in the two end4 Lua files."""
 import ctypes
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -14,6 +15,31 @@ DEFAULT = re.compile(r'^\s*-- zzz-default: (.+?)\s*$')
 BUTTON = re.compile(r"mouse:(?:27[2-9]|28[0-7])")
 WHEELS = {"mouse_up", "mouse_down", "mouse_left", "mouse_right"}
 ALIASES = {"/": "Slash", ".": "Period", "esc": "Escape", "enter": "Return"}
+
+
+# Match only self-contained commands in custom/keybinds.lua, including entries
+# saved by earlier versions. Never rewrite Lua expressions or extra options.
+STRING = r'("(?:[^"\\]|\\.)*")'
+CUSTOM = re.compile(
+    rf'\s*hl\.bind\(\s*"[^"]+"\s*,\s*hl\.dsp\.exec_cmd\(\s*{STRING}\s*\)\s*,'
+    rf'\s*\{{\s*description\s*=\s*{STRING}\s*\}}\s*\)\s*'
+)
+
+
+def custom_fields(path, line):
+    if path.name != "keybinds.lua" or path.parent.name != "custom":
+        return {}
+    match = CUSTOM.fullmatch(line)
+    if not match:
+        return {}
+    try:
+        command, name = (json.loads(value) for value in match.groups())
+    except ValueError:
+        return {}
+    if not all(c.isprintable() for c in name + command) or "[hidden]" in line:
+        return {}
+    return {"customCommand": command, "comment": name,
+            "revision": hashlib.sha256(line.rstrip("\r\n").encode()).hexdigest()}
 
 
 def normalize(chord):
@@ -69,17 +95,34 @@ def commit(path, source, content):
         os.replace(staged, path)
 
 
-def update(path, index, old, chord):
+def update(path, index, old, chord, *, revision=None, name=None, command=None, delete=False):
     path = path.resolve(strict=True)
     source = path.read_bytes()
     lines = source.decode().splitlines(keepends=True)
     match = BIND.match(lines[index]) if 0 <= index < len(lines) else None
     if not match or match[1] != old:
         raise ValueError("File changed. Reopen shortcuts.")
-    new = normalize(chord)
     marker = DEFAULT.match(lines[index - 1]) if index else None
+    editing_action = name is not None or command is not None
+    if editing_action or delete:
+        fields = custom_fields(path, lines[index])
+        if not fields or revision != fields["revision"]:
+            raise ValueError("Command changed or is not editable. Reopen shortcuts.")
+        if delete:
+            del lines[index - int(bool(marker)):index + 1]
+            commit(path, source, "".join(lines))
+            return
+        match_action = CUSTOM.fullmatch(lines[index])
+        label, action = quote_action(name, command)
+        # Work right to left to preserve offsets, indentation and line endings.
+        for group, value in [(2, label), (1, action)]:
+            start, end = match_action.span(group)
+            lines[index] = lines[index][:start] + value + lines[index][end:]
+    new = normalize(chord)
     original = marker[1] if marker else old
     if canonical(new) == canonical(old):
+        if editing_action and "".join(lines).encode() != source:
+            commit(path, source, "".join(lines))
         return
     if BUTTON.fullmatch(old.split("+")[-1].strip()) and re.search(r'\bmouse\s*=\s*true', lines[index]):
         if not BUTTON.fullmatch(new.split("+")[-1].strip()):
@@ -98,13 +141,19 @@ def update(path, index, old, chord):
     commit(path, source, "".join(lines))
 
 
-def create(path, chord, name, command):
-    path = path.resolve()
-    name, command = name.strip(), command.strip()
+def quote_action(name, command):
+    name, command = (name or "").strip(), (command or "").strip()
     if not name or not command:
         raise ValueError("Enter a name and a command")
     if any(not c.isprintable() for c in name + command) or "[hidden]" in name + command:
         raise ValueError("Use a single line without control characters or [hidden]")
+    # Printable JSON strings are valid Lua strings, including quotes and backslashes.
+    return json.dumps(name, ensure_ascii=False), json.dumps(command, ensure_ascii=False)
+
+
+def create(path, chord, name, command):
+    path = path.resolve()
+    label, action = quote_action(name, command)
     new = normalize(chord)
     check_available(path, None, new)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -112,9 +161,6 @@ def create(path, chord, name, command):
     content = (source or b"").decode()
     if content and not content.endswith("\n"):
         content += "\n"
-    # JSON string quoting is valid Lua for printable Unicode, including quotes and backslashes.
-    action = json.dumps(command, ensure_ascii=False)
-    label = json.dumps(name, ensure_ascii=False)
     content += f'hl.bind("{new}", hl.dsp.exec_cmd({action}), {{ description = {label} }})\n'
     commit(path, source, content)
 
@@ -123,6 +169,13 @@ if __name__ == "__main__":
     try:
         if sys.argv[1] == "--create":
             create(Path(sys.argv[2]), *sys.argv[3:])
+        elif sys.argv[1] in ("--edit", "--delete"):
+            mode, path, index, old, revision, *values = sys.argv[1:]
+            if mode == "--delete":
+                update(Path(path), int(index), old, old, revision=revision, delete=True)
+            else:
+                chord, name, command = values
+                update(Path(path), int(index), old, chord, revision=revision, name=name, command=command)
         else:
             update(Path(sys.argv[1]), int(sys.argv[2]), *sys.argv[3:])
     except (ValueError, IndexError, OSError, subprocess.SubprocessError) as error:

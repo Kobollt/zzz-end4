@@ -86,3 +86,55 @@ class EditorTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             update(path, 1, "SUPER + F10", "WIN + F9")
         self.assertEqual(len(parse_keys(str(path))["keybinds"]), 2)
+
+    def test_edit_fields_in_nested_custom_section_and_delete(self):
+        path = self.path.parent.parent / "custom/keybinds.lua"
+        before = path.read_text() + "--##! Custom actions\n"
+        path.write_text(before)
+        create(path, "WIN + F8", "Original", 'printf "(old"')
+        def read_row():
+            return parse_keys(str(path))["children"][0]["keybinds"][0]
+        row = read_row()
+        self.assertEqual(row["customCommand"], 'printf "(old"')
+        command = 'printf "Тест (1)" && echo \\done'
+        update(path, row["line"], row["chord"], "ALT + mouse:275",
+               revision=row["revision"], name='New "name"', command=command)
+        row = read_row()
+        self.assertEqual(row["customCommand"], command)
+        self.assertEqual(row["comment"], 'New "name"')
+        self.assertEqual(row["defaultChord"], "SUPER + F8")
+        update(path, row["line"], row["chord"], row["chord"],
+               revision=row["revision"], name="Updated", command="true")
+        row = read_row()
+        self.assertEqual(row["comment"], "Updated")
+        self.assertEqual(row["customCommand"], "true")
+        self.assertEqual(row["defaultChord"], "SUPER + F8")
+        last = path.read_bytes()
+        update(path, row["line"], row["chord"], "", revision=row["revision"], delete=True)
+        self.assertEqual(path.read_text(), before)
+        self.assertEqual(path.with_suffix(".lua.zzz-backup").read_bytes(), last)
+
+    def test_cannot_modify_system_complex_or_stale_commands(self):
+        path = self.path.parent.parent / "custom/keybinds.lua"
+        create(path, "WIN + F8", "Original", "true")
+        row = parse_keys(str(path))["keybinds"][-1]
+        for target, replacement in [
+                (self.path, 'hl.dsp.exec_cmd("true")'),
+                (path, 'hl.dsp.exec_cmd("false")'),
+                (path, 'hl.dsp.exec_cmd("true" .. variable)')]:
+            target.write_text('hl.bind("SUPER + F8", ' + replacement + ', { description = "Original" })\n')
+            before = target.read_bytes()
+            for options in [dict(delete=True), dict(name="new", command="false")]:
+                with self.assertRaises(ValueError):
+                    update(target, 0, "SUPER + F8", "ALT + F8", revision=row["revision"], **options)
+                self.assertEqual(target.read_bytes(), before)
+
+    def test_conflicting_chord_does_not_change_action(self):
+        path = self.path.parent.parent / "custom/keybinds.lua"
+        create(path, "WIN + F9", "Before", "true")
+        before = path.read_bytes()
+        row = parse_keys(str(path))["keybinds"][-1]
+        with self.assertRaises(ValueError):
+            update(path, row["line"], row["chord"], "WIN + /",
+                   revision=row["revision"], name="After", command="false")
+        self.assertEqual(path.read_bytes(), before)

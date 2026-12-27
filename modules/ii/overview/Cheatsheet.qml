@@ -16,6 +16,7 @@ Scope {
     property string invokedOn: ""
     property bool opened: false
     readonly property bool creating: editing?.creating === true
+    readonly property bool customAction: !!editing?.revision
     readonly property var mouseKeys: ["mouse:272", "mouse:273", "mouse:274", "mouse:275", "mouse:276", "mouse_up", "mouse_down"]
     function keyLabel(key) {
         const i = mouseKeys.indexOf(key)
@@ -69,14 +70,20 @@ Scope {
                 }
             }
         }
-        function apply(value, name = "", action = "") {
+        function apply(value, name = null, action = null, remove = false) {
             if (running || !root.editing) return
-            newTitle = root.creating ? name.trim() : ""
             const b = root.editing
+            newTitle = !remove && name !== null && (root.creating || (root.customAction && name !== b.comment)) ? name.trim() : ""
             root.error = ""
-            const args = root.creating
-                ? ["--create", HyprlandKeybinds.userKeybindConfigPath, value, name, action]
-                : [b.path, String(b.line), b.chord, value]
+            let args
+            if (root.creating)
+                args = ["--create", HyprlandKeybinds.userKeybindConfigPath, value, name, action]
+            else if (remove && root.customAction)
+                args = ["--delete", b.path, String(b.line), b.chord, b.revision]
+            else if (root.customAction && name !== null)
+                args = ["--edit", b.path, String(b.line), b.chord, b.revision, value, name, action]
+            else
+                args = [b.path, String(b.line), b.chord, value]
             command = ["python3", Quickshell.shellPath("scripts/hyprland/edit_keybind.py")].concat(args)
             running = true
         }
@@ -99,6 +106,11 @@ Scope {
                 Connections {
                     target: root
                     function onSaved(newTitle) {
+                        if (card.confirmDelete) {
+                            card.confirmDelete = false
+                            search.clear()
+                            card.category = "All"
+                        }
                         if (newTitle) {
                             card.category = "All"
                             search.text = newTitle
@@ -107,12 +119,29 @@ Scope {
                         search.forceActiveFocus()
                     }
                 }
+                property bool recording: false
+                property bool confirmDelete: false
+                function recordMouse(key, modifiers) {
+                    const held = []
+                    if (modifiers & Qt.ControlModifier) held.push("CTRL")
+                    if (modifiers & Qt.AltModifier) held.push("ALT")
+                    if (modifiers & Qt.ShiftModifier) held.push("SHIFT")
+                    if (modifiers & Qt.MetaModifier) held.push("WIN")
+                    const mods = held.length ? held : input.text.split(/[+\s]+/).filter(v => /^(win|super|alt|shift|ctrl)$/i.test(v))
+                    if (!mods.length && (key === "mouse:272" || key === "mouse:273"))
+                        mods.push("WIN")
+                    input.text = mods.concat([key]).join(" + ")
+                    recording = false
+                    input.forceActiveFocus()
+                }
                 function beginEdit(binding) {
+                    confirmDelete = false
+                    recording = false
                     root.error = ""
                     root.editing = binding
                     input.text = binding.chord || ""
-                    titleInput.clear()
-                    commandInput.clear()
+                    titleInput.text = binding.revision ? binding.comment : ""
+                    commandInput.text = binding.customCommand ?? ""
                     if (root.creating) titleInput.forceActiveFocus()
                     else {
                         input.forceActiveFocus()
@@ -120,7 +149,7 @@ Scope {
                     }
                 }
                 function submit() {
-                    save.apply(input.text, titleInput.text, commandInput.text)
+                    if (!recording && !confirmDelete) save.apply(input.text, titleInput.text, commandInput.text)
                 }
                 Component.onCompleted: if (Quickshell.env("ZZZ_REDUCE_MOTION") !== "1" &&
                     Config.options.hyprland.animations.enable) entrance.start()
@@ -153,6 +182,8 @@ Scope {
                 }
                 Keys.onEscapePressed: {
                     if (save.running) return
+                    if (recording) { recording = false; input.forceActiveFocus(); return }
+                    if (confirmDelete) { confirmDelete = false; return }
                     if (root.editing) { root.editing = null; search.forceActiveFocus() }
                     else root.opened = false
                 }
@@ -215,13 +246,13 @@ Scope {
                         }
                         TextField {
                             id: search
-                            Layout.preferredWidth: Math.min(334,card.width * .32)
+                            Layout.preferredWidth: Math.min(288,card.width * .29)
                             placeholderText: "Search actions or keys"
                             placeholderTextColor: ZzzStyle.muted
                             color: ZzzStyle.paper
-                            padding: 13; leftPadding: 44
-                            font { family: ZzzStyle.body; pixelSize: 15; bold: true }
-                            MaterialSymbol { anchors.left: parent.left; anchors.leftMargin: 13; anchors.verticalCenter: parent.verticalCenter; text: "search"; color: ZzzStyle.paper; iconSize: 22 }
+                            implicitHeight: 36; padding: 8; leftPadding: 34
+                            font { family: ZzzStyle.body; pixelSize: 13; bold: true }
+                            MaterialSymbol { anchors.left: parent.left; anchors.leftMargin: 10; anchors.verticalCenter: parent.verticalCenter; text: "search"; color: ZzzStyle.paper; iconSize: 17 }
                             background: Rectangle { radius: height/2; color: ZzzStyle.tile; border.color: search.activeFocus ? "#808083" : ZzzStyle.line }
                             Component.onCompleted: forceActiveFocus()
                         }
@@ -229,8 +260,8 @@ Scope {
                             id: addButton
                             PointingHandInteraction {}
                             enabled: !save.running
-                            implicitHeight: 44
-                            horizontalPadding: 16
+                            implicitHeight: 36
+                            horizontalPadding: 13
                             Accessible.name: "New shortcut"
                             ToolTip.visible: hovered
                             ToolTip.text: "New shortcut (Ctrl+N)"
@@ -238,7 +269,7 @@ Scope {
                                 text: card.width < 900 ? "+" : "+  New shortcut"
                                 color: ZzzStyle.ink
                                 verticalAlignment: Text.AlignVCenter
-                                font { family: ZzzStyle.body; weight: Font.Black; pixelSize: 15 }
+                                font { family: ZzzStyle.body; weight: Font.Black; pixelSize: 13 }
                             }
                             background: Rectangle { radius: 22; color: addButton.hovered ? ZzzStyle.paper : ZzzStyle.accent }
                             onClicked: card.beginEdit({creating: true})
@@ -246,7 +277,7 @@ Scope {
                         RoundButton {
                             PointingHandInteraction {}
                             id: dismiss
-                            implicitWidth: 44; implicitHeight: 44
+                            implicitWidth: 36; implicitHeight: 36
                             background: Rectangle { radius: 22; color: dismiss.hovered ? ZzzStyle.accent : ZzzStyle.paper }
                             padding: 0
                             Accessible.name: "Close"
@@ -256,7 +287,7 @@ Scope {
                                     Rectangle {
                                         required property int modelData
                                         anchors.centerIn: parent
-                                        width: 21; height: 3; radius: 1.5
+                                        width: 16; height: 2; radius: 1
                                         rotation: modelData
                                         antialiasing: true
                                         color: ZzzStyle.ink
@@ -439,14 +470,15 @@ Scope {
                     }
                     Text {
                         visible: !!root.editing
-                        text: root.error || (root.creating ? "New shortcut" : root.editing?.comment ?? "") + "   /   WIN = SUPER"
+                        text: root.error || (card.confirmDelete ? "Delete “" + root.editing?.comment + "”?"
+                            : (root.creating ? "New shortcut" : root.editing?.comment ?? "") + "   /   WIN = SUPER")
                         textFormat: Text.PlainText
-                        color: root.error ? ZzzStyle.gold : ZzzStyle.paper
+                        color: root.error || card.confirmDelete ? ZzzStyle.gold : ZzzStyle.paper
                         Layout.fillWidth: true
                         elide: Text.ElideRight
                     }
                     RowLayout {
-                        visible: root.creating
+                        visible: (root.creating || root.customAction) && !card.confirmDelete
                         TextField {
                             id: titleInput
                             Layout.preferredWidth: 240
@@ -474,6 +506,7 @@ Scope {
                         visible: !!root.editing
                         TextField {
                             id: input
+                            visible: !card.confirmDelete
                             Layout.fillWidth: true
                             placeholderText: "WIN + SHIFT + F8"
                             placeholderTextColor: ZzzStyle.muted
@@ -484,43 +517,33 @@ Scope {
                         }
                         Button {
                             id: mouseButton
+                            visible: !card.confirmDelete
+                            enabled: !save.running
                             PointingHandInteraction {}
-                            contentItem: Text { text: "  Mouse  ▾  "; color: ZzzStyle.paper; font.bold: true }
+                            contentItem: Text { text: "  Record mouse  "; color: ZzzStyle.paper; font.bold: true }
                             background: Rectangle { radius: 12; color: mouseButton.hovered ? ZzzStyle.controlHover : ZzzStyle.tile }
-                            onClicked: mouseMenu.open()
-                            Menu {
-                                id: mouseMenu
-                                y: -height - 6
-                                padding: 6
-                                width: 224
-                                background: Rectangle { radius: 16; color: ZzzStyle.panel; border.color: ZzzStyle.line }
-                                Repeater {
-                                    model: root.mouseKeys
-                                    MenuItem {
-                                        id: choice
-                                        required property string modelData
-                                        PointingHandInteraction {}
-                                        text: root.keyLabel(modelData) + "   ·   " + modelData
-                                        contentItem: Text {
-                                            text: choice.text
-                                            color: choice.highlighted ? ZzzStyle.ink : ZzzStyle.paper
-                                            font { family: ZzzStyle.body; pixelSize: 14; bold: true }
-                                            verticalAlignment: Text.AlignVCenter
-                                        }
-                                        background: Rectangle {
-                                            implicitHeight: 36
-                                            radius: 10
-                                            color: choice.highlighted ? ZzzStyle.accent : "transparent"
-                                        }
-                                        onTriggered: {
-                                            const mods = input.text.split("+").map(v => v.trim()).filter(v => /^(win|super|alt|shift|ctrl)$/i.test(v))
-                                            if (!mods.length && ["mouse:272", "mouse:273"].includes(modelData))
-                                                mods.push("WIN")
-                                            input.text = mods.concat([modelData]).join(" + ")
-                                            input.forceActiveFocus()
-                                        }
-                                    }
-                                }
+                            onClicked: {
+                                root.error = ""
+                                card.recording = true
+                                card.forceActiveFocus()
+                            }
+                        }
+                        Item { visible: card.confirmDelete; Layout.fillWidth: true }
+                        Button {
+                            id: removeButton
+                            visible: root.customAction
+                            enabled: !save.running
+                            PointingHandInteraction {}
+                            contentItem: Text {
+                                text: card.confirmDelete ? "  Confirm deletion  " : "  Delete  "
+                                color: card.confirmDelete ? ZzzStyle.ink : "#ff9990"
+                                font.bold: true
+                            }
+                            background: Rectangle { radius: 12; color: card.confirmDelete ? "#ff9990" : removeButton.hovered ? "#613434" : "#402629" }
+                            onClicked: {
+                                root.error = ""
+                                if (card.confirmDelete) save.apply("", null, null, true)
+                                else card.confirmDelete = true
                             }
                         }
                         Button {
@@ -528,15 +551,59 @@ Scope {
                             enabled: !save.running
                             contentItem: Text { text: "  Cancel  "; color: ZzzStyle.paper; font.bold: true }
                             background: Rectangle { radius: 12; color: ZzzStyle.tile }
-                            onClicked: { root.editing = null; search.forceActiveFocus() }
+                            onClicked: {
+                                if (card.confirmDelete) { card.confirmDelete = false; root.error = ""; return }
+                                root.editing = null
+                                search.forceActiveFocus()
+                            }
                         }
                         Button {
                             PointingHandInteraction {}
                             enabled: !save.running
+                            visible: !card.confirmDelete
                             contentItem: Text { text: "  Save  "; font.bold: true; color: ZzzStyle.ink }
                             background: Rectangle { color: ZzzStyle.accent; radius: 12 }
                             onClicked: card.submit()
                         }
+                    }
+                }
+            }
+            // Capture only after the activating click has finished. The modal
+            // layer consumes the recorded event so it cannot activate a row.
+            Rectangle {
+                anchors.fill: parent
+                visible: card.recording
+                color: "#bc080809"
+                Rectangle {
+                    anchors.centerIn: parent
+                    color: ZzzStyle.panel
+                    radius: 22
+                    border.color: ZzzStyle.accent
+                    width: Math.min(parent.width - 32, 472); height: 166
+                    Column {
+                        anchors.centerIn: parent
+                        spacing: 10
+                        MaterialSymbol { anchors.horizontalCenter: parent.horizontalCenter; text: "mouse"; iconSize: 32; color: ZzzStyle.accent }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Click a mouse button or scroll"; color: ZzzStyle.paper; font { family: ZzzStyle.body; pixelSize: 20; bold: true } }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Hold modifiers or keep the current ones   ·   Esc to cancel"; color: ZzzStyle.muted; font.pixelSize: 13 }
+                    }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    acceptedButtons: Qt.AllButtons
+                    preventStealing: true
+                    onReleased: event => {
+                        const offset = Math.round(Math.log2(event.button))
+                        if (offset >= 0 && offset <= 15)
+                            card.recordMouse("mouse:" + (272 + offset), event.modifiers)
+                    }
+                    onWheel: event => {
+                        const d = event.angleDelta
+                        if (!d.y && !d.x) return
+                        const direction = Math.abs(d.y) >= Math.abs(d.x)
+                            ? (d.y > 0 ? "up" : "down") : (d.x > 0 ? "left" : "right")
+                        event.accepted = true
+                        card.recordMouse("mouse_" + direction, event.modifiers)
                     }
                 }
             }

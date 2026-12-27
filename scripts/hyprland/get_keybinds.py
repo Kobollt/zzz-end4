@@ -5,7 +5,8 @@ import os
 import json
 from typing import Optional
 
-from edit_keybind import DEFAULT
+from pathlib import Path
+from edit_keybind import DEFAULT, custom_fields
 
 HIDE_MARKERS = ["[hidden]", "# [hidden]"]
 
@@ -254,9 +255,15 @@ def parse_keys(path: str) -> Section:
     content_lines = raw.splitlines()
     reading_line  = 0
     section = get_binds_recursive(Section([], [], ""), 0)
-    if os.path.basename(os.path.dirname(path)) == "custom":
-        for bind in section["keybinds"]:
-            bind["category"] = "Custom"
+    if Path(path).parent.name == "custom":
+        def enrich(node):
+            for bind in node["keybinds"]:
+                bind["category"] = "Custom"
+                if "line" in bind:
+                    bind.update(custom_fields(Path(path), content_lines[bind["line"]]))
+            for child in node["children"]:
+                enrich(child)
+        enrich(section)
     return section
 
 
