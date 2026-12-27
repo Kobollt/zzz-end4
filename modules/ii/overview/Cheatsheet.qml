@@ -529,23 +529,6 @@ Scope {
                                 }
                             }
                         }
-                        Repeater {
-                            model: 2
-                            Rectangle {
-                                required property int index
-                                readonly property bool isBottom: index === 1
-                                width: parent.width - 8
-                                height: 24
-                                y: isBottom ? parent.height - height : 0
-                                rotation: isBottom ? 180 : 0
-                                opacity: isBottom ? (list.atYEnd ? 0 : 1) : (list.atYBeginning ? 0 : 1)
-                                Behavior on opacity { NumberAnimation { duration: 100 } }
-                                gradient: Gradient {
-                                    GradientStop { position: 0; color: card.color }
-                                    GradientStop { position: 1; color: "transparent" }
-                                }
-                            }
-                        }
                     }
                     RowLayout {
                         visible: !root.editing
