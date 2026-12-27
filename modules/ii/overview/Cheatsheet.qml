@@ -16,7 +16,7 @@ Scope {
     property string invokedOn: ""
     property bool opened: false
     readonly property bool creating: editing?.creating === true
-    readonly property bool customAction: !!editing?.revision
+    readonly property bool editableAction: !!editing?.revision
     readonly property var mouseKeys: ["mouse:272", "mouse:273", "mouse:274", "mouse:275", "mouse:276", "mouse_up", "mouse_down"]
     function keyLabel(key) {
         const i = mouseKeys.indexOf(key)
@@ -29,6 +29,7 @@ Scope {
             .replace(/\bescape\b/g, "esc").replace(/[+\s]+/g, "")
     }
     signal saved(string newTitle)
+    property bool luaMode: false
     property var editing: null
     property string error: ""
     function open() {
@@ -73,17 +74,17 @@ Scope {
         function apply(value, name = null, action = null, remove = false) {
             if (running || !root.editing) return
             const b = root.editing
-            newTitle = !remove && name !== null && (root.creating || (root.customAction && name !== b.comment)) ? name.trim() : ""
+            newTitle = !remove && name !== null && (root.creating || (root.editableAction && name !== b.comment)) ? name.trim() : ""
             root.error = ""
             let args
             if (root.creating)
-                args = ["--create", HyprlandKeybinds.userKeybindConfigPath, value, name, action]
+                args = [root.luaMode ? "--create-lua" : "--create", HyprlandKeybinds.userKeybindConfigPath, value, name, action]
             else if (remove) {
                 if (!b.deleteRevision) return
                 args = ["--delete", b.path, String(b.line), b.chord, b.deleteRevision]
             }
-            else if (root.customAction && name !== null)
-                args = ["--edit", b.path, String(b.line), b.chord, b.revision, value, name, action]
+            else if (root.editableAction && name !== null)
+                args = [root.luaMode ? "--edit-lua" : "--edit", b.path, String(b.line), b.chord, b.revision, value, name, action]
             else
                 args = [b.path, String(b.line), b.chord, value]
             command = ["python3", Quickshell.shellPath("scripts/hyprland/edit_keybind.py")].concat(args)
@@ -143,7 +144,11 @@ Scope {
                     root.editing = binding
                     input.text = binding.chord || ""
                     titleInput.text = binding.revision ? binding.comment : ""
+                    root.luaMode = !!binding.lua
+                    modeButton.otherCommand = ""
                     commandInput.text = binding.customCommand ?? ""
+                    commandInput.cursorPosition = 0
+                    titleInput.cursorPosition = 0
                     if (root.creating) titleInput.forceActiveFocus()
                     else {
                         input.forceActiveFocus()
@@ -151,7 +156,12 @@ Scope {
                     }
                 }
                 function submit() {
-                    if (!recording && !confirmDelete) save.apply(input.text, titleInput.text, commandInput.text)
+                    if (recording || confirmDelete) return
+                    const b = root.editing
+                    if (!root.creating && titleInput.text === b.comment && commandInput.text === b.customCommand && root.luaMode === b.lua)
+                        save.apply(input.text)
+                    else
+                        save.apply(input.text, titleInput.text, commandInput.text)
                 }
                 Component.onCompleted: if (Quickshell.env("ZZZ_REDUCE_MOTION") !== "1" &&
                     Config.options.hyprland.animations.enable) entrance.start()
@@ -413,6 +423,7 @@ Scope {
                                         id: resetButton
                                         PointingHandInteraction {}
                                         implicitWidth: 32; implicitHeight: 32
+                                        padding: 0
                                         visible: !!row.modelData.defaultChord && row.modelData.defaultChord !== row.modelData.chord
                                         enabled: !save.running
                                         Accessible.name: "Restore " + (row.modelData.defaultChord ?? "")
@@ -420,6 +431,7 @@ Scope {
                                         ToolTip.text: Accessible.name
                                         background: Rectangle { radius: 16; color: resetButton.hovered ? ZzzStyle.accent : "transparent" }
                                         contentItem: MaterialSymbol {
+                                            horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                                             text: "restart_alt"; iconSize: 20
                                             color: resetButton.hovered ? ZzzStyle.ink : ZzzStyle.accent
                                         }
@@ -432,10 +444,12 @@ Scope {
                                         PointingHandInteraction {}
                                         id: edit
                                         implicitWidth: 32; implicitHeight: 32
+                                        padding: 0
                                         visible: row.editable
                                         enabled: !save.running
                                         background: Rectangle { radius: 16; color: edit.hovered ? ZzzStyle.accent : "transparent" }
                                         contentItem: MaterialSymbol {
+                                            horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                                             text: "edit"
                                             iconSize: 18; color: edit.hovered ? ZzzStyle.ink : row.hot ? ZzzStyle.paper : "#96969b"
                                         }
@@ -446,15 +460,23 @@ Scope {
                                         PointingHandInteraction {}
                                         visible: !!row.modelData.deleteRevision
                                         enabled: !save.running
-                                        implicitWidth: 29; implicitHeight: 29
+                                        implicitWidth: 32; implicitHeight: 32
                                         padding: 0
                                         Accessible.name: "Delete " + row.modelData.comment
                                         ToolTip.visible: hovered
                                         ToolTip.text: "Delete shortcut"
-                                        background: Rectangle { radius: 15; color: deleteButton.hovered ? "#613434" : "transparent" }
-                                        contentItem: MaterialSymbol {
-                                            text: "close"; iconSize: 17
-                                            color: deleteButton.hovered ? "#ff9990" : "#bcbcc2"
+                                        background: Rectangle { radius: 16; color: deleteButton.hovered ? "#613434" : "transparent" }
+                                        contentItem: Item {
+                                            Repeater {
+                                                model: [-45, 45]
+                                                Rectangle {
+                                                    required property int modelData
+                                                    anchors.centerIn: parent
+                                                    width: 14; height: 2; radius: 1
+                                                    rotation: modelData
+                                                    color: deleteButton.hovered ? "#ff9990" : "#bcbcc2"
+                                                }
+                                            }
                                         }
                                         onClicked: {
                                             card.beginEdit(row.modelData)
@@ -494,15 +516,19 @@ Scope {
                     Text {
                         visible: !!root.editing
                         text: root.error || (card.confirmDelete ? "Delete " + root.editing?.chord + "  ·  " + root.editing?.comment + "?"
-                            : (root.creating ? "New shortcut" : root.editing?.comment ?? "") + "   /   WIN = SUPER")
+                            : (root.creating ? "New shortcut" : "Edit shortcut") + "   /   WIN = SUPER")
                         textFormat: Text.PlainText
                         color: root.error || card.confirmDelete ? ZzzStyle.gold : ZzzStyle.paper
                         Layout.fillWidth: true
                         elide: Text.ElideRight
                     }
                     RowLayout {
-                        visible: (root.creating || root.customAction) && !card.confirmDelete
+                        Layout.fillWidth: true
+                        spacing: 10
+                        visible: (root.creating || root.editableAction) && !card.confirmDelete
                         TextField {
+                            Layout.preferredHeight: 42
+                            Layout.minimumWidth: 0
                             id: titleInput
                             Layout.preferredWidth: 240
                             Layout.fillWidth: true
@@ -513,11 +539,30 @@ Scope {
                             background: Rectangle { radius: 12; color: ZzzStyle.tile; border.color: titleInput.activeFocus ? ZzzStyle.accent : ZzzStyle.line }
                             onAccepted: commandInput.forceActiveFocus()
                         }
+                        ShortcutEditorButton {
+                            enabled: !save.running
+                            id: modeButton
+                            property string otherCommand: ""
+                            text: root.luaMode ? "Lua  ⇄" : "Shell  ⇄"
+                            Layout.preferredWidth: 94
+                            foreground: ZzzStyle.accent
+                            ToolTip.visible: hovered
+                            ToolTip.text: "Switch between a shell command and a Lua action"
+                            onClicked: {
+                                const previous = commandInput.text
+                                commandInput.text = otherCommand
+                                otherCommand = previous
+                                root.luaMode = !root.luaMode
+                                commandInput.forceActiveFocus()
+                            }
+                        }
                         TextField {
+                            Layout.preferredHeight: 42
+                            Layout.minimumWidth: 0
                             id: commandInput
                             Layout.preferredWidth: 520
                             Layout.fillWidth: true
-                            placeholderText: "Command, e.g. kitty -e htop"
+                            placeholderText: root.luaMode ? "Lua action, e.g. hl.dsp.window.close()" : "Shell command, e.g. kitty -e htop"
                             placeholderTextColor: ZzzStyle.muted
                             color: ZzzStyle.paper
                             padding: 11
@@ -526,24 +571,27 @@ Scope {
                         }
                     }
                     RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
                         visible: !!root.editing
                         TextField {
+                            Layout.preferredHeight: 42
+                            Layout.minimumWidth: 0
                             id: input
                             visible: !card.confirmDelete
                             Layout.fillWidth: true
                             placeholderText: "WIN + SHIFT + F8"
                             placeholderTextColor: ZzzStyle.muted
                             color: ZzzStyle.paper
-                            padding: 12
-                            background: Rectangle { color: ZzzStyle.tile; radius: 10; border.color: input.activeFocus ? ZzzStyle.accent : ZzzStyle.line }
+                            padding: 11
+                            background: Rectangle { color: ZzzStyle.tile; radius: 12; border.color: input.activeFocus ? ZzzStyle.accent : ZzzStyle.line }
                             onAccepted: card.submit()
                         }
-                        Button {
+                        ShortcutEditorButton {
+                            enabled: !save.running
                             id: mouseButton
                             visible: !card.confirmDelete
-                            enabled: !save.running
-                            PointingHandInteraction {}
-                            contentItem: Text { text: "  Record mouse  "; color: ZzzStyle.paper; font.bold: true }
+                            text: "Record mouse"
                             background: Rectangle { radius: 12; color: mouseButton.hovered ? ZzzStyle.controlHover : ZzzStyle.tile }
                             onClicked: {
                                 root.error = ""
@@ -552,16 +600,12 @@ Scope {
                             }
                         }
                         Item { visible: card.confirmDelete; Layout.fillWidth: true }
-                        Button {
+                        ShortcutEditorButton {
+                            enabled: !save.running
                             id: removeButton
                             visible: !!root.editing?.deleteRevision
-                            enabled: !save.running
-                            PointingHandInteraction {}
-                            contentItem: Text {
-                                text: card.confirmDelete ? "  Confirm deletion  " : "  Delete  "
-                                color: card.confirmDelete ? ZzzStyle.ink : "#ff9990"
-                                font.bold: true
-                            }
+                            text: card.confirmDelete ? "Confirm deletion" : "Delete"
+                            foreground: card.confirmDelete ? ZzzStyle.ink : "#ff9990"
                             background: Rectangle { radius: 12; color: card.confirmDelete ? "#ff9990" : removeButton.hovered ? "#613434" : "#402629" }
                             onClicked: {
                                 root.error = ""
@@ -569,10 +613,9 @@ Scope {
                                 else card.confirmDelete = true
                             }
                         }
-                        Button {
-                            PointingHandInteraction {}
+                        ShortcutEditorButton {
                             enabled: !save.running
-                            contentItem: Text { text: "  Cancel  "; color: ZzzStyle.paper; font.bold: true }
+                            text: "Cancel"
                             background: Rectangle { radius: 12; color: ZzzStyle.tile }
                             onClicked: {
                                 if (card.confirmDelete) { card.confirmDelete = false; root.error = ""; return }
@@ -580,11 +623,11 @@ Scope {
                                 search.forceActiveFocus()
                             }
                         }
-                        Button {
-                            PointingHandInteraction {}
+                        ShortcutEditorButton {
                             enabled: !save.running
                             visible: !card.confirmDelete
-                            contentItem: Text { text: "  Save  "; font.bold: true; color: ZzzStyle.ink }
+                            text: "Save"
+                            foreground: ZzzStyle.ink
                             background: Rectangle { color: ZzzStyle.accent; radius: 12 }
                             onClicked: card.submit()
                         }

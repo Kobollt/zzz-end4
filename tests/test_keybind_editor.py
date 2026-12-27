@@ -114,19 +114,16 @@ class EditorTest(unittest.TestCase):
         self.assertEqual(path.read_text(), before)
         self.assertEqual(path.with_suffix(".lua.zzz-backup").read_bytes(), last)
 
-    def test_cannot_modify_system_complex_or_stale_commands(self):
+    def test_cannot_modify_stale_commands(self):
         path = self.path.parent.parent / "custom/keybinds.lua"
         create(path, "WIN + F8", "Original", "true")
         row = parse_keys(str(path))["keybinds"][-1]
         for target, replacement in [
-                (self.path, 'hl.dsp.exec_cmd("true")'),
                 (path, 'hl.dsp.exec_cmd("false")'),
                 (path, 'hl.dsp.exec_cmd("true" .. variable)')]:
             target.write_text('hl.bind("SUPER + F8", ' + replacement + ', { description = "Original" })\n')
             before = target.read_bytes()
             for options in [dict(delete=True), dict(name="new", command="false")]:
-                if target == self.path and options.get("delete"):
-                    continue
                 with self.assertRaises(ValueError):
                     update(target, 0, "SUPER + F8", "ALT + F8", revision=row["revision"], **options)
                 self.assertEqual(target.read_bytes(), before)
@@ -146,6 +143,27 @@ class EditorTest(unittest.TestCase):
                 self.assertEqual(path.read_text(), self.original if row is second else "-- Shell\n")
             path.write_text(self.original.rstrip() + "; other()\n")
             self.assertNotIn("deleteRevision", parse_keys(str(path))["keybinds"][0])
+
+    def test_edit_lua_and_shell_preserves_options(self):
+        for folder in ("hyprland", "custom"):
+            path = self.path.parent.parent / folder / "keybinds.lua"
+            path.write_text('hl.bind("SUPER + mouse:272", function()\n    run(")")\nend, { mouse = true }) -- note\n')
+            def edit(command, lua):
+                row = parse_keys(str(path))["keybinds"][0]
+                update(path, 0, row["chord"], row["chord"], revision=row["revision"],
+                       name='Action "A"', command=command, lua=lua)
+                saved = parse_keys(str(path))["keybinds"][0]
+                self.assertEqual(saved["comment"], 'Action "A"')
+                self.assertEqual(saved["customCommand"], command)
+                self.assertIn("mouse = true }) -- note", path.read_text())
+            edit('function() run(")") end', True)
+            self.assertIn("function()\n", path.read_text())
+            edit('echo "hi"', False)
+            edit('hl.dsp.focus({ direction = "l" })', True)
+            before = path.read_bytes()
+            with self.assertRaises(ValueError):
+                edit("hl.dsp.focus(", True)
+            self.assertEqual(path.read_bytes(), before)
 
     def test_conflicting_chord_does_not_change_action(self):
         path = self.path.parent.parent / "custom/keybinds.lua"

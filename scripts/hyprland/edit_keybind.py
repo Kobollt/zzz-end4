@@ -17,29 +17,70 @@ WHEELS = {"mouse_up", "mouse_down", "mouse_left", "mouse_right"}
 ALIASES = {"/": "Slash", ".": "Period", "esc": "Escape", "enter": "Return"}
 
 
-# Match only self-contained commands in custom/keybinds.lua, including entries
-# saved by earlier versions. Never rewrite Lua expressions or extra options.
 STRING = r'("(?:[^"\\]|\\.)*")'
-CUSTOM = re.compile(
-    rf'\s*hl\.bind\(\s*"[^"]+"\s*,\s*hl\.dsp\.exec_cmd\(\s*{STRING}\s*\)\s*,'
-    rf'\s*\{{\s*description\s*=\s*{STRING}\s*\}}\s*\)\s*'
-)
+EXEC = re.compile(rf'hl\.dsp\.exec_cmd\(\s*{STRING}\s*\)')
+TOKENS = re.compile(r""""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|--[^\n]*|[(){},]|\bdescription\b""")
 
 
-def custom_fields(path, line):
-    if path.name != "keybinds.lua" or path.parent.name != "custom":
+def action_parts(block):
+    """Locate the action and optional literal description without rebuilding the options."""
+    start = BIND.match(block).end()
+    depth = 0
+    separator = label = None
+    for token in TOKENS.finditer(block, start):
+        value = token[0]
+        if value in ("(", "{"):
+            depth += 1
+        elif value in (")", "}"):
+            if depth == 0:
+                end = separator if separator is not None else token.start()
+                action = block[start:end].strip()
+                left = block.index(action, start)
+                if separator is None:
+                    label = (end, end, ', { description = ', ' }')
+                elif label is None:
+                    options = re.match(r'\s*\{', block[separator+1:])
+                    if not options:
+                        return None
+                    pos = separator + 1 + options.end()
+                    label = (pos, pos, ' description = ', ', ')
+                return left, left + len(action), label
+            depth -= 1
+        elif value == "," and depth == 0:
+            if separator is not None:
+                return None
+            separator = token.start()
+        elif value == "description" and depth == 1 and separator is not None:
+            match = re.compile(rf'description\s*=\s*{STRING}(?=\s*[,;}}])').match(block, token.start())
+            if not match:
+                return None
+            label = (*match.span(1), '', '')
+
+
+def action_fields(block, revision):
+    parts = action_parts(block)
+    if not parts:
         return {}
-    match = CUSTOM.fullmatch(line)
-    if not match:
-        return {}
-    try:
-        command, name = (json.loads(value) for value in match.groups())
-    except ValueError:
-        return {}
-    if not all(c.isprintable() for c in name + command) or "[hidden]" in line:
-        return {}
-    return {"customCommand": command, "comment": name,
-            "revision": hashlib.sha256(line.rstrip("\r\n").encode()).hexdigest()}
+    left, right, _ = parts
+    action = block[left:right]
+    match = EXEC.fullmatch(action)
+    if match:
+        try:
+            return dict(customCommand=json.loads(match[1]), revision=revision, lua=False)
+        except ValueError:
+            pass
+    return dict(customCommand=" ".join(line.strip() for line in action.splitlines()),
+                revision=revision, lua=True)
+
+
+def lua_expression(command):
+    if not shutil.which("luac"):
+        raise ValueError("Install luac to validate Lua actions")
+    result = subprocess.run(["luac", "-p", "-"], input=f"return ({command})",
+                            text=True, capture_output=True)
+    if result.returncode:
+        raise ValueError("Invalid Lua action. Enter a dispatcher or function.")
+    return command
 
 
 def binding_span(lines, index):
@@ -123,7 +164,7 @@ def commit(path, source, content):
         os.replace(staged, path)
 
 
-def update(path, index, old, chord, *, revision=None, name=None, command=None, delete=False):
+def update(path, index, old, chord, *, revision=None, name=None, command=None, delete=False, lua=False):
     path = path.resolve(strict=True)
     source = path.read_bytes()
     lines = source.decode().splitlines(keepends=True)
@@ -140,15 +181,22 @@ def update(path, index, old, chord, *, revision=None, name=None, command=None, d
         commit(path, source, "".join(lines))
         return
     if editing_action:
-        fields = custom_fields(path, lines[index])
-        if not fields or revision != fields["revision"]:
-            raise ValueError("Command changed or is not editable. Reopen shortcuts.")
-        match_action = CUSTOM.fullmatch(lines[index])
-        label, action = quote_action(name, command)
-        # Work right to left to preserve offsets, indentation and line endings.
-        for group, value in [(2, label), (1, action)]:
-            start, end = match_action.span(group)
-            lines[index] = lines[index][:start] + value + lines[index][end:]
+        span = binding_span(lines, index)
+        if not span or revision != span[1]:
+            raise ValueError("Command changed. Reopen shortcuts.")
+        block = "".join(lines[index:span[0]])
+        fields = action_fields(block, revision)
+        if not fields:
+            raise ValueError("Cannot safely rewrite this action")
+        left, right, (start, end, prefix, suffix) = action_parts(block)
+        label, quoted = quote_action(name, command)
+        block = block[:start] + prefix + label + suffix + block[end:]
+        if command != fields["customCommand"] or lua != fields["lua"]:
+            action = lua_expression(command) if lua else f"hl.dsp.exec_cmd({quoted})"
+            block = block[:left] + action + block[right:]
+        if not action_parts(block):
+            raise ValueError("Unsupported Lua expression")
+        lines[index:span[0]] = [block]
     new = normalize(chord)
     original = marker[1] if marker else old
     if canonical(new) == canonical(old):
@@ -182,9 +230,10 @@ def quote_action(name, command):
     return json.dumps(name, ensure_ascii=False), json.dumps(command, ensure_ascii=False)
 
 
-def create(path, chord, name, command):
+def create(path, chord, name, command, lua=False):
     path = path.resolve()
-    label, action = quote_action(name, command)
+    label, quoted = quote_action(name, command)
+    action = lua_expression(command) if lua else f"hl.dsp.exec_cmd({quoted})"
     new = normalize(chord)
     check_available(path, None, new)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -192,21 +241,22 @@ def create(path, chord, name, command):
     content = (source or b"").decode()
     if content and not content.endswith("\n"):
         content += "\n"
-    content += f'hl.bind("{new}", hl.dsp.exec_cmd({action}), {{ description = {label} }})\n'
+    content += f'hl.bind("{new}", {action}, {{ description = {label} }})\n'
     commit(path, source, content)
 
 
 if __name__ == "__main__":
     try:
-        if sys.argv[1] == "--create":
-            create(Path(sys.argv[2]), *sys.argv[3:])
-        elif sys.argv[1] in ("--edit", "--delete"):
+        lua = sys.argv[1] in ("--create-lua", "--edit-lua")
+        if sys.argv[1] in ("--create", "--create-lua"):
+            create(Path(sys.argv[2]), *sys.argv[3:], lua=lua)
+        elif sys.argv[1] in ("--edit", "--edit-lua", "--delete"):
             mode, path, index, old, revision, *values = sys.argv[1:]
             if mode == "--delete":
                 update(Path(path), int(index), old, old, revision=revision, delete=True)
             else:
                 chord, name, command = values
-                update(Path(path), int(index), old, chord, revision=revision, name=name, command=command)
+                update(Path(path), int(index), old, chord, revision=revision, name=name, command=command, lua=lua)
         else:
             update(Path(sys.argv[1]), int(sys.argv[2]), *sys.argv[3:])
     except (ValueError, IndexError, OSError, subprocess.SubprocessError) as error:

@@ -6,7 +6,7 @@ import json
 from typing import Optional
 
 from pathlib import Path
-from edit_keybind import DEFAULT, binding_span, custom_fields
+from edit_keybind import DEFAULT, binding_span, action_fields
 
 HIDE_MARKERS = ["[hidden]", "# [hidden]"]
 
@@ -237,6 +237,7 @@ def get_binds_recursive(current_content: Section, scope: int) -> Section:
                 span = binding_span(content_lines, reading_line)
                 if span:
                     kb["deleteRevision"] = span[1]
+                    kb.update(action_fields("\n".join(content_lines[reading_line:span[0]]), span[1]))
                 marker = DEFAULT.match(content_lines[reading_line - 1]) if reading_line else None
                 if marker:
                     kb["defaultChord"] = marker[1]
@@ -262,8 +263,6 @@ def parse_keys(path: str) -> Section:
         def enrich(node):
             for bind in node["keybinds"]:
                 bind["category"] = "Custom"
-                if "line" in bind:
-                    bind.update(custom_fields(Path(path), content_lines[bind["line"]]))
             for child in node["children"]:
                 enrich(child)
         enrich(section)
