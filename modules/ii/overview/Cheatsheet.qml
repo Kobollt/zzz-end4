@@ -374,12 +374,12 @@ Scope {
                             contentItem: Text {
                                 text: tab.modelData
                                 font { family: ZzzStyle.body; pixelSize: 16; italic: true; weight: Font.Black }
-                                color: tab.chosen ? ZzzStyle.ink : tab.hovered ? ZzzStyle.paper : ZzzStyle.muted
+                                color: tab.chosen ? ZzzStyle.ink : ZzzStyle.paper
                                 verticalAlignment: Text.AlignVCenter
                             }
                             background: Rectangle {
                                 radius: height/2
-                                color: tab.chosen ? ZzzStyle.accent : tab.hovered ? ZzzStyle.tile : "transparent"
+                                color: tab.chosen ? ZzzStyle.accent : tab.hovered ? "#394858" : "#eb202932"
                             }
                             onClicked: { card.category = modelData; search.forceActiveFocus() }
                         }
@@ -462,11 +462,11 @@ Scope {
                                         Accessible.name: "Restore original name, action and keys  ·  " + (row.modelData.defaultChord ?? "")
                                         ToolTip.visible: hovered
                                         ToolTip.text: Accessible.name
-                                        background: Rectangle { radius: 16; color: resetButton.hovered ? ZzzStyle.accent : "transparent" }
+                                        background: Rectangle { radius: 10; color: resetButton.hovered ? ZzzStyle.accent : "#25ffffff" }
                                         contentItem: MaterialSymbol {
                                             horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                                            text: "restart_alt"; iconSize: 20
-                                            color: resetButton.hovered ? ZzzStyle.ink : ZzzStyle.accent
+                                            text: "restart_alt"; iconSize: 18
+                                            color: resetButton.hovered ? ZzzStyle.ink : ZzzStyle.paper
                                         }
                                         onClicked: {
                                             card.beginEdit(row.modelData)
