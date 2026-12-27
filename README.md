@@ -18,7 +18,7 @@ These previews use the shell’s QML components with a sample profile. The deskt
 
 - A framed bar, a hover-reveal dock, redesigned Options, and a lock screen with a gear dial.
 - A wallpaper picker that follows changes made from the desktop or a keyboard shortcut.
-- **Win + /** opens a searchable shortcut browser. Try `WIN /` or `WIN + /`. The overlay stays on the display where you opened it. Use **+ New shortcut** or **Ctrl + N** to bind a command, or click a pencil to change a keyboard or mouse shortcut. Click **×** beside any standalone shortcut and confirm to delete it. Use the pencil in any category to edit the name, keys and action. Switch between **Shell** and **Lua** to enter a terminal command or a Hyprland dispatcher such as `hl.dsp.window.close()`. After a change, the reset arrow restores the original name, action and keys together. Older edits only stored the keys.
+- **Win + /** opens a searchable shortcut browser. Try `WIN /` or `WIN + /`. The overlay stays on the display where you opened it. Use **+ New shortcut** or **Ctrl + N** to bind a command, or click a pencil to change a keyboard or mouse shortcut. Click the trash icon beside any standalone shortcut and confirm to delete it. Use the pencil in any category to edit the name, keys and action. Switch between **Shell** and **Lua** to enter a terminal command or a Hyprland dispatcher such as `hl.dsp.window.close()`. After a change, the reset arrow restores the original name, action and keys together. Older edits only stored the keys.
 - **Win + Tab** opens the overview with improved app icons. Type `?`, choose a command, and press **Enter** to insert its prefix. Use `?query` for web search, `!URL` for YouTube or Pinterest, or `!` to use the clipboard.
 
 <details>

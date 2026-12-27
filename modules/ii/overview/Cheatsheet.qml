@@ -488,29 +488,11 @@ Scope {
                                         }
                                         onClicked: card.beginEdit(row.modelData)
                                     }
-                                    RoundButton {
+                                    ShortcutDeleteButton {
                                         id: deleteButton
-                                        PointingHandInteraction {}
                                         visible: !!row.modelData.deleteRevision
                                         enabled: !save.running
-                                        implicitWidth: 32; implicitHeight: 32
-                                        padding: 0
                                         Accessible.name: "Delete " + row.modelData.comment
-                                        ToolTip.visible: hovered
-                                        ToolTip.text: "Delete shortcut"
-                                        background: Rectangle { radius: 16; color: deleteButton.hovered ? "#613434" : "transparent" }
-                                        contentItem: Item {
-                                            Repeater {
-                                                model: [-45, 45]
-                                                Rectangle {
-                                                    required property int modelData
-                                                    anchors.centerIn: parent
-                                                    width: 14; height: 2; radius: 1
-                                                    rotation: modelData
-                                                    color: deleteButton.hovered ? "#ff9990" : "#bcbcc2"
-                                                }
-                                            }
-                                        }
                                         onClicked: {
                                             card.beginEdit(row.modelData)
                                             card.confirmDelete = true
@@ -563,7 +545,7 @@ Scope {
                             Layout.preferredHeight: 42
                             Layout.minimumWidth: 0
                             id: titleInput
-                            Layout.preferredWidth: 240
+                            Layout.preferredWidth: 1
                             Layout.fillWidth: true
                             placeholderText: "Name"
                             placeholderTextColor: ZzzStyle.muted
@@ -593,7 +575,7 @@ Scope {
                             Layout.preferredHeight: 42
                             Layout.minimumWidth: 0
                             id: commandInput
-                            Layout.preferredWidth: 520
+                            Layout.preferredWidth: 1
                             Layout.fillWidth: true
                             placeholderText: root.luaMode ? "Lua action, e.g. hl.dsp.window.close()" : "Shell command, e.g. kitty -e htop"
                             placeholderTextColor: ZzzStyle.muted
@@ -646,27 +628,14 @@ Scope {
                                     card.forceActiveFocus()
                                 }
                             }
-                            RoundButton {
+                            ShortcutDeleteButton {
                                 id: deleteAction
                                 visible: !!root.editing?.deleteRevision
                                 anchors.right: parent.right
                                 anchors.rightMargin: 5
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 32; height: 32
-                                padding: 0
                                 enabled: !save.running
-                                Accessible.name: "Delete shortcut"
-                                ToolTip.visible: hovered
-                                ToolTip.text: Accessible.name
-                                PointingHandInteraction {}
-                                background: Rectangle { radius: 10; color: deleteAction.hovered ? "#ff9990" : "#402629" }
-                                contentItem: MaterialSymbol {
-                                    text: "delete"
-                                    iconSize: 19
-                                    color: deleteAction.hovered ? ZzzStyle.ink : "#ff9990"
-                                    horizontalAlignment: Text.AlignHCenter
-                                    verticalAlignment: Text.AlignVCenter
-                                }
                                 onClicked: {
                                     root.error = ""
                                     card.confirmDelete = true
