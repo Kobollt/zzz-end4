@@ -91,7 +91,7 @@ Item {
             const pageName = parts[0]
             const searchTerm = parts.length > 1 ? parts[1] : ""
             const lockTarget = ["lock", "lockscreen"].includes(pageName.toLowerCase())
-                || (/^(interface|desktop)$/i.test(pageName) && /^(lock screen|clock style \(locked\)|security)$/i.test(searchTerm))
+                || (/^(interface|desktop)$/i.test(pageName) && /^(lock screen|security)$/i.test(searchTerm))
             const idx = lockTarget || pageName.toLowerCase() === "sddm" ? 6
                 : root.pages.findIndex(p => p.name.toLowerCase() === pageName.toLowerCase() || p.key === pageName.toLowerCase())
             if (idx >= 0) {

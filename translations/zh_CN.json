@@ -547,7 +547,6 @@
   "Why this is cool:\nFor non-0 values, it won't trigger when you reach the\nscreen corner along the horizontal edge, but it will when\nyou do along the vertical edge": "为什么这很酷：\n对于非 0 的数值，当你沿着水平边缘抵达屏幕角时，它不会触发；\n但当你沿着垂直边缘抵达屏幕角时，它就会触发",
   "Locale code, e.g. fr_FR, de_DE, zh_CN...": "语言代码，如 fr_FR、de_DE、zh_CN 等",
   "of %1": "共 %1",
-  "Clock style (locked)": "时钟样式（锁屏时）",
   "City name": "城市名",
   "Make sure you have songrec installed": "请确保你已安装 songrec",
   "Windows": "窗口",

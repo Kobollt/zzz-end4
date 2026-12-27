@@ -105,7 +105,12 @@ RippleButton {
         anchors.rightMargin: root.horizontalMargin
     }
 
+    signal completionRequested(string prefix)
     onClicked: {
+        if (root.entry?.completion) {
+            root.completionRequested(root.entry.completion)
+            return
+        }
         GlobalStates.overviewOpen = false
         root.itemExecute()
     }
@@ -117,7 +122,7 @@ RippleButton {
                 deleteAction.execute()
             }
         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-            root.keyboardDown = true
+            root.keyboardDown = !root.entry.completion
             root.clicked()
             event.accepted = true;
         }

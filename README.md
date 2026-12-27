@@ -1,35 +1,90 @@
-# zzz-end4
+# Zenless Zone Zero Shell for Hyprland
 
-Оболочка Quickshell для Hyprland в стиле Zenless Zone Zero. Основана на [end4-pC](https://github.com/pctrade/end4-pC) и [illogical-impulse](https://github.com/end-4/dots-hyprland). В доработке кода, интерфейса и тестов использовался ИИ.
+## Preview
 
-![Памятка сочетаний клавиш](screenshots/shortcuts.png)
+![Desktop with the framed bar, clock, and dock](screenshots/desktop.png)
 
-## Установка
+| Lock screen | Wallpapers |
+| --- | --- |
+| [![Lock screen with the gear dial](screenshots/lock.png)](screenshots/lock.png) | [![Wallpaper selector](screenshots/wallpapers.png)](screenshots/wallpapers.png) |
+| **Options** | **Shortcuts** |
+| [![Quick settings](screenshots/options.png)](screenshots/options.png) | [![Shortcut browser](screenshots/shortcuts.png)](screenshots/shortcuts.png) |
 
-Нужны работающий Hyprland с Lua-конфигурацией, зависимости illogical-impulse, Quickshell, Python 3 и шрифт Material Symbols Rounded. Для запасных иконок рекомендуется Papirus. Для загрузок установите yt-dlp, FFmpeg, Node.js и gallery-dl.
+These previews use the shell’s QML components with a sample profile. The desktop preview hides the media widget, tray, and window title. Personal wallpapers and the separate SDDM theme are not bundled.
 
-Закройте предыдущий экземпляр оболочки. Если каталог zzz-end4 уже существует, сначала сохраните его копию и освободите путь для клонирования.
+## What changed
+
+**zzz-end4** builds on [end4-pC](https://github.com/pctrade/end4-pC) and [illogical-impulse](https://github.com/end-4/dots-hyprland).
+
+- A framed bar, a hover-reveal dock, redesigned Options, and a lock screen with a gear dial.
+- A wallpaper picker that follows changes made from the desktop or a keyboard shortcut.
+- **Win + /** opens a searchable shortcut browser. Try `WIN /` or `WIN + /`. Click a pencil to edit a keyboard binding. The editor saves the previous file with a `.zzz-backup` suffix.
+- **Win + Tab** opens the overview with improved app icons. Type `?`, choose a command, and press **Enter** to insert its prefix. Use `?query` for web search, `!URL` for YouTube or Pinterest, or `!` to use the clipboard.
+
+<details>
+<summary>Application search and command help</summary>
+
+<img src="screenshots/apps.png" alt="Application search" width="48%" align="top"> <img src="screenshots/commands.png" alt="Command prefixes" width="48%" align="top">
+
+</details>
+
+## Installation
+
+This repository contains the Quickshell configuration. It runs directly from QML and requires no compilation. Tested on Arch Linux with Hyprland 0.57.2 and Quickshell 0.3.2.
+
+### 1. Prepare the desktop
+
+Start with a working [end4 Hyprland setup](https://github.com/end-4/dots-hyprland) using Lua. Keep its shell dependencies, scripts, and Material Symbols Rounded font. Install Git, Python 3, Quickshell, and Papirus icons. For downloads, also install yt-dlp, FFmpeg, Node.js, and gallery-dl.
+
+### 2. Install the shell
+
+Stop your current shell. Back up any existing `~/.config/quickshell/zzz-end4` directory and your Hyprland configuration before proceeding.
 
 ```sh
+mkdir -p ~/.config/quickshell
 git clone https://github.com/Kobollt/zzz-end4.git ~/.config/quickshell/zzz-end4
-qs -c zzz-end4
 ```
 
-Для автозапуска укажите в конфигурации end4 значение `zzz-end4` для `qsConfig`. Если сочетаний ещё нет, добавьте их в подключённый `~/.config/hypr/hyprland/keybinds.lua` и выполните `hyprctl reload`.
+### 3. Configure startup
+
+In `~/.config/hypr/hyprland/variables.lua`, set the shell name used by end4’s startup command.
+
+```lua
+hl.env("qsConfig", "zzz-end4")
+```
+
+### 4. Check the key bindings
+
+In `~/.config/hypr/hyprland/keybinds.lua`, add any missing bindings below. The shortcut editor reads literal keyboard bindings from this file and `~/.config/hypr/custom/keybinds.lua`.
 
 ```lua
 hl.bind("SUPER + Tab", hl.dsp.global("quickshell:overviewWorkspacesToggle"), { description = "Toggle overview" })
 hl.bind("SUPER + Slash", hl.dsp.global("quickshell:cheatsheetToggle"), { description = "Toggle cheatsheet" })
+hl.bind("SUPER + Escape", hl.dsp.global("quickshell:settingsToggle"), { description = "Toggle settings" })
 ```
 
-**Win + /** открывает памятку. Нажмите карандаш, введите сочетание вроде `SUPER + SHIFT + F8` и нажмите Save. Редактор меняет явные клавиатурные привязки `hl.bind("…", …)` в файлах `hyprland/keybinds.lua` и `custom/keybinds.lua` внутри конфигурации Hyprland. Рядом сохраняется предыдущая версия с суффиксом `.zzz-backup`.
+In `~/.config/hypr/hyprland/rules.lua`, replace any existing animation rule for the shortcut overlay with the following rule. The shell handles the opening animation so it only plays once when moving between displays.
 
-**Win + Tab** открывает обзор и поиск. Введите `?` для справки, `?текст` для веб-поиска или `!ссылка` для YouTube и Pinterest. Одиночный `!` берёт ссылку из буфера обмена.
+```lua
+hl.layer_rule({
+    match = { namespace = "quickshell:cheatsheet" },
+    no_anim = true
+})
+```
 
-<img src="screenshots/apps.png" alt="Поиск приложений" width="48%"> <img src="screenshots/commands.png" alt="Справка по префиксам" width="48%">
+### 5. Launch and verify
 
-Для погоды задайте свой ключ OpenWeather через переменную окружения `OPENWEATHER_API_KEY` или файл `~/.config/illogical-impulse/openweather.key`.
+```sh
+hyprctl reload
+hyprctl configerrors
+qs -c zzz-end4
+```
 
-Конфигурация Hyprland и тема входа zzz-sddm-theme устанавливаются отдельно. Для SyncSound используется системная иконка `syncsound`, например `~/.local/share/icons/hicolor/512x512/apps/syncsound.png`.
+Press **Win + Escape** to open Options and choose your wallpaper. On subsequent logins, end4 starts the configured shell automatically.
 
-Код распространяется под [GPLv3](LICENSE). Права на стороннюю графику и шрифты остаются у их авторов.
+For weather, set `OPENWEATHER_API_KEY` or store your key in `~/.config/illogical-impulse/openweather.key`. If SyncSound lacks an icon, install its Linux icon at `~/.local/share/icons/hicolor/512x512/apps/syncsound.png`.
+
+[GPLv3](LICENSE) covers the code. Third-party artwork and fonts belong to their respective owners.
+
+> [!WARNING]
+> AI tools assisted with the interface design, code, documentation, and tests. Review the scripts and back up your configuration before installing, especially before changing lock-screen or login settings.

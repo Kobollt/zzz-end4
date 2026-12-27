@@ -175,6 +175,10 @@ Item { // Wrapper
                 Layout.bottomMargin: verticalPadding
                 canFocusResults: appResults.visible && appResults.count > 0
                 canFocusFavorites: root.hasFavorites
+                onActivateResultRequested: {
+                    if (appResults.count > 0)
+                        (appResults.currentItem ?? appResults.itemAtIndex(0))?.clicked()
+                }
                 onFocusResultsRequested: root.focusResults(appResults.currentIndex === 0 && appResults.count > 1 ? 1 : appResults.currentIndex)
                 onFocusFavoritesRequested: root.focusFavoritesRequested()
                 Synchronizer on searchingText {
@@ -255,6 +259,11 @@ Item { // Wrapper
                     anchors.left: parent?.left
                     anchors.right: parent?.right
                     entry: modelData
+                    onCompletionRequested: prefix => {
+                        root.setSearchingText(prefix)
+                        searchBar.searchInput.cursorPosition = prefix.length
+                        root.focusSearchInput()
+                    }
                     suppressSelection: root.favoritesFocused
                     query: StringUtils.cleanOnePrefix(root.searchingText, [Config.options.search.prefix.action, Config.options.search.prefix.app, Config.options.search.prefix.clipboard, Config.options.search.prefix.emojis, Config.options.search.prefix.symbols, Config.options.search.prefix.math, Config.options.search.prefix.shellCommand, Config.options.search.prefix.webSearch])
 
@@ -262,7 +271,7 @@ Item { // Wrapper
                         if (event.key === Qt.Key_Tab) {
                             if (LauncherSearch.results.length === 0)
                                 return;
-                            const tabbedText = searchItem.modelData.name;
+                            const tabbedText = searchItem.modelData.completion || searchItem.modelData.name;
                             LauncherSearch.query = tabbedText;
                             searchBar.searchInput.text = tabbedText;
                             event.accepted = true;

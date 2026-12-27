@@ -17,6 +17,7 @@ RowLayout {
     property bool canFocusResults: false
     property bool canFocusFavorites: false
 
+    signal activateResultRequested()
     signal focusResultsRequested()
     signal focusFavoritesRequested()
 
@@ -95,20 +96,12 @@ RowLayout {
 
         onTextChanged: LauncherSearch.query = text
 
-        onAccepted: {
-            if (appResults.count > 0) {
-                // Get the first visible delegate and trigger its click
-                let firstItem = appResults.itemAtIndex(0);
-                if (firstItem && firstItem.clicked) {
-                    firstItem.clicked();
-                }
-            }
-        }
+        onAccepted: root.activateResultRequested()
 
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Tab) {
                 if (LauncherSearch.results.length === 0) return;
-                const tabbedText = LauncherSearch.results[0].name;
+                const tabbedText = LauncherSearch.results[0].completion || LauncherSearch.results[0].name;
                 LauncherSearch.query = tabbedText;
                 searchInput.text = tabbedText;
                 event.accepted = true;

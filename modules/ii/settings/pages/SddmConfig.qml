@@ -500,32 +500,7 @@ ContentPage {
             }
             GroupedList {
                 optionsStyle: true
-                ConfigSelectionArray {
-                    optionsStyle: true
-                    text: Translation.tr("Clock style (locked)")
-                    icon: "shield_watch"
-                    currentValue: Config.options.background.widgets.clock.styleLocked
-                    onSelected: newValue => {
-                        Config.options.background.widgets.clock.styleLocked = newValue;
-                    }
-                    options: [
-                        {
-                            displayName: Translation.tr("Digital"),
-                            icon: "timer_10",
-                            value: "digital"
-                        },
-                        {
-                            displayName: Translation.tr("Cookie"),
-                            icon: "cookie",
-                            value: "cookie"
-                        },
-                        {
-                            displayName: Translation.tr("Pixel"),
-                            icon: "grid_view",
-                            value: "pixel"
-                        }
-                    ]
-                }
+
                 ConfigSpinBox {
                     optionsStyle: true
                     text: Translation.tr("Gear rotation (ms)"); icon: "rotate_right"
@@ -553,16 +528,12 @@ ContentPage {
                 }
                 ConfigSwitch {
                     optionsStyle: true
+                    visible: Config.options.lock.useHyprlock
                     text: Translation.tr("Centered wallpaper on lock"); buttonIcon: "image"
                     checked: Config.options.background.centeredWallpaperOnlyWhenLocked
                     onCheckedChanged: Config.options.background.centeredWallpaperOnlyWhenLocked = checked
                 }
-                ConfigSwitch {
-                    optionsStyle: true
-                    text: Translation.tr("Clock widget on lock only"); buttonIcon: "schedule"
-                    checked: Config.options.background.widgets.clock.showOnlyWhenLocked
-                    onCheckedChanged: Config.options.background.widgets.clock.showOnlyWhenLocked = checked
-                }
+
             }
         ContentSection {
             icon: "lock"

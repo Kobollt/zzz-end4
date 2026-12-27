@@ -380,14 +380,14 @@ Singleton {
             return [["action", "Actions"], ["app", "Applications"], ["clipboard", "Clipboard"],
                     ["emojis", "Emoji"], ["symbols", "Symbols"], ["keybinds", "Keybinds"],
                     ["math", "Calculator"], ["shellCommand", "Shell command"],
-                    ["webSearch", "Web search"], ["ytDownload", "Download from YouTube / Pinterest"],
-                    ["help", "Help commands"]].map(([key, label]) => resultComp.createObject(null, {
-                name: Translation.tr(label) + (key === "webSearch" ? "  (" + prefixes[key] + "query)" : key === "ytDownload" ? "  (" + prefixes[key] + "URL)" : ""),
-                iconName: prefixes[key],
-                iconType: LauncherSearchResult.IconType.Text,
-                verb: key === "ytDownload" ? prefixes[key] + "URL" : key === "webSearch" ? prefixes[key] + "query" : prefixes[key],
-                type: Translation.tr("Help"), execute: () => {}
-            }))
+                    ["webSearch", "Web search"], ["ytDownload", "Download from YouTube / Pinterest"]]
+                .map(([key, label]) => resultComp.createObject(null, {
+                    name: Translation.tr(label),
+                    iconName: prefixes[key],
+                    iconType: LauncherSearchResult.IconType.Text,
+                    completion: prefixes[key] + (prefixes[key] === prefixes.help ? " " : ""),
+                    verb: "↵"
+                }))
         }
         ///////////// Special cases ///////////////
         if (root.query.startsWith(Config.options.search.prefix.clipboard)) {
@@ -714,13 +714,13 @@ Singleton {
             }
         });
         const webSearchResultObject = resultComp.createObject(null, {
-            name: StringUtils.cleanPrefix(root.query, Config.options.search.prefix.webSearch),
+            name: StringUtils.cleanPrefix(root.query, Config.options.search.prefix.webSearch).replace(/^\s+/, ""),
             verb: Translation.tr("Search"),
             type: Translation.tr("Web search"),
             iconName: 'travel_explore',
             iconType: LauncherSearchResult.IconType.Material,
             execute: () => {
-                let query = StringUtils.cleanPrefix(root.query, Config.options.search.prefix.webSearch);
+                let query = StringUtils.cleanPrefix(root.query, Config.options.search.prefix.webSearch).replace(/^\s+/, "");
                 let url = Config.options.search.engineBaseUrl + query;
                 for (let site of Config.options.search.excludedSites) {
                     url += ` -site:${site}`;

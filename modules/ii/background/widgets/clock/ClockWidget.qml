@@ -16,9 +16,8 @@ AbstractBackgroundWidget {
     implicitHeight: contentColumn.implicitHeight
     implicitWidth: contentColumn.implicitWidth
 
-    readonly property string clockStyle: GlobalStates.screenLocked ? Config.options.background.widgets.clock.styleLocked : Config.options.background.widgets.clock.style
+    readonly property string clockStyle: Config.options.background.widgets.clock.style
     readonly property bool forceCenter: GlobalStates.screenLocked
-    readonly property bool shouldShow: (!Config.options.background.widgets.clock.showOnlyWhenLocked || GlobalStates.screenLocked)
     readonly property string customClockColorKey: Config.options.background.widgets.clock.color ?? ""
     readonly property color resolvedClockColor: {
         if (customClockColorKey === "") return root.colText;
@@ -54,7 +53,7 @@ AbstractBackgroundWidget {
         FadeLoader {
             id: cookieClockLoader
             anchors.horizontalCenter: parent.horizontalCenter
-            shown: root.clockStyle === "cookie" && (root.shouldShow)
+            shown: root.clockStyle === "cookie"
             fade: false
             sourceComponent: CookieClock {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -64,7 +63,7 @@ AbstractBackgroundWidget {
         FadeLoader {
             id: digitalClockLoader
             anchors.horizontalCenter: parent.horizontalCenter
-            shown: root.clockStyle === "digital" && (root.shouldShow)
+            shown: root.clockStyle === "digital"
             fade: false
             sourceComponent: DigitalClock {
                 colText: root.resolvedClockColor
@@ -75,7 +74,7 @@ AbstractBackgroundWidget {
         FadeLoader {
             id: pixelClockLoader
             anchors.horizontalCenter: parent.horizontalCenter
-            shown: root.clockStyle === "pixel" && (root.shouldShow)
+            shown: root.clockStyle === "pixel"
             fade: false
             sourceComponent: PixelClock {}
         }
@@ -83,7 +82,7 @@ AbstractBackgroundWidget {
         FadeLoader {
             id: quoteLoader
             anchors.horizontalCenter: parent.horizontalCenter
-            shown: Config.options.background.widgets.clock.quote.enable && (root.clockStyle === "pixel" || root.clockStyle === "cookie") && Config.options.background.widgets.clock.quote.text !== "" && root.shouldShow
+            shown: Config.options.background.widgets.clock.quote.enable && (root.clockStyle === "pixel" || root.clockStyle === "cookie") && Config.options.background.widgets.clock.quote.text !== ""
             sourceComponent: CookieQuote {}
         }
 

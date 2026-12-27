@@ -87,6 +87,8 @@ Item {
             compare(Quickshell.calls.length,5)
             compare(Quickshell.calls[4][3],"/fixture/downloads")
             compare(Quickshell.calls[4][4],"fixture-folder")
+            // Keep the pointer off newly created rows when returning to Home.
+            mouseMove(scene, scene.width-2, scene.height-2)
             reopen()
             keyClick(Qt.Key_Up)
             tryVerify(()=>storage.previewEntries.length===24)

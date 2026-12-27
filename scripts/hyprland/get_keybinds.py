@@ -54,6 +54,18 @@ def parse_key_string(key_str: str):
 def autogenerate_comment(dispatcher: str, params: str = "") -> str:
     d = dispatcher.lower()
     if "exec_cmd" in d or "exec" in d:
+        for command, label in [
+            ("wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%+", "Volume up"),
+            ("wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%-", "Volume down"),
+            ("wpctl set-mute @DEFAULT_SINK@ toggle", "Toggle mute"),
+            ("playerctl play-pause", "Play / pause"),
+            ("playerctl previous", "Previous track"),
+            ("playerctl next", "Next track"),
+            ("wlogout -p layer-shell", "Session menu"),
+            ("killall ags agsv1", "Restart shell"),
+        ]:
+            if command in params:
+                return label
         if any(x in params for x in ["qsIsAlive", "qsIpcCall", "qsScripts", "hyprScripts", "grimhyprctl", "mediaNextCommand", ".."]):
             return ""
         return "Execute: {}".format(params[:60] + "..." if len(params) > 60 else params)
@@ -119,7 +131,8 @@ def parse_lua_bind(line: str, override_comment: str = "") -> Optional[KeyBinding
                 action += " · " + value
             comment = action.capitalize()
         else:
-            comment = "Lua action"
+            script = re.search(r'/apps/([\w-]+)\.lua', rest)
+            comment = "Launch " + script[1].capitalize() if script else "Lua action"
 
     mods, key = parse_key_string(key_str)
     return KeyBinding(mods, key, dispatcher, params, comment)
@@ -128,8 +141,17 @@ def parse_lua_bind(line: str, override_comment: str = "") -> Optional[KeyBinding
 def get_binds_recursive(current_content: Section, scope: int) -> Section:
     global content_lines, reading_line
 
+    category = current_content["name"]
     while reading_line < len(content_lines):
         line = content_lines[reading_line]
+        heading = re.match(r'^--\s+#+\s*!?\s*([A-Za-z].*)$', line)
+        if heading:
+            category = heading[1].strip()
+            category = {"Switching": "Workspaces", "Workspace": "Workspaces"}.get(category, category)
+        elif line.strip() == "-- Media & System":
+            category = "Media"
+        elif line.strip() == "-- Fallback/Session":
+            category = "System"
 
         # ── Section headings ──────────────────────────────────────────
         # --##! Title  (scope 2)
@@ -197,6 +219,7 @@ def get_binds_recursive(current_content: Section, scope: int) -> Section:
 
             kb = parse_lua_bind(full_line)
             if kb:
+                kb["category"] = "Custom" if current_content["name"] else category or "Shell"
                 kb["line"] = reading_line
                 kb["chord"] = re.match(r'\s*hl\.bind\s*\(\s*"([^"]+)"', line).group(1)
                 current_content["keybinds"].append(kb)

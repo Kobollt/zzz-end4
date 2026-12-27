@@ -29,8 +29,14 @@ Singleton {
     property list<string> wallpapers: [] // List of absolute file paths (without file://)
     readonly property bool thumbnailGenerationRunning: thumbgenProc.running
     property real thumbnailGenerationProgress: 0
-    property string previewPath: ""  // Set during arrow navigation; empty by default
-    property string confirmedPath: ""  // Holds confirmed path until config catches up
+    // External wallpaper writes must supersede any old local preview.
+    WallpaperSelectionState {
+        id: selectionState
+        configuredPath: root.cleanPath(Config.options.background.wallpaperPath)
+    }
+    property alias previewPath: selectionState.previewPath
+    property alias confirmedPath: selectionState.confirmedPath
+    readonly property string effectivePath: selectionState.effectivePath
 
     // --- FEATURED WALLPAPERS LOGIC ---
     property list<string> featuredPaths: []
@@ -208,7 +214,7 @@ Singleton {
 
     function apply(path, darkMode = Appearance.m3colors.darkmode) {
         if (!path || path.length === 0) return;
-        root.confirmedPath = path;
+        selectionState.confirm(root.cleanPath(path));
         Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--mode", darkMode ? "dark" : "light", "--image", path]);
         root.changed()
     }
@@ -242,10 +248,7 @@ Singleton {
     }
 
     function randomFromCurrentFolder(darkMode = Appearance.m3colors.darkmode) {
-        if (folderModel.count === 0)
-            return;
-        const randomIndex = Math.floor(Math.random() * folderModel.count);
-        const filePath = folderModel.get(randomIndex, "filePath");
+        const filePath = root.getRandomWallpaperPath(root.effectivePath);
         if (!filePath || filePath.length === 0)
             return;
         print("Randomly selected wallpaper:", filePath);
@@ -258,6 +261,7 @@ Singleton {
         const excludeClean = FileUtils.trimFileProtocol(excludePath);
         const candidates = [];
         for (let i = 0; i < folderModel.count; i++) {
+            if (folderModel.get(i, "fileIsDir")) continue;
             const path = folderModel.get(i, "filePath") || FileUtils.trimFileProtocol(folderModel.get(i, "fileURL"));
             if (path && path.length && FileUtils.trimFileProtocol(path) !== excludeClean) {
                 candidates.push(path);
@@ -375,6 +379,12 @@ Singleton {
 
         function apply(path: string): void {
             root.apply(path);
+        }
+        // Read-only troubleshooting; does not change or load any file.
+        function state(): string {
+            return JSON.stringify({configured: selectionState.configuredPath,
+                confirmed: root.confirmedPath, preview: root.previewPath,
+                effective: root.effectivePath});
         }
     }
 }

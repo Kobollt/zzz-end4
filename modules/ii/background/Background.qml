@@ -113,7 +113,7 @@ Variants {
         property string effectiveWallpaperPath: {
             if (legacyLockVisuals && Config.options.background.lockWall !== "")
                 return Config.options.background.lockWall;
-            return Wallpapers.previewPath || Wallpapers.confirmedPath || Config.options.background.wallpaperPath;
+            return Wallpapers.effectivePath;
         }
 
         property bool wallpaperIsVideo: bgRoot.effectiveWallpaperPath.endsWith(".mp4") || bgRoot.effectiveWallpaperPath.endsWith(".webm") || bgRoot.effectiveWallpaperPath.endsWith(".mkv") || bgRoot.effectiveWallpaperPath.endsWith(".avi") || bgRoot.effectiveWallpaperPath.endsWith(".mov")
@@ -176,6 +176,7 @@ Variants {
         }
 
         onWallpaperPathChanged: {
+            transitionAnim.stop()
             bgRoot.videoRevealed = false
             if (wallpaperSafetyTriggered) {
                 previousWallpaper.source = ""
@@ -192,14 +193,20 @@ Variants {
             }
 
             previousWallpaper.source = bgRoot.currentWallpaperSource
-            wallpaper.source = wallpaperPath
-            bgRoot.currentWallpaperSource = wallpaperPath
             if (bgRoot.wallpaperAnimation === "random") {
                 bgRoot.currentShader = bgRoot.shaderList[Math.floor(Math.random() * bgRoot.shaderList.length)]
             } else {
                 bgRoot.currentShader = bgRoot.wallpaperAnimation
             }
+            // Arm the transition before assigning source: a warm cached image
+            // may report Ready synchronously and never emit another change.
             bgRoot.transitionProgress = 0.0
+            bgRoot.currentWallpaperSource = wallpaperPath
+            wallpaper.source = wallpaperPath
+            Qt.callLater(() => {
+                if (wallpaper.status === Image.Ready && bgRoot.transitionProgress === 0.0 && !transitionAnim.running)
+                    transitionAnim.restart()
+            })
         }
 
         NumberAnimation {

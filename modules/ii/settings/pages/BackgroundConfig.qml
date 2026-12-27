@@ -250,18 +250,8 @@ ContentPage {
             shape: MaterialShape.Shape.Bun
             title: Translation.tr("Clock")
 
-            function stylePresent(styleName) {
-                if (!Config.options.background.widgets.clock.showOnlyWhenLocked && Config.options.background.widgets.clock.style === styleName) {
-                    return true;
-                }
-                if (Config.options.background.widgets.clock.styleLocked === styleName) {
-                    return true;
-                }
-                return false;
-            }
-
-            readonly property bool digitalPresent: stylePresent("digital")
-            readonly property bool cookiePresent: stylePresent("cookie")
+            readonly property bool digitalPresent: Config.options.background.widgets.clock.style === "digital"
+            readonly property bool cookiePresent: Config.options.background.widgets.clock.style === "cookie"
 
             GroupedList {
                 optionsStyle: true

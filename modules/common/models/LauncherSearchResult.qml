@@ -9,6 +9,7 @@ QtObject {
     property string type: ""
     property var fontType: LauncherSearchResult.FontType.Normal
     property string name: ""
+    property string completion: ""
     property string rawValue: ""
     property string iconName: ""
     property var iconType: LauncherSearchResult.IconType.None
