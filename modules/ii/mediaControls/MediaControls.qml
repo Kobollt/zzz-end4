@@ -16,7 +16,9 @@ Scope {
     id: root
     property bool visible: false
     readonly property MprisPlayer activePlayer: MprisController.activePlayer
-    readonly property var realPlayers: MprisController.players
+    readonly property var realPlayers: MprisController.players.filter(p =>
+        p && (p.isPlaying || (p.trackTitle ?? "").trim().length > 0 ||
+        (p.trackArtist ?? "").trim().length > 0 || p.length > 0))
     readonly property var meaningfulPlayers: {
         const preferred = Config.options.bar.media.preferredPlayer.trim().toLowerCase()
         if (preferred.length === 0) return filterDuplicatePlayers(realPlayers)
@@ -111,6 +113,7 @@ Scope {
 
         sourceComponent: PanelWindow {
             id: panelWindow
+            screen: GlobalStates.mediaControlsScreen ?? Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
             visible: true
 
             exclusionMode: ExclusionMode.Ignore
@@ -232,17 +235,17 @@ Scope {
         target: "mediaControls"
 
         function toggle(): void {
-            mediaControlsLoader.active = !mediaControlsLoader.active;
-            if (mediaControlsLoader.active)
+            GlobalStates.mediaControlsOpen = !GlobalStates.mediaControlsOpen;
+            if (GlobalStates.mediaControlsOpen)
                 Notifications.timeoutAll();
         }
 
         function close(): void {
-            mediaControlsLoader.active = false;
+            GlobalStates.mediaControlsOpen = false;
         }
 
         function open(): void {
-            mediaControlsLoader.active = true;
+            GlobalStates.mediaControlsOpen = true;
             Notifications.timeoutAll();
         }
     }

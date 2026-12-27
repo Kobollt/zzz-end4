@@ -29,7 +29,9 @@ Singleton {
     property bool crosshairOpen: false
     property bool sidebarLeftOpen: false
     property bool sidebarRightOpen: false
+    property var mediaControlsScreen: null
     property bool mediaControlsOpen: false
+    onMediaControlsOpenChanged: if (!mediaControlsOpen) mediaControlsScreen = null
     property bool osdBrightnessOpen: false
     property bool settingsOpen: false
     // Transient Options presentation survives the visual exit. This is not

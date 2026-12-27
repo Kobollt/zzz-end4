@@ -15,7 +15,7 @@ Singleton {
     property var alternateIcons: ({})
     Process {
         id: lookup
-        command: ["python3", Quickshell.shellPath("scripts/app-icons.py"), "syncsound"].concat(
+        command: ["python3", Quickshell.shellPath("scripts/app-icons.py"), "syncsound", "kitty"].concat(
             DesktopEntries.applications.values.map(a => a.icon || a.id).filter(n => n && !n.startsWith("/") && !Quickshell.iconPath(n, true)))
         onCommandChanged: refresh.restart()
         stdout: StdioCollector {
@@ -39,6 +39,8 @@ Singleton {
         return ""
     }
     function windowIcon(cls) {
+        if (cls && /^kitty(-dropterm)?$/i.test(cls))
+            return iconSource("kitty") || Quickshell.iconPath("utilities-terminal")
         if (cls && /(^|[.])syncsound$/i.test(cls))
             return iconSource("syncsound") || Quickshell.iconPath("audio-x-generic")
         return iconSource(guessIcon(cls), cls) || Quickshell.iconPath("image-missing")

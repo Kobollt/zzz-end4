@@ -56,8 +56,14 @@ NestableObject {
     }
 
     function biggestWindowForNumber(number) {
-        if (WM.compositor === "hyprland")
+        if (WM.compositor === "hyprland") {
+            // Pyprland moves the focused dropdown onto a workspace with larger tiled windows.
+            if (activeWindow?.appId === "kitty-dropterm") {
+                const terminal = HyprlandData.clientForToplevel(activeWindow)
+                if (terminal?.workspace?.id === number) return terminal
+            }
             return HyprlandData.biggestWindowForWorkspace(number)
+        }
 
         const realId = root._niriRealId(number)
         if (realId === null) return null
