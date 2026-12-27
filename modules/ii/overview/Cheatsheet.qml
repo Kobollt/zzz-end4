@@ -480,11 +480,11 @@ Scope {
                                         padding: 0
                                         visible: row.editable
                                         enabled: !save.running
-                                        background: Rectangle { radius: 16; color: edit.hovered ? ZzzStyle.accent : "transparent" }
+                                        background: Rectangle { radius: 10; color: edit.hovered ? ZzzStyle.accent : "#25ffffff" }
                                         contentItem: MaterialSymbol {
                                             horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                                             text: "edit"
-                                            iconSize: 18; color: edit.hovered ? ZzzStyle.ink : row.hot ? ZzzStyle.paper : "#96969b"
+                                            iconSize: 18; color: edit.hovered ? ZzzStyle.ink : ZzzStyle.paper
                                         }
                                         onClicked: card.beginEdit(row.modelData)
                                     }
