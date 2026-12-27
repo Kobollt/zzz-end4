@@ -18,7 +18,7 @@ These previews use the shell’s QML components with a sample profile. The deskt
 
 - A framed bar, a hover-reveal dock, redesigned Options, and a lock screen with a gear dial.
 - A wallpaper picker that follows changes made from the desktop or a keyboard shortcut.
-- **Win + /** opens a searchable shortcut browser. Try `WIN /` or `WIN + /`. Click a pencil to edit a keyboard binding. The editor saves the previous file with a `.zzz-backup` suffix.
+- **Win + /** opens a searchable shortcut browser. Try `WIN /` or `WIN + /`. The overlay stays on the display where you opened it. Use **+ New shortcut** or **Ctrl + N** to bind a command, or click a pencil to change a keyboard or mouse shortcut. The reset arrow restores the original combination, including the first one you assigned to a new command.
 - **Win + Tab** opens the overview with improved app icons. Type `?`, choose a command, and press **Enter** to insert its prefix. Use `?query` for web search, `!URL` for YouTube or Pinterest, or `!` to use the clipboard.
 
 <details>
@@ -34,7 +34,7 @@ This repository contains the Quickshell configuration. It runs directly from QML
 
 ### 1. Prepare the desktop
 
-Start with a working [end4 Hyprland setup](https://github.com/end-4/dots-hyprland) using Lua. Keep its shell dependencies, scripts, and Material Symbols Rounded font. Install Git, Python 3, Quickshell, and Papirus icons. For downloads, also install yt-dlp, FFmpeg, Node.js, and gallery-dl.
+Start with a working [end4 Hyprland setup](https://github.com/end-4/dots-hyprland) using Lua. Keep its shell dependencies, scripts, and Material Symbols Rounded font. Install Git, Python 3, Quickshell, libxkbcommon, Lua (including luac), and Papirus icons. For downloads, also install yt-dlp, FFmpeg, Node.js, and gallery-dl.
 
 ### 2. Install the shell
 
@@ -55,7 +55,9 @@ hl.env("qsConfig", "zzz-end4")
 
 ### 4. Check the key bindings
 
-In `~/.config/hypr/hyprland/keybinds.lua`, add any missing bindings below. The shortcut editor reads literal keyboard bindings from this file and `~/.config/hypr/custom/keybinds.lua`.
+In `~/.config/hypr/hyprland/keybinds.lua`, add any missing bindings below. The editor reads literal `hl.bind("…", …)` entries in this file and `~/.config/hypr/custom/keybinds.lua`. Make sure your end4 configuration loads the custom file when present. New commands go there. The editor keeps the previous file as `.lua.zzz-backup` and remembers the original chord in a Lua comment above each changed binding.
+
+Use `WIN + SHIFT + F8` or pick a button or wheel direction from **Mouse**. For additional buttons, enter a code such as `WIN + mouse:277`. Left and right clicks require a modifier to preserve normal desktop input. Drag and resize actions require a button. Saving reloads Hyprland. The command runs when you press the shortcut.
 
 ```lua
 hl.bind("SUPER + Tab", hl.dsp.global("quickshell:overviewWorkspacesToggle"), { description = "Toggle overview" })
@@ -63,7 +65,7 @@ hl.bind("SUPER + Slash", hl.dsp.global("quickshell:cheatsheetToggle"), { descrip
 hl.bind("SUPER + Escape", hl.dsp.global("quickshell:settingsToggle"), { description = "Toggle settings" })
 ```
 
-In `~/.config/hypr/hyprland/rules.lua`, replace any existing animation rule for the shortcut overlay with the following rule. The shell handles the opening animation so it only plays once when moving between displays.
+In `~/.config/hypr/hyprland/rules.lua`, replace any existing animation rule for the shortcut overlay with the following rule. The shell handles the opening animation and keeps the overlay on its original monitor until closed.
 
 ```lua
 hl.layer_rule({

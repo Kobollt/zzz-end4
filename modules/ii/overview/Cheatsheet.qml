@@ -13,14 +13,32 @@ import qs.modules.common.widgets
 
 Scope {
     id: root
+    property string invokedOn: ""
     property bool opened: false
+    readonly property bool creating: editing?.creating === true
+    readonly property var mouseKeys: ["mouse:272", "mouse:273", "mouse:274", "mouse:275", "mouse:276", "mouse_up", "mouse_down"]
+    function keyLabel(key) {
+        const i = mouseKeys.indexOf(key)
+        return i >= 0 ? ["Mouse L", "Mouse R", "Middle", "Mouse 4", "Mouse 5", "Wheel ↑", "Wheel ↓"][i]
+            : key.replace("SUPER", "WIN").replace("escape", "Esc").replace("XF86Audio", "Media ").replace("Slash", "/").replace("Period", ".")
+    }
     function normalizeKeys(value) {
         return value.toLowerCase().replace(/\bwin(?:dows)?\b/g, "super")
             .replace(/\bslash\b/g, "/").replace(/\bperiod\b/g, ".")
             .replace(/\bescape\b/g, "esc").replace(/[+\s]+/g, "")
     }
+    signal saved(string newTitle)
     property var editing: null
     property string error: ""
+    function open() {
+        if (opened || GlobalStates.screenLocked) return
+        invokedOn = Hyprland.focusedMonitor?.name ?? ""
+        opened = true
+    }
+    function togglePanel() {
+        if (opened) opened = false
+        else open()
+    }
     onOpenedChanged: {
         editing = null
         error = ""
@@ -30,30 +48,36 @@ Scope {
         target: GlobalStates
         function onScreenLockedChanged() { root.opened = false }
     }
-    GlobalShortcut { name: "cheatsheetToggle"; onPressed: root.opened = !root.opened }
-    GlobalShortcut { name: "cheatsheetOpen"; onPressed: root.opened = true }
+    GlobalShortcut { name: "cheatsheetToggle"; onPressed: root.togglePanel() }
+    GlobalShortcut { name: "cheatsheetOpen"; onPressed: root.open() }
     GlobalShortcut { name: "cheatsheetClose"; onPressed: root.opened = false }
     IpcHandler {
         target: "cheatsheet"
-        function toggle(): void { root.opened = !root.opened }
+        function toggle(): void { root.togglePanel() }
         function close(): void { root.opened = false }
     }
     Process {
         id: save
+        property string newTitle: ""
         stdout: StdioCollector {
             onStreamFinished: {
                 root.error = text.trim()
                 if (!root.error) {
                     root.editing = null
                     HyprlandKeybinds.refresh()
+                    root.saved(save.newTitle)
                 }
             }
         }
-        function apply(value) {
+        function apply(value, name = "", action = "") {
             if (running || !root.editing) return
+            newTitle = root.creating ? name.trim() : ""
             const b = root.editing
-            command = ["python3", Quickshell.shellPath("scripts/hyprland/edit_keybind.py"),
-                b.path, String(b.line), b.chord, value]
+            root.error = ""
+            const args = root.creating
+                ? ["--create", HyprlandKeybinds.userKeybindConfigPath, value, name, action]
+                : [b.path, String(b.line), b.chord, value]
+            command = ["python3", Quickshell.shellPath("scripts/hyprland/edit_keybind.py")].concat(args)
             running = true
         }
     }
@@ -61,7 +85,7 @@ Scope {
         active: root.opened && !GlobalStates.screenLocked
         sourceComponent: PanelWindow {
             id: panel
-            screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
+            screen: Quickshell.screens.find(s => s.name === root.invokedOn) ?? Quickshell.screens[0]
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: "quickshell:cheatsheet"
@@ -72,7 +96,32 @@ Scope {
             Rectangle {
                 id: card
                 transform: Translate { id: shift }
-                // The card survives layer remaps when focus moves between monitors.
+                Connections {
+                    target: root
+                    function onSaved(newTitle) {
+                        if (newTitle) {
+                            card.category = "All"
+                            search.text = newTitle
+                            search.selectAll()
+                        }
+                        search.forceActiveFocus()
+                    }
+                }
+                function beginEdit(binding) {
+                    root.error = ""
+                    root.editing = binding
+                    input.text = binding.chord || ""
+                    titleInput.clear()
+                    commandInput.clear()
+                    if (root.creating) titleInput.forceActiveFocus()
+                    else {
+                        input.forceActiveFocus()
+                        input.selectAll()
+                    }
+                }
+                function submit() {
+                    save.apply(input.text, titleInput.text, commandInput.text)
+                }
                 Component.onCompleted: if (Quickshell.env("ZZZ_REDUCE_MOTION") !== "1" &&
                     Config.options.hyprland.animations.enable) entrance.start()
                 NumberAnimation {
@@ -97,7 +146,13 @@ Scope {
                     (category === "All" || category === b.category)
                     && ((b.comment + " " + b.category).toLowerCase().includes(query)
                         || root.normalizeKeys(b.chord || b.key).includes(keyQuery)))
+                Shortcut {
+                    sequence: "Ctrl+N"
+                    enabled: !save.running
+                    onActivated: card.beginEdit({creating: true})
+                }
                 Keys.onEscapePressed: {
+                    if (save.running) return
                     if (root.editing) { root.editing = null; search.forceActiveFocus() }
                     else root.opened = false
                 }
@@ -169,6 +224,24 @@ Scope {
                             MaterialSymbol { anchors.left: parent.left; anchors.leftMargin: 13; anchors.verticalCenter: parent.verticalCenter; text: "search"; color: ZzzStyle.paper; iconSize: 22 }
                             background: Rectangle { radius: height/2; color: ZzzStyle.tile; border.color: search.activeFocus ? "#808083" : ZzzStyle.line }
                             Component.onCompleted: forceActiveFocus()
+                        }
+                        Button {
+                            id: addButton
+                            PointingHandInteraction {}
+                            enabled: !save.running
+                            implicitHeight: 44
+                            horizontalPadding: 16
+                            Accessible.name: "New shortcut"
+                            ToolTip.visible: hovered
+                            ToolTip.text: "New shortcut (Ctrl+N)"
+                            contentItem: Text {
+                                text: card.width < 900 ? "+" : "+  New shortcut"
+                                color: ZzzStyle.ink
+                                verticalAlignment: Text.AlignVCenter
+                                font { family: ZzzStyle.body; weight: Font.Black; pixelSize: 15 }
+                            }
+                            background: Rectangle { radius: 22; color: addButton.hovered ? ZzzStyle.paper : ZzzStyle.accent }
+                            onClicked: card.beginEdit({creating: true})
                         }
                         RoundButton {
                             PointingHandInteraction {}
@@ -261,7 +334,7 @@ Scope {
                                 height: 50
                                 radius: 14
                                 readonly property bool hot: hover.hovered || root.editing === modelData
-                                readonly property bool editable: !!modelData.chord && !/mouse[:_]/i.test(modelData.chord)
+                                readonly property bool editable: !!modelData.chord
                                 color: hot ? "#373739" : "#202023"
                                 border.color: hot ? ZzzStyle.accent : "transparent"
                                 HoverHandler { id: hover }
@@ -296,7 +369,7 @@ Scope {
                                                 Text {
                                                     id: cap
                                                     anchors.centerIn: parent
-                                                    text: keycap.modelData.replace("SUPER", "WIN").replace("escape", "Esc").replace("XF86Audio", "Media ").replace("Slash", "/").replace("Period", ".")
+                                                    text: root.keyLabel(keycap.modelData)
                                                     font { family: ZzzStyle.body; weight: Font.Black; pixelSize: 13 }
                                                     color: ZzzStyle.ink
                                                 }
@@ -304,22 +377,36 @@ Scope {
                                         }
                                     }
                                     RoundButton {
+                                        id: resetButton
+                                        PointingHandInteraction {}
+                                        implicitWidth: 32; implicitHeight: 32
+                                        visible: !!row.modelData.defaultChord && row.modelData.defaultChord !== row.modelData.chord
+                                        enabled: !save.running
+                                        Accessible.name: "Restore " + (row.modelData.defaultChord ?? "")
+                                        ToolTip.visible: hovered
+                                        ToolTip.text: Accessible.name
+                                        background: Rectangle { radius: 16; color: resetButton.hovered ? ZzzStyle.accent : "transparent" }
+                                        contentItem: MaterialSymbol {
+                                            text: "restart_alt"; iconSize: 20
+                                            color: resetButton.hovered ? ZzzStyle.ink : ZzzStyle.accent
+                                        }
+                                        onClicked: {
+                                            card.beginEdit(row.modelData)
+                                            save.apply(row.modelData.defaultChord)
+                                        }
+                                    }
+                                    RoundButton {
                                         PointingHandInteraction {}
                                         id: edit
                                         implicitWidth: 32; implicitHeight: 32
-                                        enabled: row.editable && !save.running
+                                        visible: row.editable
+                                        enabled: !save.running
                                         background: Rectangle { radius: 16; color: edit.hovered ? ZzzStyle.accent : "transparent" }
                                         contentItem: MaterialSymbol {
-                                            text: row.editable ? "edit" : "mouse"
+                                            text: "edit"
                                             iconSize: 18; color: edit.hovered ? ZzzStyle.ink : row.hot ? ZzzStyle.paper : "#96969b"
                                         }
-                                        onClicked: {
-                                            root.error = ""
-                                            root.editing = row.modelData
-                                            input.text = root.editing.chord
-                                            input.forceActiveFocus()
-                                            input.selectAll()
-                                        }
+                                        onClicked: card.beginEdit(row.modelData)
                                     }
                                 }
                             }
@@ -345,27 +432,96 @@ Scope {
                     RowLayout {
                         visible: !root.editing
                         Layout.preferredHeight: 26
-                        Text { text: list.count + " SHORTCUTS"; color: ZzzStyle.accent; font { weight: Font.Black; italic: true; pixelSize: 14 } }
+                        Text { text: list.count + (list.count === 1 ? " SHORTCUT" : " SHORTCUTS"); color: ZzzStyle.accent; font { weight: Font.Black; italic: true; pixelSize: 14 } }
                         Item { Layout.fillWidth: true }
                         MaterialSymbol { text: "edit"; iconSize: 16; color: ZzzStyle.muted }
                         Text { text: "Edit shortcut      •      Esc   Close"; color: ZzzStyle.muted; font.bold: true }
                     }
                     Text {
                         visible: !!root.editing
-                        text: root.error || (root.editing?.comment ?? "") + "   /   SUPER = WIN"
+                        text: root.error || (root.creating ? "New shortcut" : root.editing?.comment ?? "") + "   /   WIN = SUPER"
+                        textFormat: Text.PlainText
                         color: root.error ? ZzzStyle.gold : ZzzStyle.paper
                         Layout.fillWidth: true
                         elide: Text.ElideRight
+                    }
+                    RowLayout {
+                        visible: root.creating
+                        TextField {
+                            id: titleInput
+                            Layout.preferredWidth: 240
+                            Layout.fillWidth: true
+                            placeholderText: "Name"
+                            placeholderTextColor: ZzzStyle.muted
+                            color: ZzzStyle.paper
+                            padding: 11
+                            background: Rectangle { radius: 12; color: ZzzStyle.tile; border.color: titleInput.activeFocus ? ZzzStyle.accent : ZzzStyle.line }
+                            onAccepted: commandInput.forceActiveFocus()
+                        }
+                        TextField {
+                            id: commandInput
+                            Layout.preferredWidth: 520
+                            Layout.fillWidth: true
+                            placeholderText: "Command, e.g. kitty -e htop"
+                            placeholderTextColor: ZzzStyle.muted
+                            color: ZzzStyle.paper
+                            padding: 11
+                            background: Rectangle { radius: 12; color: ZzzStyle.tile; border.color: commandInput.activeFocus ? ZzzStyle.accent : ZzzStyle.line }
+                            onAccepted: input.forceActiveFocus()
+                        }
                     }
                     RowLayout {
                         visible: !!root.editing
                         TextField {
                             id: input
                             Layout.fillWidth: true
+                            placeholderText: "WIN + SHIFT + F8"
+                            placeholderTextColor: ZzzStyle.muted
                             color: ZzzStyle.paper
                             padding: 12
-                            background: Rectangle { color: ZzzStyle.tile; radius: 10; border.color: ZzzStyle.accent }
-                            onAccepted: save.apply(text)
+                            background: Rectangle { color: ZzzStyle.tile; radius: 10; border.color: input.activeFocus ? ZzzStyle.accent : ZzzStyle.line }
+                            onAccepted: card.submit()
+                        }
+                        Button {
+                            id: mouseButton
+                            PointingHandInteraction {}
+                            contentItem: Text { text: "  Mouse  ▾  "; color: ZzzStyle.paper; font.bold: true }
+                            background: Rectangle { radius: 12; color: mouseButton.hovered ? ZzzStyle.controlHover : ZzzStyle.tile }
+                            onClicked: mouseMenu.open()
+                            Menu {
+                                id: mouseMenu
+                                y: -height - 6
+                                padding: 6
+                                width: 224
+                                background: Rectangle { radius: 16; color: ZzzStyle.panel; border.color: ZzzStyle.line }
+                                Repeater {
+                                    model: root.mouseKeys
+                                    MenuItem {
+                                        id: choice
+                                        required property string modelData
+                                        PointingHandInteraction {}
+                                        text: root.keyLabel(modelData) + "   ·   " + modelData
+                                        contentItem: Text {
+                                            text: choice.text
+                                            color: choice.highlighted ? ZzzStyle.ink : ZzzStyle.paper
+                                            font { family: ZzzStyle.body; pixelSize: 14; bold: true }
+                                            verticalAlignment: Text.AlignVCenter
+                                        }
+                                        background: Rectangle {
+                                            implicitHeight: 36
+                                            radius: 10
+                                            color: choice.highlighted ? ZzzStyle.accent : "transparent"
+                                        }
+                                        onTriggered: {
+                                            const mods = input.text.split("+").map(v => v.trim()).filter(v => /^(win|super|alt|shift|ctrl)$/i.test(v))
+                                            if (!mods.length && ["mouse:272", "mouse:273"].includes(modelData))
+                                                mods.push("WIN")
+                                            input.text = mods.concat([modelData]).join(" + ")
+                                            input.forceActiveFocus()
+                                        }
+                                    }
+                                }
+                            }
                         }
                         Button {
                             PointingHandInteraction {}
@@ -379,7 +535,7 @@ Scope {
                             enabled: !save.running
                             contentItem: Text { text: "  Save  "; font.bold: true; color: ZzzStyle.ink }
                             background: Rectangle { color: ZzzStyle.accent; radius: 12 }
-                            onClicked: save.apply(input.text)
+                            onClicked: card.submit()
                         }
                     }
                 }

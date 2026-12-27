@@ -1,9 +1,11 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S python3 -B
 import argparse
 import re
 import os
 import json
-from typing import Dict, List, Optional
+from typing import Optional
+
+from edit_keybind import DEFAULT
 
 HIDE_MARKERS = ["[hidden]", "# [hidden]"]
 
@@ -94,8 +96,13 @@ def parse_lua_bind(line: str, override_comment: str = "") -> Optional[KeyBinding
     rest    = m.group(2)
 
     # Extract description from options table
-    desc_match = re.search(r'description\s*=\s*"([^"]+)"', rest)
-    comment    = override_comment or (desc_match.group(1) if desc_match else "")
+    desc_match = re.search(r'description\s*=\s*("(?:[^"\\]|\\.)*")', rest)
+    comment = override_comment
+    if desc_match and not comment:
+        try:
+            comment = json.loads(desc_match[1])
+        except ValueError:
+            comment = desc_match[1][1:-1]
 
     if is_hidden(rest) or is_hidden(comment):
         return None
@@ -136,6 +143,11 @@ def parse_lua_bind(line: str, override_comment: str = "") -> Optional[KeyBinding
 
     mods, key = parse_key_string(key_str)
     return KeyBinding(mods, key, dispatcher, params, comment)
+
+
+def paren_delta(line):
+    code = re.sub(r""""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|--.*""", "", line)
+    return code.count("(") - code.count(")")
 
 
 def get_binds_recursive(current_content: Section, scope: int) -> Section:
@@ -203,12 +215,12 @@ def get_binds_recursive(current_content: Section, scope: int) -> Section:
         if re.match(r'\s*hl\.bind\s*\(', line):
             # Handle multiline binds by collecting until closing paren+bracket
             full_line = line
-            depth = full_line.count("(") - full_line.count(")")
+            depth = paren_delta(full_line)
             lookahead = reading_line + 1
             while depth > 0 and lookahead < len(content_lines):
                 next_line = content_lines[lookahead]
                 full_line += " " + next_line.strip()
-                depth += next_line.count("(") - next_line.count(")")
+                depth += paren_delta(next_line)
                 lookahead += 1
 
             # Check trailing comment for hidden marker
@@ -221,6 +233,9 @@ def get_binds_recursive(current_content: Section, scope: int) -> Section:
             if kb:
                 kb["category"] = "Custom" if current_content["name"] else category or "Shell"
                 kb["line"] = reading_line
+                marker = DEFAULT.match(content_lines[reading_line - 1]) if reading_line else None
+                if marker:
+                    kb["defaultChord"] = marker[1]
                 kb["chord"] = re.match(r'\s*hl\.bind\s*\(\s*"([^"]+)"', line).group(1)
                 current_content["keybinds"].append(kb)
             reading_line = lookahead
@@ -238,7 +253,11 @@ def parse_keys(path: str) -> Section:
         return Section([], [], "error")
     content_lines = raw.splitlines()
     reading_line  = 0
-    return get_binds_recursive(Section([], [], ""), 0)
+    section = get_binds_recursive(Section([], [], ""), 0)
+    if os.path.basename(os.path.dirname(path)) == "custom":
+        for bind in section["keybinds"]:
+            bind["category"] = "Custom"
+    return section
 
 
 if __name__ == "__main__":
