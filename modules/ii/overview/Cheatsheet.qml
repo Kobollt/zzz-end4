@@ -558,9 +558,40 @@ Scope {
                             enabled: !save.running
                             id: modeButton
                             property string otherCommand: ""
-                            text: root.luaMode ? "Lua  ⇄" : "Shell  ⇄"
-                            Layout.preferredWidth: 94
-                            foreground: ZzzStyle.accent
+                            text: root.luaMode ? "LUA" : "SHELL"
+                            Accessible.name: root.luaMode ? "Switch to Shell" : "Switch to Lua"
+                            Layout.preferredWidth: 104
+                            horizontalPadding: 0
+                            background: Rectangle {
+                                radius: 11
+                                color: "#080808"
+                                Rectangle {
+                                    width: parent.width
+                                    height: parent.height - 4
+                                    y: modeButton.down ? 4 : 0
+                                    radius: 11
+                                    color: modeButton.hovered || modeButton.visualFocus || modeButton.down ? ZzzStyle.accent : ZzzStyle.paper
+                                }
+                            }
+                            contentItem: Item {
+                                Row {
+                                    anchors.centerIn: parent
+                                    anchors.verticalCenterOffset: modeButton.down ? 2 : -2
+                                    spacing: 6
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: modeButton.text
+                                        color: ZzzStyle.ink
+                                        font { family: ZzzStyle.body; weight: Font.Black; pixelSize: 14 }
+                                    }
+                                    MaterialSymbol {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: "swap_horiz"
+                                        iconSize: 21
+                                        color: ZzzStyle.ink
+                                    }
+                                }
+                            }
                             ToolTip.visible: hovered
                             ToolTip.text: "Switch between a shell command and a Lua action"
                             onClicked: {
