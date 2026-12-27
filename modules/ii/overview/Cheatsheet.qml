@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import Quickshell.Io
+import Quickshell.Widgets
 import qs
 import qs.services
 import qs.modules.common
@@ -60,6 +61,7 @@ Scope {
     }
     Process {
         id: save
+        property bool restoring: false
         property string newTitle: ""
         stdout: StdioCollector {
             onStreamFinished: {
@@ -71,9 +73,19 @@ Scope {
                 }
             }
         }
+        function restore(binding) {
+            if (running) return
+            root.error = ""
+            restoring = true
+            newTitle = ""
+            command = ["python3", Quickshell.shellPath("scripts/hyprland/edit_keybind.py"),
+                "--restore", binding.path, String(binding.line), binding.chord, binding.deleteRevision]
+            running = true
+        }
         function apply(value, name = null, action = null, remove = false) {
             if (running || !root.editing) return
             const b = root.editing
+            restoring = false
             newTitle = !remove && name !== null && (root.creating || (root.editableAction && name !== b.comment)) ? name.trim() : ""
             root.error = ""
             let args
@@ -109,7 +121,7 @@ Scope {
                 Connections {
                     target: root
                     function onSaved(newTitle) {
-                        if (card.confirmDelete) {
+                        if (card.confirmDelete || save.restoring) {
                             card.confirmDelete = false
                             search.clear()
                             card.category = "All"
@@ -176,8 +188,29 @@ Scope {
                 width: Math.min(1152, parent.width - 44)
                 height: Math.min(724, parent.height - 44)
                 radius: 32
-                color: "#101011"
-                border.color: "#49494b"
+                color: "#090e15"
+                ClippingRectangle {
+                    anchors.fill: parent
+                    radius: card.radius
+                    color: card.color
+                    Image {
+                        anchors.fill: parent
+                        source: Quickshell.shellPath("assets/images/shortcuts.jpg")
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        opacity: 0.55
+                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        gradient: Gradient {
+                            GradientStop { position: 0; color: "#35060910" }
+                            GradientStop { position: 0.22; color: "#72060910" }
+                            GradientStop { position: 0.65; color: "#24060910" }
+                            GradientStop { position: 1; color: "#c5080c13" }
+                        }
+                    }
+                }
+                Rectangle { anchors.fill: parent; radius: card.radius; color: "transparent"; border.color: "#48ffffff" }
                 focus: true
                 property string category: "All"
                 readonly property var categories: ["All"].concat(Array.from(new Set(HyprlandKeybinds.rows.map(b => b.category || "Custom"))))
@@ -265,7 +298,7 @@ Scope {
                             implicitHeight: 36; padding: 8; leftPadding: 34
                             font { family: ZzzStyle.body; pixelSize: 13; bold: true }
                             MaterialSymbol { anchors.left: parent.left; anchors.leftMargin: 10; anchors.verticalCenter: parent.verticalCenter; text: "search"; color: ZzzStyle.paper; iconSize: 17 }
-                            background: Rectangle { radius: height/2; color: ZzzStyle.tile; border.color: search.activeFocus ? "#808083" : ZzzStyle.line }
+                            background: Rectangle { radius: height/2; color: "#ed19222e"; border.color: search.activeFocus ? "#808083" : ZzzStyle.line }
                             Component.onCompleted: forceActiveFocus()
                         }
                         Button {
@@ -378,7 +411,7 @@ Scope {
                                 radius: 14
                                 readonly property bool hot: hover.hovered || root.editing === modelData
                                 readonly property bool editable: !!modelData.chord
-                                color: hot ? "#373739" : "#202023"
+                                color: hot ? "#ed263443" : "#c2101721"
                                 border.color: hot ? ZzzStyle.accent : "transparent"
                                 HoverHandler { id: hover }
                                 ToolTip.visible: hover.hovered && label.truncated
@@ -424,9 +457,9 @@ Scope {
                                         PointingHandInteraction {}
                                         implicitWidth: 32; implicitHeight: 32
                                         padding: 0
-                                        visible: !!row.modelData.defaultChord && row.modelData.defaultChord !== row.modelData.chord
+                                        visible: !!row.modelData.defaultChord && !!row.modelData.deleteRevision
                                         enabled: !save.running
-                                        Accessible.name: "Restore " + (row.modelData.defaultChord ?? "")
+                                        Accessible.name: "Restore original name, action and keys  ·  " + (row.modelData.defaultChord ?? "")
                                         ToolTip.visible: hovered
                                         ToolTip.text: Accessible.name
                                         background: Rectangle { radius: 16; color: resetButton.hovered ? ZzzStyle.accent : "transparent" }
@@ -437,7 +470,7 @@ Scope {
                                         }
                                         onClicked: {
                                             card.beginEdit(row.modelData)
-                                            save.apply(row.modelData.defaultChord)
+                                            save.restore(row.modelData)
                                         }
                                     }
                                     RoundButton {
@@ -536,7 +569,7 @@ Scope {
                             placeholderTextColor: ZzzStyle.muted
                             color: ZzzStyle.paper
                             padding: 11
-                            background: Rectangle { radius: 12; color: ZzzStyle.tile; border.color: titleInput.activeFocus ? ZzzStyle.accent : ZzzStyle.line }
+                            background: Rectangle { radius: 12; color: "#ed19222e"; border.color: titleInput.activeFocus ? ZzzStyle.accent : ZzzStyle.line }
                             onAccepted: commandInput.forceActiveFocus()
                         }
                         ShortcutEditorButton {
@@ -566,7 +599,7 @@ Scope {
                             placeholderTextColor: ZzzStyle.muted
                             color: ZzzStyle.paper
                             padding: 11
-                            background: Rectangle { radius: 12; color: ZzzStyle.tile; border.color: commandInput.activeFocus ? ZzzStyle.accent : ZzzStyle.line }
+                            background: Rectangle { radius: 12; color: "#ed19222e"; border.color: commandInput.activeFocus ? ZzzStyle.accent : ZzzStyle.line }
                             onAccepted: input.forceActiveFocus()
                         }
                     }
@@ -584,39 +617,89 @@ Scope {
                             placeholderTextColor: ZzzStyle.muted
                             color: ZzzStyle.paper
                             padding: 11
-                            background: Rectangle { color: ZzzStyle.tile; radius: 12; border.color: input.activeFocus ? ZzzStyle.accent : ZzzStyle.line }
+                            background: Rectangle { color: "#ed19222e"; radius: 12; border.color: input.activeFocus ? ZzzStyle.accent : ZzzStyle.line }
+                            rightPadding: deleteAction.visible ? 84 : 48
                             onAccepted: card.submit()
-                        }
-                        ShortcutEditorButton {
-                            enabled: !save.running
-                            id: mouseButton
-                            visible: !card.confirmDelete
-                            text: "Record mouse"
-                            background: Rectangle { radius: 12; color: mouseButton.hovered ? ZzzStyle.controlHover : ZzzStyle.tile }
-                            onClicked: {
-                                root.error = ""
-                                card.recording = true
-                                card.forceActiveFocus()
+                            RoundButton {
+                                id: mouseButton
+                                anchors.right: parent.right
+                                anchors.rightMargin: deleteAction.visible ? 42 : 5
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 32; height: 32
+                                padding: 0
+                                enabled: !save.running
+                                Accessible.name: "Record mouse"
+                                ToolTip.visible: hovered
+                                ToolTip.text: Accessible.name
+                                PointingHandInteraction {}
+                                background: Rectangle { radius: 10; color: mouseButton.hovered ? ZzzStyle.accent : "#25ffffff" }
+                                contentItem: MaterialSymbol {
+                                    text: "mouse"
+                                    iconSize: 19
+                                    color: mouseButton.hovered ? ZzzStyle.ink : ZzzStyle.paper
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                                onClicked: {
+                                    root.error = ""
+                                    card.recording = true
+                                    card.forceActiveFocus()
+                                }
+                            }
+                            RoundButton {
+                                id: deleteAction
+                                visible: !!root.editing?.deleteRevision
+                                anchors.right: parent.right
+                                anchors.rightMargin: 5
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 32; height: 32
+                                padding: 0
+                                enabled: !save.running
+                                Accessible.name: "Delete shortcut"
+                                ToolTip.visible: hovered
+                                ToolTip.text: Accessible.name
+                                PointingHandInteraction {}
+                                background: Rectangle { radius: 10; color: deleteAction.hovered ? "#ff9990" : "#402629" }
+                                contentItem: MaterialSymbol {
+                                    text: "delete"
+                                    iconSize: 19
+                                    color: deleteAction.hovered ? ZzzStyle.ink : "#ff9990"
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                                onClicked: {
+                                    root.error = ""
+                                    card.confirmDelete = true
+                                    card.forceActiveFocus()
+                                }
                             }
                         }
-                        Item { visible: card.confirmDelete; Layout.fillWidth: true }
+                    }
+                    RowLayout {
+                        visible: !!root.editing
+                        Layout.fillWidth: true
+                        spacing: 10
                         ShortcutEditorButton {
                             enabled: !save.running
                             id: removeButton
-                            visible: !!root.editing?.deleteRevision
-                            text: card.confirmDelete ? "Confirm deletion" : "Delete"
-                            foreground: card.confirmDelete ? ZzzStyle.ink : "#ff9990"
-                            background: Rectangle { radius: 12; color: card.confirmDelete ? "#ff9990" : removeButton.hovered ? "#613434" : "#402629" }
+                            visible: card.confirmDelete
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            text: "Confirm deletion"
+                            foreground: ZzzStyle.ink
+                            background: Rectangle { radius: 21; color: removeButton.hovered ? "#ffbbb5" : "#ff9990" }
                             onClicked: {
                                 root.error = ""
-                                if (card.confirmDelete) save.apply("", null, null, true)
-                                else card.confirmDelete = true
+                                save.apply("", null, null, true)
                             }
                         }
                         ShortcutEditorButton {
                             enabled: !save.running
+                            id: cancelButton
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
                             text: "Cancel"
-                            background: Rectangle { radius: 12; color: ZzzStyle.tile }
+                            background: Rectangle { radius: 21; color: cancelButton.hovered ? "#394858" : "#eb202932"; border.color: "#60ffffff" }
                             onClicked: {
                                 if (card.confirmDelete) { card.confirmDelete = false; root.error = ""; return }
                                 root.editing = null
@@ -626,9 +709,12 @@ Scope {
                         ShortcutEditorButton {
                             enabled: !save.running
                             visible: !card.confirmDelete
+                            id: saveButton
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
                             text: "Save"
                             foreground: ZzzStyle.ink
-                            background: Rectangle { color: ZzzStyle.accent; radius: 12 }
+                            background: Rectangle { color: saveButton.hovered ? Qt.lighter(ZzzStyle.accent, 1.15) : ZzzStyle.accent; radius: 21 }
                             onClicked: card.submit()
                         }
                     }

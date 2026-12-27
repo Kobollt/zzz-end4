@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts/hyprland"))
-from edit_keybind import create, update
+from edit_keybind import create, restore, update
 from get_keybinds import parse_keys
 
 
@@ -150,7 +150,7 @@ class EditorTest(unittest.TestCase):
             path.write_text('hl.bind("SUPER + mouse:272", function()\n    run(")")\nend, { mouse = true }) -- note\n')
             def edit(command, lua):
                 row = parse_keys(str(path))["keybinds"][0]
-                update(path, 0, row["chord"], row["chord"], revision=row["revision"],
+                update(path, row["line"], row["chord"], row["chord"], revision=row["revision"],
                        name='Action "A"', command=command, lua=lua)
                 saved = parse_keys(str(path))["keybinds"][0]
                 self.assertEqual(saved["comment"], 'Action "A"')
@@ -164,6 +164,34 @@ class EditorTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 edit("hl.dsp.focus(", True)
             self.assertEqual(path.read_bytes(), before)
+
+    def test_restore_action_after_multiple_edits(self):
+        for initial in (self.original, 'hl.bind("ALT + F8", function()\n    run(")")\nend, { locked = true })\n'):
+            self.path.write_text(initial)
+            def row():
+                return parse_keys(str(self.path))["keybinds"][0]
+            for key in (row()["chord"], "ALT + F9", "ALT + F10"):
+                b = row()
+                update(self.path, b["line"], b["chord"], key, revision=b["revision"],
+                       name="Changed " + key, command="echo test")
+                self.assertIn("defaultChord", row())
+            b = row()
+            with self.assertRaises(ValueError):
+                restore(self.path, b["line"], b["chord"], "stale")
+            restore(self.path, b["line"], b["chord"], b["revision"])
+            self.assertEqual(self.path.read_text(), initial)
+
+    def test_restore_created_shortcut_with_legacy_marker(self):
+        path = self.path.parent.parent / "custom/keybinds.lua"
+        create(path, "WIN + F8", "Test", "true")
+        original = path.read_bytes()
+        update(path, 1, "SUPER + F8", "ALT + F8")
+        b = parse_keys(str(path))["keybinds"][-1]
+        update(path, b["line"], b["chord"], b["chord"], name="Other",
+               command="true", revision=b["revision"])
+        b = parse_keys(str(path))["keybinds"][-1]
+        restore(path, b["line"], b["chord"], b["revision"])
+        self.assertEqual(path.read_bytes(), original)
 
     def test_conflicting_chord_does_not_change_action(self):
         path = self.path.parent.parent / "custom/keybinds.lua"

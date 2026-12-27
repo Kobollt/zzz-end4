@@ -11,7 +11,7 @@ import sys
 import tempfile
 
 BIND = re.compile(r'^\s*hl\.bind\s*\(\s*"([^"]+)"\s*,')
-DEFAULT = re.compile(r'^\s*-- zzz-default: (.+?)\s*$')
+DEFAULT = re.compile(r'^\s*-- zzz-default: (.+?)(?: \| (".*"))?\s*$')
 BUTTON = re.compile(r"mouse:(?:27[2-9]|28[0-7])")
 WHEELS = {"mouse_up", "mouse_down", "mouse_left", "mouse_right"}
 ALIASES = {"/": "Slash", ".": "Period", "esc": "Escape", "enter": "Return"}
@@ -164,6 +164,27 @@ def commit(path, source, content):
         os.replace(staged, path)
 
 
+def restore(path, index, old, revision):
+    path = path.resolve(strict=True)
+    source = path.read_bytes()
+    lines = source.decode().splitlines(keepends=True)
+    marker = DEFAULT.match(lines[index - 1]) if 0 < index < len(lines) else None
+    span = binding_span(lines, index) if marker else None
+    if not span or span[1] != revision or BIND.match(lines[index])[1] != old:
+        raise ValueError("Shortcut changed. Reopen shortcuts.")
+    if not marker[2]:  # Earlier versions stored just the chord.
+        return update(path, index, old, marker[1])
+    block = json.loads(marker[2])
+    saved = block.splitlines()
+    original = binding_span(saved, 0) if saved else None
+    if not original or original[0] != len(saved) or BIND.match(saved[0])[1] != marker[1]:
+        raise ValueError("Invalid shortcut snapshot")
+    if canonical(old) != canonical(marker[1]):
+        check_available(path, index, marker[1])
+    lines[index - 1:span[0]] = [block]
+    commit(path, source, "".join(lines))
+
+
 def update(path, index, old, chord, *, revision=None, name=None, command=None, delete=False, lua=False):
     path = path.resolve(strict=True)
     source = path.read_bytes()
@@ -185,6 +206,9 @@ def update(path, index, old, chord, *, revision=None, name=None, command=None, d
         if not span or revision != span[1]:
             raise ValueError("Command changed. Reopen shortcuts.")
         block = "".join(lines[index:span[0]])
+        # Save the original Lua call once, including options and multiline functions.
+        if not marker or not marker[2]:
+            baseline = block[:match.start(1)] + (marker[1] if marker else old) + block[match.end(1):]
         fields = action_fields(block, revision)
         if not fields:
             raise ValueError("Cannot safely rewrite this action")
@@ -199,24 +223,29 @@ def update(path, index, old, chord, *, revision=None, name=None, command=None, d
         lines[index:span[0]] = [block]
     new = normalize(chord)
     original = marker[1] if marker else old
-    if canonical(new) == canonical(old):
-        if editing_action and "".join(lines).encode() != source:
-            commit(path, source, "".join(lines))
+    changed = canonical(new) != canonical(old)
+    if changed:
+        if BUTTON.fullmatch(old.split("+")[-1].strip()) and re.search(r'\bmouse\s*=\s*true', lines[index]):
+            if not BUTTON.fullmatch(new.split("+")[-1].strip()):
+                raise ValueError("Drag and resize require a mouse button")
+        check_available(path, index, new)
+        if canonical(original) == canonical(new):
+            normalize(original)
+            new = original
+        lines[index] = lines[index][:match.start(1)] + new + lines[index][match.end(1):]
+    if "".join(lines).encode() == source:
         return
-    if BUTTON.fullmatch(old.split("+")[-1].strip()) and re.search(r'\bmouse\s*=\s*true', lines[index]):
-        if not BUTTON.fullmatch(new.split("+")[-1].strip()):
-            raise ValueError("Drag and resize require a mouse button")
-    check_available(path, index, new)
-    reset = canonical(original) == canonical(new)
-    if reset:
-        normalize(original)
-        new = original
-    lines[index] = lines[index][:match.start(1)] + new + lines[index][match.end(1):]
-    if reset and marker:
-        del lines[index - 1]
-    elif not marker:
+    snapshot = marker[2] if marker else None
+    if editing_action and not snapshot:
+        snapshot = json.dumps(baseline, ensure_ascii=False)
+    if snapshot and editing_action and lines[index] == json.loads(snapshot):
+        snapshot = None
+    if snapshot or canonical(original) != canonical(new):
         indent = re.match(r'\s*', lines[index])[0]
-        lines.insert(index, f"{indent}-- zzz-default: {old}\n")
+        suffix = " | " + snapshot if snapshot else ""
+        lines[index - int(bool(marker)):index] = [f"{indent}-- zzz-default: {original}{suffix}\n"]
+    elif marker:
+        del lines[index - 1]
     commit(path, source, "".join(lines))
 
 
@@ -248,7 +277,9 @@ def create(path, chord, name, command, lua=False):
 if __name__ == "__main__":
     try:
         lua = sys.argv[1] in ("--create-lua", "--edit-lua")
-        if sys.argv[1] in ("--create", "--create-lua"):
+        if sys.argv[1] == "--restore":
+            restore(Path(sys.argv[2]), int(sys.argv[3]), *sys.argv[4:])
+        elif sys.argv[1] in ("--create", "--create-lua"):
             create(Path(sys.argv[2]), *sys.argv[3:], lua=lua)
         elif sys.argv[1] in ("--edit", "--edit-lua", "--delete"):
             mode, path, index, old, revision, *values = sys.argv[1:]
