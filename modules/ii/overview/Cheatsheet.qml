@@ -420,12 +420,14 @@ Scope {
                             // Keep whole rows when the editor changes the available height.
                             readonly property int visibleRows: Math.max(1, Math.min(
                                 Math.round(parent.height / 56), Math.floor(parent.height / 46)))
-                            width: parent.width
+                            readonly property int columnGap: parent.width > 940 ? 8 : 0
+                            // Include the last cell's trailing gap outside the card area.
+                            width: parent.width + columnGap
                             height: visibleRows * cellHeight
                             anchors.verticalCenter: parent.verticalCenter
                             clip: true
                             boundsBehavior: Flickable.StopAtBounds
-                            cellWidth: (width-8) / (width > 940 ? 2 : 1)
+                            cellWidth: width / (columnGap ? 2 : 1)
                             cellHeight: Math.max(46, Math.floor(parent.height / visibleRows))
                             snapMode: GridView.SnapToRow
                             function alignRows() {
@@ -442,19 +444,26 @@ Scope {
                             onHeightChanged: Qt.callLater(revealEditedRow)
                             onCellHeightChanged: Qt.callLater(alignRows)
                             onMovementEnded: alignRows()
-                            ScrollBar.vertical: ScrollBar {}
+                            ScrollBar.vertical: ScrollBar {
+                                parent: list.parent
+                                anchors.left: parent.right
+                                anchors.leftMargin: 2
+                                anchors.verticalCenter: list.verticalCenter
+                                height: list.height
+                            }
                             model: card.matches
                             onModelChanged: positionViewAtBeginning()
                             Text {
                                 visible: !list.count
                                 anchors.centerIn: parent
+                                anchors.horizontalCenterOffset: -list.columnGap / 2
                                 text: "No matching shortcuts"
                                 color: ZzzStyle.muted
                             }
                             delegate: Rectangle {
                                 id: row
                                 required property var modelData
-                                width: list.cellWidth - 8
+                                width: list.cellWidth - list.columnGap
                                 height: list.cellHeight - 6
                                 radius: 14
                                 readonly property bool hot: hover.hovered || root.editing === modelData
