@@ -125,9 +125,27 @@ class EditorTest(unittest.TestCase):
             target.write_text('hl.bind("SUPER + F8", ' + replacement + ', { description = "Original" })\n')
             before = target.read_bytes()
             for options in [dict(delete=True), dict(name="new", command="false")]:
+                if target == self.path and options.get("delete"):
+                    continue
                 with self.assertRaises(ValueError):
                     update(target, 0, "SUPER + F8", "ALT + F8", revision=row["revision"], **options)
                 self.assertEqual(target.read_bytes(), before)
+
+    def test_delete_standalone_bindings_in_both_files(self):
+        for folder in ("custom", "hyprland"):
+            path = self.path.parent.parent / folder / "keybinds.lua"
+            block = 'hl.bind("ALT + A", function()\n    run(")") -- )\nend)\n'
+            path.write_text(self.original + block)
+            first, second = parse_keys(str(path))["keybinds"]
+            path.write_text(self.original + block.replace("run", "other"))
+            with self.assertRaises(ValueError):
+                update(path, second["line"], second["chord"], "", revision=second["deleteRevision"], delete=True)
+            path.write_text(self.original + block)
+            for row in (second, first):
+                update(path, row["line"], row["chord"], "", revision=row["deleteRevision"], delete=True)
+                self.assertEqual(path.read_text(), self.original if row is second else "-- Shell\n")
+            path.write_text(self.original.rstrip() + "; other()\n")
+            self.assertNotIn("deleteRevision", parse_keys(str(path))["keybinds"][0])
 
     def test_conflicting_chord_does_not_change_action(self):
         path = self.path.parent.parent / "custom/keybinds.lua"

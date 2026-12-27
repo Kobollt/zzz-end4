@@ -18,7 +18,7 @@ These previews use the shell’s QML components with a sample profile. The deskt
 
 - A framed bar, a hover-reveal dock, redesigned Options, and a lock screen with a gear dial.
 - A wallpaper picker that follows changes made from the desktop or a keyboard shortcut.
-- **Win + /** opens a searchable shortcut browser. Try `WIN /` or `WIN + /`. The overlay stays on the display where you opened it. Use **+ New shortcut** or **Ctrl + N** to bind a command, or click a pencil to change a keyboard or mouse shortcut. For a custom command, the pencil also lets you edit its name and command or choose **Delete** and confirm. The reset arrow restores only the original key combination.
+- **Win + /** opens a searchable shortcut browser. Try `WIN /` or `WIN + /`. The overlay stays on the display where you opened it. Use **+ New shortcut** or **Ctrl + N** to bind a command, or click a pencil to change a keyboard or mouse shortcut. Click **×** beside any standalone shortcut and confirm to delete it. The pencil also lets you edit the name and command of a custom action. The reset arrow restores only the original key combination.
 - **Win + Tab** opens the overview with improved app icons. Type `?`, choose a command, and press **Enter** to insert its prefix. Use `?query` for web search, `!URL` for YouTube or Pinterest, or `!` to use the clipboard.
 
 <details>
@@ -55,7 +55,7 @@ hl.env("qsConfig", "zzz-end4")
 
 ### 4. Check the key bindings
 
-In `~/.config/hypr/hyprland/keybinds.lua`, add any missing bindings below. The editor reads literal `hl.bind("…", …)` entries in this file and `~/.config/hypr/custom/keybinds.lua`. Make sure your end4 configuration loads the custom file when present. New commands go there. Renaming, changing the command, and deletion are available for single-line `hl.dsp.exec_cmd("…")` bindings with a literal description in the custom file. The editor keeps the previous file as `.lua.zzz-backup` and remembers the original chord in a Lua comment above each changed binding.
+In `~/.config/hypr/hyprland/keybinds.lua`, add any missing bindings below. The editor reads literal `hl.bind("…", …)` entries in this file and `~/.config/hypr/custom/keybinds.lua`. Make sure your end4 configuration loads the custom file when present. New commands go there. Deletion works in both files. Renaming and changing the command are available for single-line `hl.dsp.exec_cmd("…")` bindings with a literal description in the custom file. The editor keeps the previous file as `.lua.zzz-backup` and remembers the original chord in a Lua comment above each changed binding.
 
 Use `WIN + SHIFT + F8` or click **Record mouse** and press a mouse button or scroll. Hold modifiers during capture or keep the ones in the shortcut field. Press **Esc** to cancel recording. You can also enter a code such as `WIN + mouse:277`. Left and right clicks require a modifier to preserve normal desktop input. Drag and resize actions require a button. Saving reloads Hyprland. The command runs when you press the shortcut.
 

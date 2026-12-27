@@ -42,6 +42,34 @@ def custom_fields(path, line):
             "revision": hashlib.sha256(line.rstrip("\r\n").encode()).hexdigest()}
 
 
+def binding_span(lines, index):
+    """Return the end and revision of one standalone literal hl.bind call."""
+    if not BIND.match(lines[index]):
+        return None
+    depth = 0
+    tokens = re.compile(r""""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|--.*|\[=*\[|["'()]""")
+    for pos in range(index, len(lines)):
+        line = lines[pos]
+        for token in tokens.finditer(line):
+            value = token[0]
+            if value.startswith("--"):
+                if re.match(r"--\[=*\[", value):
+                    return None
+                break
+            if value.startswith("[") or value in ('"', "'"):
+                return None
+            if value == "(":
+                depth += 1
+            elif value == ")":
+                depth -= 1
+                if depth == 0:
+                    if not re.fullmatch(r'\s*;?\s*(?:--(?!\[=*\[).*)?\s*', line[token.end():]):
+                        return None
+                    block = "\n".join(s.rstrip("\r\n") for s in lines[index:pos + 1])
+                    return pos + 1, hashlib.sha256(block.encode()).hexdigest()
+    return None
+
+
 def normalize(chord):
     parts = [s.strip() for s in chord.split("+")] if "+" in chord else chord.split()
     if not parts:
@@ -104,14 +132,17 @@ def update(path, index, old, chord, *, revision=None, name=None, command=None, d
         raise ValueError("File changed. Reopen shortcuts.")
     marker = DEFAULT.match(lines[index - 1]) if index else None
     editing_action = name is not None or command is not None
-    if editing_action or delete:
+    if delete:
+        span = binding_span(lines, index)
+        if not span or span[1] != revision:
+            raise ValueError("Binding changed or is not standalone. Reopen shortcuts.")
+        del lines[index - int(bool(marker)):span[0]]
+        commit(path, source, "".join(lines))
+        return
+    if editing_action:
         fields = custom_fields(path, lines[index])
         if not fields or revision != fields["revision"]:
             raise ValueError("Command changed or is not editable. Reopen shortcuts.")
-        if delete:
-            del lines[index - int(bool(marker)):index + 1]
-            commit(path, source, "".join(lines))
-            return
         match_action = CUSTOM.fullmatch(lines[index])
         label, action = quote_action(name, command)
         # Work right to left to preserve offsets, indentation and line endings.

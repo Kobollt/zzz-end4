@@ -78,8 +78,10 @@ Scope {
             let args
             if (root.creating)
                 args = ["--create", HyprlandKeybinds.userKeybindConfigPath, value, name, action]
-            else if (remove && root.customAction)
-                args = ["--delete", b.path, String(b.line), b.chord, b.revision]
+            else if (remove) {
+                if (!b.deleteRevision) return
+                args = ["--delete", b.path, String(b.line), b.chord, b.deleteRevision]
+            }
             else if (root.customAction && name !== null)
                 args = ["--edit", b.path, String(b.line), b.chord, b.revision, value, name, action]
             else
@@ -439,6 +441,27 @@ Scope {
                                         }
                                         onClicked: card.beginEdit(row.modelData)
                                     }
+                                    RoundButton {
+                                        id: deleteButton
+                                        PointingHandInteraction {}
+                                        visible: !!row.modelData.deleteRevision
+                                        enabled: !save.running
+                                        implicitWidth: 29; implicitHeight: 29
+                                        padding: 0
+                                        Accessible.name: "Delete " + row.modelData.comment
+                                        ToolTip.visible: hovered
+                                        ToolTip.text: "Delete shortcut"
+                                        background: Rectangle { radius: 15; color: deleteButton.hovered ? "#613434" : "transparent" }
+                                        contentItem: MaterialSymbol {
+                                            text: "close"; iconSize: 17
+                                            color: deleteButton.hovered ? "#ff9990" : "#bcbcc2"
+                                        }
+                                        onClicked: {
+                                            card.beginEdit(row.modelData)
+                                            card.confirmDelete = true
+                                            card.forceActiveFocus()
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -470,7 +493,7 @@ Scope {
                     }
                     Text {
                         visible: !!root.editing
-                        text: root.error || (card.confirmDelete ? "Delete “" + root.editing?.comment + "”?"
+                        text: root.error || (card.confirmDelete ? "Delete " + root.editing?.chord + "  ·  " + root.editing?.comment + "?"
                             : (root.creating ? "New shortcut" : root.editing?.comment ?? "") + "   /   WIN = SUPER")
                         textFormat: Text.PlainText
                         color: root.error || card.confirmDelete ? ZzzStyle.gold : ZzzStyle.paper
@@ -531,7 +554,7 @@ Scope {
                         Item { visible: card.confirmDelete; Layout.fillWidth: true }
                         Button {
                             id: removeButton
-                            visible: root.customAction
+                            visible: !!root.editing?.deleteRevision
                             enabled: !save.running
                             PointingHandInteraction {}
                             contentItem: Text {
