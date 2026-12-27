@@ -342,14 +342,14 @@ Scope {
                             onClicked: root.opened = false
                         }
                     }
-                    ListView {
+                    Flickable {
                         id: tabs
                         Layout.fillWidth: true
                         Layout.preferredHeight: 42
-                        orientation: ListView.Horizontal
+                        flickableDirection: Flickable.HorizontalFlick
+                        contentWidth: categoryRow.width
+                        contentHeight: height
                         clip: true
-                        spacing: 5
-                        model: card.categories
                         boundsBehavior: Flickable.StopAtBounds
                         WheelHandler {
                             target: null
@@ -364,24 +364,51 @@ Scope {
                             }
                         }
                         ScrollBar.horizontal: ScrollBar { policy: ScrollBar.AsNeeded }
-                        delegate: Button {
-                            PointingHandInteraction {}
-                            id: tab
-                            required property string modelData
-                            readonly property bool chosen: card.category === modelData
-                            height: 40
-                            horizontalPadding: card.width > 950 ? 18 : 10
-                            contentItem: Text {
-                                text: tab.modelData
-                                font { family: ZzzStyle.body; pixelSize: 16; italic: true; weight: Font.Black }
-                                color: tab.chosen ? ZzzStyle.ink : ZzzStyle.paper
-                                verticalAlignment: Text.AlignVCenter
+                        FontMetrics {
+                            id: categoryMetrics
+                            font { family: ZzzStyle.body; pixelSize: 16; italic: true; weight: Font.Black }
+                        }
+                        Row {
+                            id: categoryRow
+                            spacing: 5
+                            readonly property var minimums: card.categories.map(label =>
+                                Math.ceil(categoryMetrics.advanceWidth(label)) + 20)
+                            // Reserve space for long labels, then share the rest equally.
+                            readonly property real sharedWidth: {
+                                const sizes = minimums.slice().sort((a, b) => b - a)
+                                let space = tabs.width - spacing * (sizes.length - 1)
+                                for (let i = 0; i < sizes.length; ++i) {
+                                    const share = space / (sizes.length - i)
+                                    if (sizes[i] <= share) return share
+                                    space -= sizes[i]
+                                }
+                                return 0
                             }
-                            background: Rectangle {
-                                radius: height/2
-                                color: tab.chosen ? ZzzStyle.accent : tab.hovered ? "#394858" : "#eb202932"
+                            Repeater {
+                                model: card.categories
+                                delegate: Button {
+                                    PointingHandInteraction {}
+                                    id: tab
+                                    required property int index
+                                    required property string modelData
+                                    readonly property bool chosen: card.category === modelData
+                                    height: 40
+                                    width: Math.max(categoryRow.minimums[index] ?? 0, categoryRow.sharedWidth)
+                                    horizontalPadding: 10
+                                    contentItem: Text {
+                                        text: tab.modelData
+                                        font: categoryMetrics.font
+                                        color: tab.chosen ? ZzzStyle.ink : ZzzStyle.paper
+                                        horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
+                                    }
+                                    background: Rectangle {
+                                        radius: height/2
+                                        color: tab.chosen ? ZzzStyle.accent : tab.hovered ? "#394858" : "#eb202932"
+                                    }
+                                    onClicked: { card.category = modelData; search.forceActiveFocus() }
+                                }
                             }
-                            onClicked: { card.category = modelData; search.forceActiveFocus() }
                         }
                     }
                     Item {
