@@ -154,6 +154,7 @@ Scope {
                     recording = false
                     root.error = ""
                     root.editing = binding
+                    Qt.callLater(list.revealEditedRow)
                     input.text = binding.chord || ""
                     titleInput.text = binding.revision ? binding.comment : ""
                     root.luaMode = !!binding.lua
@@ -416,11 +417,31 @@ Scope {
                         Layout.fillHeight: true
                         GridView {
                             id: list
-                            anchors.fill: parent
+                            // Keep whole rows when the editor changes the available height.
+                            readonly property int visibleRows: Math.max(1, Math.min(
+                                Math.round(parent.height / 56), Math.floor(parent.height / 46)))
+                            width: parent.width
+                            height: visibleRows * cellHeight
+                            anchors.verticalCenter: parent.verticalCenter
                             clip: true
                             boundsBehavior: Flickable.StopAtBounds
                             cellWidth: (width-8) / (width > 940 ? 2 : 1)
-                            cellHeight: 56
+                            cellHeight: Math.max(46, Math.floor(parent.height / visibleRows))
+                            snapMode: GridView.SnapToRow
+                            function alignRows() {
+                                if (moving || !count) return
+                                const last = Math.max(0, contentHeight - height)
+                                const offset = Math.round((contentY - originY) / cellHeight) * cellHeight
+                                contentY = originY + Math.max(0, Math.min(last, offset))
+                            }
+                            function revealEditedRow() {
+                                const index = card.matches.indexOf(root.editing)
+                                if (index >= 0) positionViewAtIndex(index, GridView.Contain)
+                                alignRows()
+                            }
+                            onHeightChanged: Qt.callLater(revealEditedRow)
+                            onCellHeightChanged: Qt.callLater(alignRows)
+                            onMovementEnded: alignRows()
                             ScrollBar.vertical: ScrollBar {}
                             model: card.matches
                             onModelChanged: positionViewAtBeginning()
@@ -434,7 +455,7 @@ Scope {
                                 id: row
                                 required property var modelData
                                 width: list.cellWidth - 8
-                                height: 50
+                                height: list.cellHeight - 6
                                 radius: 14
                                 readonly property bool hot: hover.hovered || root.editing === modelData
                                 readonly property bool editable: !!modelData.chord
