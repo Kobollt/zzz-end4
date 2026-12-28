@@ -13,6 +13,15 @@ Item {
     property real itemVerticalPadding: optionsStyle ? 16 : 24
     Layout.fillWidth: true
     implicitHeight: col.implicitHeight
+    // Search hides a whole decorated row, not just its child control.
+    function searchRows() {
+        const rows = []
+        for (let i = 0; i < rowRepeater.count; ++i) {
+            const item = rowRepeater.itemAt(i)
+            if (item) rows.push(item)
+        }
+        return rows
+    }
 
     ColumnLayout {
         id: col
@@ -20,6 +29,7 @@ Item {
         spacing: root.optionsStyle ? 8 : 2
 
         Repeater {
+            id: rowRepeater
             model: root.items.length
             delegate: Rectangle {
                 required property int index

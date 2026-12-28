@@ -8,6 +8,8 @@ ColumnLayout {
     id: root
     property var shape: MaterialShape.Shape.Clover4Leaf
     property string title
+    readonly property bool searchSection: true
+    readonly property alias searchContent: sectionContent
     property string icon: ""
     property var bgColor: Appearance.colors.colSecondaryContainer
     default property alias data: sectionContent.data

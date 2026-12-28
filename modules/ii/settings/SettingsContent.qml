@@ -48,6 +48,50 @@ Item {
     property string pendingTerm: ""
     property string pendingSection: ""
     property bool pendingLockTab: false
+    property bool pendingFromSearch: false
+    readonly property bool searchingSettings: settingsSearch.searching
+    readonly property bool emptySearch: searchingSettings && !settingsSearch.matches.length
+    function updateSearchFilter(loader) {
+        if (!loader?.item) return
+        if (!searchingSettings || emptySearch) {
+            loader.item.clearSearchFilter?.()
+            return
+        }
+        const index = loader === profileLoader ? root.pages.length : loader.index
+        const match = settingsSearch.currentMatch
+        if (!match || match.page !== index) {
+            loader.item.clearSearchFilter?.()
+            return
+        }
+        loader.item.setSearchFilter?.(settingsSearch.matches.filter(row => row.page === index && row.lock === match.lock))
+    }
+    function clearSearchFilters() {
+        for (let i = 0; i < (pagesRepeater?.count ?? 0); ++i) pagesRepeater.itemAt(i)?.item?.clearSearchFilter?.()
+        profileLoader.item?.clearSearchFilter?.()
+        if (pendingFromSearch) {
+            pendingPage = -1
+            pendingTerm = ""
+            pendingSection = ""
+            pendingFromSearch = false
+        }
+    }
+    function showSearchMatch(match) {
+        if (!match) return
+        pendingFromSearch = true
+        pendingSection = match.group
+        pendingTerm = match.term
+        pendingLockTab = match.lock
+        if (match.page === root.pages.length) {
+            showingProfile = true
+            pendingPage = -1
+            if (profileLoader.item) profileLoader.reveal()
+            return
+        }
+        pendingPage = match.page
+        showingProfile = false
+        currentPage = match.page
+        applyPending(pagesRepeater.itemAt(match.page))
+    }
     readonly property bool artReady: menuPrint.artReady && firstPageReady
     readonly property string sectionTitle: showingProfile ? Translation.tr("Profile") : (pages[currentPage]?.name ?? "")
     onPresentedChanged: {
@@ -77,8 +121,10 @@ Item {
         if (!loader || !loader.item || loader.index !== root.pendingPage) return
         if (loader.index === 6 && loader.item.lockTab !== undefined)
             loader.item.lockTab = root.pendingLockTab
+        root.updateSearchFilter(loader)
         const term = root.pendingTerm
         const section = root.pendingSection
+        root.pendingFromSearch = false
         root.pendingSection = ""
         root.pendingPage = -1
         root.pendingTerm = ""
@@ -101,6 +147,7 @@ Item {
             const idx = lockTarget || pageName.toLowerCase() === "sddm" ? 6
                 : root.pages.findIndex(p => p.name.toLowerCase() === pageName.toLowerCase() || p.key === pageName.toLowerCase())
             if (idx >= 0) {
+                settingsSearch.clearSearch()
                 root.pendingPage = idx
                 root.pendingTerm = searchTerm
                 root.pendingLockTab = lockTarget
@@ -239,7 +286,7 @@ Item {
                         }
                     }
                 }
-                onClicked: root.showingProfile = !root.showingProfile
+                onClicked: { settingsSearch.clearSearch(); root.showingProfile = !root.showingProfile }
             }
 
             // Natural button stack on the existing printed panel, without
@@ -285,7 +332,7 @@ Item {
                                     iconName: modelData.icon
                                     iconRotation: modelData.iconRotation || 0
                                     motionEnabled: root.motionEnabled
-                                    onClicked: { root.currentPage = index; root.showingProfile = false }
+                                    onClicked: { settingsSearch.clearSearch(); root.currentPage = index; root.showingProfile = false }
                                 }
                             }
                         }
@@ -328,6 +375,7 @@ Item {
             clip: true
 
             SettingsSearch {
+                id: settingsSearch
                 z: 10
                 anchors.right: parent.right
                 anchors.rightMargin: 28
@@ -335,27 +383,52 @@ Item {
                 width: Math.min(300, parent.width - 40)
                 height: 36
                 pages: root.pages.concat([{key: "profile", name: Translation.tr("Profile"), component: Qt.resolvedUrl("pages/Profile.qml")}])
-                onChosen: (pageIndex, term, lockTab, section) => {
-                    root.pendingSection = section
-                    if (pageIndex === root.pages.length) {
-                        root.showingProfile = true
-                        root.pendingPage = -1
-                        root.pendingTerm = term
-                        if (profileLoader.item) profileLoader.reveal()
-                        return
+                onChosen: match => root.showSearchMatch(match)
+                onSearchingChanged: if (!searching) root.clearSearchFilters()
+            }
+            // Results are the actual settings page below, not an overlay or
+            // duplicated read-only list. Navigate across matching controls here.
+            RowLayout {
+                id: inlineSearchHeader
+                visible: root.searchingSettings
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.leftMargin: 22
+                anchors.rightMargin: 28
+                y: 50
+                height: 38
+                spacing: 8
+                StyledText {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    elide: Text.ElideRight
+                    text: settingsSearch.currentMatch ? settingsSearch.currentMatch.context + "  /  " + settingsSearch.currentMatch.name : Translation.tr("No results")
+                    color: ZzzStyle.paper
+                    font.weight: Font.Bold
+                }
+                StyledText {
+                    visible: settingsSearch.matches.length > 0
+                    text: (settingsSearch.currentIndex + 1) + " / " + settingsSearch.matches.length
+                    color: ZzzStyle.muted
+                }
+                Repeater {
+                    model: [{symbol: "keyboard_arrow_up", delta: -1}, {symbol: "keyboard_arrow_down", delta: 1}]
+                    delegate: ToolButton {
+                        required property var modelData
+                        Layout.preferredWidth: 34
+                        Layout.preferredHeight: 34
+                        visible: settingsSearch.matches.length > 0
+                        enabled: modelData.delta < 0 ? settingsSearch.currentIndex > 0 : settingsSearch.currentIndex < settingsSearch.matches.length - 1
+                        onClicked: settingsSearch.move(modelData.delta)
+                        contentItem: MaterialSymbol { text: modelData.symbol; iconSize: 20; color: ZzzStyle.paper; opacity: parent.enabled ? 1 : 0.35 }
+                        background: Rectangle { radius: 14; color: parent.hovered && parent.enabled ? "#38383c" : "transparent" }
                     }
-                    root.pendingPage = pageIndex
-                    root.pendingTerm = term
-                    root.pendingLockTab = lockTab
-                    root.showingProfile = false
-                    root.currentPage = pageIndex
-                    root.applyPending(pagesRepeater.itemAt(pageIndex))
                 }
             }
             Item {
                 anchors.fill: parent
                 anchors.margins: 12
-                anchors.topMargin: 50
+                anchors.topMargin: root.searchingSettings ? 90 : 50
                 clip: true
                 Repeater {
                     id: pagesRepeater
@@ -383,12 +456,13 @@ Item {
                         source: modelData.component
                         anchors.fill: parent
                         enabled: isActive
-                        visible: root.presented && isActive && status === Loader.Ready
+                        visible: root.presented && isActive && status === Loader.Ready && !root.emptySearch
                         onLoaded: {
                             if (isActive && root.presented) {
                                 GlobalStates.currentPageInstance = item
                                 root.firstPageReady = true
-                                root.applyPending(pageLoader)
+                                if (root.pendingPage === pageLoader.index) root.applyPending(pageLoader)
+                                else root.updateSearchFilter(pageLoader)
                             }
                         }
                         onStatusChanged: {
@@ -402,8 +476,10 @@ Item {
                 Loader {
                     id: profileLoader
                     function reveal() {
+                        root.updateSearchFilter(profileLoader)
                         const term = root.pendingTerm
                         const section = root.pendingSection
+                        root.pendingFromSearch = false
                         root.pendingSection = ""
                         root.pendingTerm = ""
                         if (term) Qt.callLater(() => { if (item) item.revealSetting(term, section) })
@@ -413,7 +489,7 @@ Item {
                     anchors.fill: parent
                     source: Qt.resolvedUrl("pages/Profile.qml")
                     enabled: root.showingProfile
-                    visible: root.presented && root.showingProfile && status === Loader.Ready
+                    visible: root.presented && root.showingProfile && status === Loader.Ready && !root.emptySearch
                     onLoaded: {
                         if (root.presented) GlobalStates.currentPageInstance = item
                         reveal()
@@ -424,7 +500,7 @@ Item {
                 SettingsPageSkeleton {
                     anchors.fill: parent
                     readonly property var targetLoader: root.activePageLoader
-                    visible: root.presented && targetLoader?.status !== Loader.Ready && targetLoader?.status !== Loader.Error
+                    visible: root.presented && !root.emptySearch && targetLoader?.status !== Loader.Ready && targetLoader?.status !== Loader.Error
                     isQuick: !root.showingProfile && root.pages[root.currentPage]?.key === "quick"
                     motionEnabled: root.motionEnabled && Quickshell.env("ZZZ_REDUCE_MOTION") !== "1"
                 }
@@ -434,7 +510,7 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
                     readonly property var pageLoader: root.activePageLoader
-                    visible: root.presented && pageLoader?.status === Loader.Error
+                    visible: root.presented && !root.emptySearch && pageLoader?.status === Loader.Error
                     text: Translation.tr("Could not load settings")
                     color: ZzzStyle.muted
                     font { family: ZzzStyle.body; pixelSize: 16 }

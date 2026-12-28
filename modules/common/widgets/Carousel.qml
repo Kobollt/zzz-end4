@@ -4,6 +4,7 @@ import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
+import "../functions/WheelIntent.js" as Wheel
 
 Item {
     id: root
@@ -59,21 +60,25 @@ Item {
         highlightMoveDuration: 250
         model: root.model
 
-        WheelHandler {
+        MouseArea {
             id: wheelHandler
-            target: listView
+            parent: listView.contentItem
+            x: listView.contentX; y: listView.contentY
+            width: listView.width; height: listView.height
+            z: -1
             enabled: root.wheelEnabled
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            acceptedButtons: Qt.NoButton
+            scrollGestureEnabled: true
             property bool coolingDown: false
-            onWheel: (event) => {
-                if (coolingDown) return
+            onWheel: event => {
+                const delta = Wheel.dominant(event)
+                event.accepted = delta !== 0
+                if (!delta || coolingDown) return
                 coolingDown = true
                 debounceTimer.restart()
 
-                if (event.angleDelta.y < 0 || event.angleDelta.x > 0)
-                    listView.incrementCurrentIndex()
-                else
-                    listView.decrementCurrentIndex()
+                if (delta < 0) listView.incrementCurrentIndex()
+                else listView.decrementCurrentIndex()
             }
         }
 

@@ -9,6 +9,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+import "../functions/WheelIntent.js" as Wheel
 
 Item {
     id: root
@@ -58,7 +59,10 @@ Item {
     MouseArea {
         anchors.fill: parent
         onWheel: wheel => {
-            root.targetWeekDiff += wheel.angleDelta.y / 120 * -root.weeksPerScroll; // Reverse cuz scrolling down should advance
+            const d = Wheel.deltas(wheel)
+            wheel.accepted = !d.horizontal && d.y !== 0
+            if (wheel.accepted)
+                root.targetWeekDiff -= d.y / (d.pixelBased ? 10 : 120) * root.weeksPerScroll
         }
     }
 

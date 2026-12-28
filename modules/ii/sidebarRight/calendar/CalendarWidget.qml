@@ -2,6 +2,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import "calendar_layout.js" as CalendarLayout
+import "../../../common/functions/WheelIntent.js" as Wheel
 import QtQuick
 import QtQuick.Layouts
 
@@ -28,11 +29,9 @@ Item {
     MouseArea {
         anchors.fill: parent
         onWheel: (event) => {
-            if (event.angleDelta.y > 0) {
-                monthShift--;
-            } else if (event.angleDelta.y < 0) {
-                monthShift++;
-            }
+            const d = Wheel.deltas(event)
+            event.accepted = !d.horizontal && d.y !== 0
+            if (event.accepted) monthShift -= Math.sign(d.y)
         }
     }
 

@@ -3,6 +3,7 @@ import qs.modules.common
 import qs.modules.common.models
 import qs.services
 import QtQuick
+import "../functions/WheelIntent.js" as Wheel
 import QtQuick.Controls
 import QtQuick.Layouts
 
@@ -79,11 +80,10 @@ Item {
         acceptedButtons: Qt.NoButton
         cursorShape: Qt.PointingHandCursor
         onWheel: event => {
-            if (event.angleDelta.y < 0) {
-                root.incrementCurrentIndex();
-            } else {
-                root.decrementCurrentIndex();
-            }
+            const delta = Wheel.dominant(event)
+            event.accepted = delta !== 0
+            if (delta < 0) root.incrementCurrentIndex()
+            else if (delta > 0) root.decrementCurrentIndex()
         }
     }
 

@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import qs.modules.common
 import qs.modules.common.models
+import "../functions/WheelIntent.js" as Wheel
 
 TabBar {
     id: root
@@ -10,12 +11,16 @@ TabBar {
     Layout.fillWidth: true
 
     background: Item {
-        WheelHandler {
-            onWheel: (event) => {
-                if (event.angleDelta.y < 0) root.incrementCurrentIndex();
-                else if (event.angleDelta.y > 0) root.decrementCurrentIndex();
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.NoButton
+            scrollGestureEnabled: true
+            onWheel: event => {
+                const delta = Wheel.dominant(event)
+                event.accepted = delta !== 0
+                if (delta < 0) root.incrementCurrentIndex()
+                else if (delta > 0) root.decrementCurrentIndex()
             }
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         }
 
         Rectangle {

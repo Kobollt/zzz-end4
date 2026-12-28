@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import Quickshell
 import Quickshell.Io
 import "SettingsIndex.js" as Index
 import qs.services
@@ -9,7 +10,12 @@ import qs.modules.common.widgets
 TextField {
     id: field
     required property var pages
-    signal chosen(int pageIndex, string term, bool lockTab, string section)
+    signal chosen(var match)
+    readonly property bool searching: text.trim().length > 0
+    readonly property var matches: Index.search(catalog, text)
+    property int currentIndex: -1
+    readonly property var currentMatch: matches[currentIndex] ?? null
+    rightPadding: searching ? 38 : 16
     placeholderText: Translation.tr("Search settings") + "   Ctrl+F"
     color: ZzzStyle.paper
     placeholderTextColor: "#ababaf"
@@ -28,7 +34,21 @@ TextField {
 
     // Cache translated names when Options opens, before the first keystroke.
     property int revision: 0
-    onTextChanged: results.currentIndex = 0
+    function sourceFile(component) {
+        const url = component.toString()
+        const prefix = "qs:@/qs/"
+        if (url.startsWith(prefix)) return Quickshell.shellPath(decodeURIComponent(url.slice(prefix.length)))
+        return decodeURIComponent(url.replace(/^file:\/\//, ""))
+    }
+    onMatchesChanged: {
+        currentIndex = matches.length ? 0 : -1
+        autoReveal.restart()
+    }
+    Timer {
+        id: autoReveal
+        interval: 100
+        onTriggered: if (field.searching && field.currentMatch) field.chosen(field.currentMatch)
+    }
     Repeater {
         id: sources
         model: field.pages
@@ -39,7 +59,9 @@ TextField {
             readonly property var labels: Index.read(file.text(), modelData.key)
             FileView {
                 id: file
-                path: decodeURIComponent(source.modelData.component.toString().replace(/^file:\/\//, ""))
+                // Quickshell resolves QML loads to qs:@/qs/... virtual URLs.
+                // FileView needs the real on-disk source for the index.
+                path: field.sourceFile(source.modelData.component)
                 blockLoading: true
             }
         }
@@ -71,47 +93,29 @@ TextField {
         return rows
     }
     function choose(i) {
-        const item = results.model[i]
-        if (!item) return
-        text = ""
-        focus = false
-        chosen(item.page, item.term, item.lock, item.group)
+        if (!matches.length) return
+        autoReveal.stop()
+        currentIndex = Math.max(0, Math.min(matches.length - 1, i))
+        chosen(currentMatch)
     }
-    Keys.onEscapePressed: text = ""
-    Keys.onDownPressed: results.incrementCurrentIndex()
-    Keys.onUpPressed: results.decrementCurrentIndex()
-    onAccepted: choose(Math.max(0, results.currentIndex))
+    function move(delta) { choose(currentIndex + delta) }
+    function clearSearch() {
+        autoReveal.stop()
+        text = ""
+    }
+    Keys.onEscapePressed: clearSearch()
+    Keys.onDownPressed: if (searching) move(1)
+    Keys.onUpPressed: if (searching) move(-1)
+    onAccepted: if (searching) choose(Math.max(0, currentIndex))
 
-    Rectangle {
-        y: field.height + 4
+    ToolButton {
         anchors.right: parent.right
-        width: Math.min(field.parent.width - 40, 440)
-        height: Math.max(48, Math.min(312, field.parent.height - 60, results.contentHeight))
-        visible: field.text.trim().length > 0 && field.activeFocus
-        color: "#17171b"
-        radius: 12
-        ListView {
-            id: results
-            anchors.fill: parent
-            clip: true
-            TouchpadScroll { view: results }
-            model: Index.search(field.catalog, field.text)
-            onModelChanged: { currentIndex = count ? 0 : -1; positionViewAtBeginning() }
-            delegate: ItemDelegate {
-                required property var modelData
-                required property int index
-                width: results.width
-                height: 52
-                focusPolicy: Qt.NoFocus
-                contentItem: Column {
-                    spacing: 2
-                    Text { width: parent.width; text: modelData.name; color: ZzzStyle.paper; font.bold: true; font.pixelSize: 15; elide: Text.ElideRight }
-                    Text { width: parent.width; text: modelData.context; color: "#bcbcc2"; font.pixelSize: 12; elide: Text.ElideRight }
-                }
-                background: Rectangle { radius: 10; color: parent.hovered || parent.ListView.isCurrentItem ? "#37373e" : "transparent" }
-                onClicked: field.choose(index)
-            }
-        }
-        Text { anchors.centerIn: parent; visible: !results.count; color: ZzzStyle.paper; text: Translation.tr("No results") }
+        anchors.verticalCenter: parent.verticalCenter
+        width: 36; height: parent.height
+        visible: field.searching
+        focusPolicy: Qt.NoFocus
+        onClicked: field.clearSearch()
+        contentItem: MaterialSymbol { text: "close"; iconSize: 18; color: ZzzStyle.paper }
+        background: Rectangle { radius: 16; color: parent.hovered ? "#38383c" : "transparent" }
     }
 }

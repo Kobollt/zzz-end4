@@ -18,6 +18,70 @@ Item {
     default property alias data: contentColumn.data
     implicitWidth: contentColumn.implicitWidth + scrollbarClearance
 
+    // Search is a temporary view of the existing controls. Bind only visibility
+    // and restore prior bindings (including dependencies and conditional rows).
+    property var searchBindings: []
+    Component {
+        id: searchVisibility
+        Binding { property: "visible"; value: false; restoreMode: Binding.RestoreBindingOrValue }
+    }
+    function clearSearchFilter() {
+        for (const binding of searchBindings) {
+            binding.when = false
+            binding.destroy()
+        }
+        searchBindings = []
+    }
+    function hideForSearch(item) {
+        const binding = searchVisibility.createObject(root, {target: item})
+        if (binding) searchBindings.push(binding)
+    }
+    function ownSearchLabel(item, terms) {
+        return [item.title, item.text, item.mainText, item.buttonText, item.label,
+            item.placeholderText, item.sectionTitle].some(value => typeof value === "string" && terms.includes(value))
+    }
+    function containsSearchLabel(item, terms) {
+        if (ownSearchLabel(item, terms)) return true
+        for (const child of item.children ?? []) if (containsSearchLabel(child, terms)) return true
+        return false
+    }
+    function setSearchFilter(matches) {
+        clearSearchFilter()
+        if (!matches?.length || matches.some(match => !match.group)) return
+        const groups = [...new Set(matches.map(match => match.group))]
+        const sections = []
+        function collect(item) {
+            if (item.searchSection === true) sections.push(item)
+            for (const child of item.children ?? []) collect(child)
+        }
+        collect(contentColumn)
+        // If a generated or conditional section cannot be mapped, keep the
+        // page intact rather than claiming a control exists or showing nothing.
+        if (!sections.some(section => groups.includes(section.title))) return
+        for (const section of sections) {
+            if (!groups.includes(section.title)) {
+                // Do not hide parents of matching nested sections.
+                if (!containsSearchLabel(section, groups)) hideForSearch(section)
+                continue
+            }
+            const terms = matches.filter(match => match.group === section.title).map(match => match.term)
+            if (terms.includes(section.title) || terms.includes("")) continue
+            const children = [...section.searchContent.children]
+            const matching = children.filter(child => containsSearchLabel(child, terms))
+            if (!matching.length) continue
+            for (const child of children) {
+                if (!matching.includes(child)) {
+                    hideForSearch(child)
+                } else if (typeof child.searchRows === "function") {
+                    const rows = child.searchRows()
+                    const matchingRows = rows.filter(row => containsSearchLabel(row, terms))
+                    if (matchingRows.length)
+                        for (const row of rows) if (!matchingRows.includes(row)) hideForSearch(row)
+                }
+            }
+        }
+    }
+
     function revealSetting(term, section = "") {
         function find(item, heading = false) {
             if (!item.visible) return null

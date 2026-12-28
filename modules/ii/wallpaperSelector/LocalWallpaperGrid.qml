@@ -8,6 +8,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Shapes
 import "WallpaperTileGeometry.js" as Geometry
+import "../../common/functions/WheelIntent.js" as Wheel
 
 Item {
     id: root
@@ -531,14 +532,16 @@ Item {
             sampling = false
         }
         onWheel: event => {
+            const motion = Wheel.deltas(event)
             const pixel = event.pixelDelta.y
             const angle = event.angleDelta.y
             const type = event.device?.type ?? PointerDevice.Unknown
             const phase = event.phase
             const phased = phase !== Qt.NoScrollPhase
-            // A Wayland mouse detent may be labelled TouchPad.
-            const detent = !phased && angle !== 0 && angle % 120 === 0
-            const pad = !detent && (type === PointerDevice.TouchPad || (phased && type === PointerDevice.Unknown))
+            // A Wayland mouse detent may be labelled TouchPad. Conversely,
+            // phased finger scrolls can share the seat's Mouse device type.
+            const pad = !motion.detent && (type === PointerDevice.TouchPad || phased)
+            if (motion.horizontal) return
             if (gridDrag.active) return
             if (!pad || phase === Qt.ScrollBegin || phase === Qt.ScrollMomentum) finishPad(false)
             if (pixel || angle || phase === Qt.ScrollBegin) root.cancelGlide()
