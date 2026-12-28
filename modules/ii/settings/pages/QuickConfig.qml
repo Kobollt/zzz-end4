@@ -301,6 +301,11 @@ ContentPage {
                             id: barStyleArray
                             Layout.fillWidth: false
                             Layout.alignment: Qt.AlignRight
+                            // Constrain the natural button row to the card; Flow wraps
+                            // the remaining choices onto the next line when needed.
+                            Layout.minimumWidth: 0
+                            Layout.maximumWidth: Math.max(0, barStyleCol.width - Layout.leftMargin - Layout.rightMargin)
+                            Layout.preferredWidth: Math.min(implicitWidth, Layout.maximumWidth)
                             currentValue: Config.options.bar.cornerStyle
                             onSelected: newValue => { Config.options.bar.cornerStyle = newValue; }
                             options: [
