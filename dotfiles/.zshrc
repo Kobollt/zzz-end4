@@ -6,25 +6,26 @@ if (( $+commands[fastfetch] )) && [[ $- == *i* ]]; then
         setopt localoptions nocaseglob
         local ff_dir="$HOME/.local/share/fastfetch"
         local config="$ff_dir/presets/custom.jsonc"
-        local -i cols=${COLUMNS:-80} rows=${LINES:-24} width reserve=60
+        local -i cols=${COLUMNS:-80} rows=${LINES:-24} width reserve=65
         local -a logo_args=(--logo-type none)
         local wm_config="" niri_version="" version_info=""
         local -a photos
 
         [[ -r "$config" ]] || { command fastfetch; return; }
-        # The full artwork is 56 cells; the narrow shadow wordmark is 41.
-        # Avoid truncation rather than allowing Kitty to wrap the letter rows.
-        if (( cols < 45 || rows < 19 )); then
+        # The PC footer is 62 cells; leave space for the original photo.
+        # Use the narrow shadow wordmark only when both cannot fit.
+        if (( cols < 45 || rows < 23 )); then
             [[ -r "$ff_dir/presets/compact.jsonc" ]] && config="$ff_dir/presets/compact.jsonc"
             reserve=0
-        elif (( cols < 78 )); then
+        elif (( cols < 90 )); then
             [[ -r "$ff_dir/presets/medium.jsonc" ]] && config="$ff_dir/presets/medium.jsonc"
             reserve=45
         fi
-        if (( reserve > 0 && cols >= reserve + 10 && rows >= 19 )) && [[ -t 1 && ( "$TERM" == xterm-kitty || -n "${KITTY_WINDOW_ID:-}" ) ]]; then
+        if (( reserve > 0 && cols >= reserve + 10 && rows >= 23 )) && [[ -t 1 && ( "$TERM" == xterm-kitty || -n "${KITTY_WINDOW_ID:-}" ) ]]; then
             width=$(( cols - reserve ))
-            # Fit the square photo within the text block without a huge image.
-            (( width > 20 )) && width=20
+            # Desktop reference uses a square photo 19 rows tall (~38 cells).
+            # Shrink only to avoid wrapping in narrower terminal windows.
+            (( width > 38 )) && width=38
             if [[ ! -r "${_ZZZ_FASTFETCH_PHOTO:-}" ]]; then
                 photos=("$ff_dir"/images/random/*.jpg(N.) "$ff_dir"/images/random/*.jpeg(N.) "$ff_dir"/images/random/*.png(N.))
                 if (( ${#photos} )); then

@@ -1,20 +1,20 @@
-// Original Kobollt ANSI-shadow wordmark; full-width mint panel.
+// PC reference: exact six-row wordmark, three stat pairs, two 62-cell footer rows.
 {
   "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
   "logo": {
     "source": "~/.local/share/fastfetch/images/random/5.jpg",
     "type": "kitty",
-    "width": 20,
     "padding": {
-      "left": 1,
-      "top": 1,
+      "top": 2,
       "right": 2
-    }
+    },
+    "width": 38
   },
   "display": {
     "separator": " "
   },
   "modules": [
+    "break",
     "break",
     {
       "type": "custom",
@@ -49,21 +49,22 @@
     "break",
     {
       "type": "packages",
+      "format": "{pacman} (pacman)",
       "key": " ",
       "keyColor": "34",
-      "format": "{pacman} (pacman)"
+      "prefix": "│ ",
+      "suffix": " │"
     },
     {
       "type": "shell",
       "key": " ",
-      "keyColor": "34",
-      "format": "{pretty-name} {version}"
+      "keyColor": "34"
     },
+    "break",
     {
       "type": "terminal",
       "key": " ",
-      "keyColor": "34",
-      "format": "{pretty-name} {version}"
+      "keyColor": "34"
     },
     {
       "type": "wm",
@@ -71,27 +72,28 @@
       "keyColor": "34",
       "format": "{pretty-name} {version}"
     },
+    "break",
     {
       "type": "uptime",
       "key": " ",
-      "keyColor": "34",
-      "format": "{formatted}"
+      "keyColor": "34"
     },
     {
       "type": "datetime",
+      "format": "{year}-{month-pretty}-{day-pretty} ⦿ {hour-pretty}:{minute-pretty} {timezone-name}",
       "key": " ",
-      "keyColor": "34",
-      "format": "{year}-{month-pretty}-{day-pretty} · {hour-pretty}:{minute-pretty} {timezone-name}"
+      "keyColor": "34"
     },
+    "break",
     "break",
     {
       "type": "custom",
-      "key": "████████████████████████████████████████████████████████",
+      "key": "██████████████████████████████████████████████████████████████",
       "keyColor": "34"
     },
     {
       "type": "custom",
-      "key": "████████████████████████████████████████████████████████",
+      "key": "██████████████████████████████████████████████████████████████",
       "keyColor": "34"
     }
   ]

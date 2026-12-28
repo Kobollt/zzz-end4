@@ -66,13 +66,13 @@ class FastfetchProfile(unittest.TestCase):
         return calls[0]
 
     def test_adaptive_width(self):
-        for cols, expected in ((55, 10), (57, 12), (65, 20), (77, 20), (78, 18), (95, 20)):
+        for cols, expected in ((55, 10), (57, 12), (65, 20), (77, 32), (89, 38), (90, 25), (95, 30), (115, 38)):
             with self.subTest(columns=cols):
                 call = self.start(cols, 24)
                 self.assertEqual(call[call.index("--logo-width") + 1], str(expected))
                 self.assertEqual(call[call.index("--logo-type") + 1], "kitty")
                 self.assertTrue(call[call.index("--logo") + 1].startswith(str(self.data / "images/random")))
-                self.assertLessEqual(expected + (60 if cols >= 78 else 45), cols)
+                self.assertLessEqual(expected + (65 if cols >= 90 else 45), cols)
         for name in ("custom.jsonc", "medium.jsonc", "compact.jsonc"):
             self.assertEqual((self.presets / name).read_bytes(), (PRESETS / name).read_bytes())
 
@@ -91,7 +91,7 @@ class FastfetchProfile(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("fastfetch"), "fastfetch is required")
     def test_actual_fastfetch_accepts_presets(self):
-        for preset, width in (("custom", 56), ("medium", 41), ("compact", 8)):
+        for preset, width in (("custom", 62), ("medium", 41), ("compact", 8)):
             out = subprocess.check_output(["fastfetch", "--config", str(PRESETS / f"{preset}.jsonc"),
                                            "--pipe", "true", "--logo-type", "none"], text=True)
             self.assertNotIn("Error:", out)
