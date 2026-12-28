@@ -17,6 +17,8 @@ Item {
             policy.dockEnabled = true
             policy.launchpadOpen = false
             policy.wallpaperSelectorOpen = false
+            policy.snapshotReady = true
+            policy.compositorFullscreen = false
         }
         function test_float_and_tiled() {
             verify(policy.visible)
@@ -48,6 +50,27 @@ Item {
             verify(!policy.visible)
             policy.monitor = null
             verify(policy.visible)
+        }
+        function test_niri_normalized_snapshot() {
+            policy.monitor = null
+            policy.workspaceId = 7
+            policy.snapshotReady = false
+            verify(!policy.visible)
+            policy.snapshotReady = true
+            policy.clients = [{workspaceId: 7, floating: false}]
+            verify(!policy.visible)
+            policy.clients = [{workspaceId: 7, floating: true}]
+            verify(policy.visible)
+            policy.clients = [{workspaceId: 8, floating: false}, {workspaceId: 7, floating: true}]
+            verify(policy.visible)
+            policy.clients = [{workspaceId: 7, floating: true, fullscreen: 1}]
+            verify(!policy.visible)
+            policy.clients = [{workspaceId: 7, floating: true, fullscreen: 0}]
+            policy.compositorFullscreen = true
+            verify(!policy.visible)
+            policy.compositorFullscreen = false
+            verify(policy.visible)
+            policy.workspaceId = Qt.binding(() => policy.monitor?.activeWorkspace?.id)
         }
         function test_overlay_lock_and_user_disable() {
             policy.clients = [window(7,true)]

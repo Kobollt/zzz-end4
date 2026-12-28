@@ -1,8 +1,7 @@
 import QtQuick
 
-// Pure per-monitor visibility decision. Hyprland's workspace window count
-// includes floating clients; use its already available client snapshot instead
-// of treating every window as a tiled workspace occupant.
+// Pure per-monitor decision for the raw Hyprland and normalized Niri
+// snapshots. Floating windows do not ordinarily occupy the dock edge.
 QtObject {
     id: root
     property var monitor: null
@@ -13,22 +12,24 @@ QtObject {
     property bool launchpadOpen: false
     property bool wallpaperSelectorOpen: false
 
-    readonly property var workspaceId: monitor?.activeWorkspace?.id
+    property var workspaceId: monitor?.activeWorkspace?.id
+    property bool snapshotReady: true
+    property bool compositorFullscreen: false
     readonly property bool hasBlockingWindows: {
         if (workspaceId === undefined || workspaceId === null)
             return false
         // A compositor fullscreen/maximized client deliberately covers the
         // dock, even if its floating flag is still true.
-        if (workspaceById[workspaceId]?.hasfullscreen)
+        if (compositorFullscreen || workspaceById[workspaceId]?.hasfullscreen)
             return true
         for (const client of clients) {
-            if (client?.workspace?.id !== workspaceId || client.mapped === false)
+            if ((client?.workspace?.id ?? client?.workspaceId) !== workspaceId || client.mapped === false)
                 continue
             if (client.floating !== true || Number(client.fullscreen ?? 0) > 0)
                 return true
         }
         return false
     }
-    readonly property bool visible: !screenLocked && dockEnabled && !hasBlockingWindows
+    readonly property bool visible: snapshotReady && !screenLocked && dockEnabled && !hasBlockingWindows
         && !launchpadOpen && !wallpaperSelectorOpen
 }

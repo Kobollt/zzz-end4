@@ -6,6 +6,7 @@ import Quickshell.Io
 Scope {
     id: root
     property var windowList: []
+    property bool windowsReady: false
     property var workspaces: []
     property var workspaceById: ({})
     property var activeWorkspace: null
@@ -25,6 +26,8 @@ Scope {
             appId: w.app_id ?? "",
             class: w.app_id ?? "",
             workspaceId: w.workspace_id,
+            floating: w.is_floating ?? false,
+            fullscreen: w.is_fullscreen === true ? 1 : 0,
             focused: w.is_focused ?? false,
             width: w.layout?.window_size?.[0] ?? 0,
             height: w.layout?.window_size?.[1] ?? 0
@@ -100,6 +103,7 @@ Scope {
             onStreamFinished: {
                 try {
                     root.windowList = JSON.parse(text).map(root.normalizeWindow);
+                    root.windowsReady = true;
                 } catch (e) { console.log("[NiriBackend] windows parse error: " + e) }
             }
         }

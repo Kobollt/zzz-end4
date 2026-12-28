@@ -72,16 +72,21 @@ Scope {
             // reservations and the actual bar edge, including auto-hide.
             exclusiveZone: 0
 
-            property var thisMonitorData:
-                HyprlandData.monitors.find(
-                    m => m.name === screen?.name
-                )
+            readonly property bool onNiri: WM.compositor === "niri"
+            property var thisMonitorData: onNiri
+                ? WM.monitorFor(screen)
+                : HyprlandData.monitors.find(m => m.name === screen?.name)
 
             DockVisibility {
                 id: dockVisibility
                 monitor: dockWindow.thisMonitorData
-                workspaceById: HyprlandData.workspaceById
-                clients: HyprlandData.windowList
+                workspaceId: dockWindow.onNiri
+                    ? WM.activeWorkspaceForMonitor(dockWindow.screen?.name)?.id
+                    : monitor?.activeWorkspace?.id
+                workspaceById: dockWindow.onNiri ? WM.workspaceById : HyprlandData.workspaceById
+                clients: dockWindow.onNiri ? WM.windowList : HyprlandData.windowList
+                snapshotReady: !dockWindow.onNiri || (WM.backend?.windowsReady === true && workspaceId != null)
+                compositorFullscreen: dockWindow.onNiri && WM.fullscreenOnMonitor(dockWindow.screen?.name)
                 screenLocked: GlobalStates.screenLocked
                 dockEnabled: Config.options.dock.enable
                 launchpadOpen: GlobalStates.launchpadOpen
