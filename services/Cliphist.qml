@@ -215,7 +215,18 @@ print(json.dumps({"hash": h, "text": data.decode("utf-8", errors="replace")}))`;
         }
     }
 
+    property bool refreshInFlight: false
+    property bool refreshPending: false
+
     function refresh() {
+        // Both the Wayland watcher and the copy action can request refresh.
+        // Never clear the buffer of an in-progress cliphist list command.
+        if (root.refreshInFlight) {
+            root.refreshPending = true
+            return
+        }
+        root.refreshInFlight = true
+        root.refreshPending = false
         readProc.buffer = []
         readProc.running = true
     }
@@ -361,6 +372,43 @@ print(json.dumps({"hash": h, "text": data.decode("utf-8", errors="replace")}))`;
         favoritesFileView.reload();
     }
 
+    // Hyprland already launches its own wl-paste watchers from its session
+    // config. Start ours only in a live Niri session (not an offline preview).
+    readonly property bool watchNiriClipboard: WM.compositor === "niri"
+        && !!Quickshell.env("NIRI_SOCKET") && !!Quickshell.env("WAYLAND_DISPLAY")
+
+    component NiriClipboardWatcher: Scope {
+        id: watcher
+        required property string kind
+        Process {
+            id: watchProc
+            command: ["bash", Quickshell.shellPath("scripts/clipboard/watch.sh"), watcher.kind, root.cliphistBinary]
+            running: root.watchNiriClipboard
+            stdout: SplitParser {
+                onRead: line => {
+                    if (line === "stored") root.refresh()
+                }
+            }
+            onExited: (exitCode, exitStatus) => {
+                if (!root.watchNiriClipboard) return
+                // Another shell instance can own the session lock (75); other
+                // unexpected exits retry more slowly to avoid a crash loop.
+                watchRetry.interval = exitCode === 75 ? 3000 : 15000
+                watchRetry.restart()
+            }
+        }
+        Timer {
+            id: watchRetry
+            repeat: false
+            onTriggered: {
+                if (root.watchNiriClipboard) watchProc.running = true
+            }
+        }
+    }
+
+    NiriClipboardWatcher { kind: "text" }
+    NiriClipboardWatcher { kind: "image" }
+
     Connections {
         target: Quickshell
         function onClipboardTextChanged() {
@@ -391,11 +439,13 @@ print(json.dumps({"hash": h, "text": data.decode("utf-8", errors="replace")}))`;
 
         onExited: (exitCode, exitStatus) => {
             if (exitCode === 0) {
-                root.entries = readProc.buffer
+                root.entries = readProc.buffer.slice()
             } else {
-                root.entries = []
+                // A failed refresh must not erase the last good view.
                 console.error("[Cliphist] Failed to refresh with code", exitCode, "and status", exitStatus)
             }
+            root.refreshInFlight = false
+            if (root.refreshPending) Qt.callLater(root.refresh)
         }
     }
 

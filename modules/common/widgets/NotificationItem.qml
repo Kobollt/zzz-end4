@@ -288,10 +288,19 @@ Item { // Notification item area
                                 implicitWidth: (notificationObject.actions.length == 0) ? ((actionsFlickable.width - actionRowLayout.spacing) / 2) : 
                                     (contentItem.implicitWidth + leftPadding + rightPadding)
 
+                                enabled: !notificationCopy.busy
                                 onClicked: {
-                                    Quickshell.clipboardText = notificationObject.body
-                                    copyIcon.text = "inventory"
-                                    copyIconTimer.restart()
+                                    copyIconTimer.stop()
+                                    copyIcon.text = "hourglass_top"
+                                    notificationCopy.copy(notificationObject.body || notificationObject.summary || "")
+                                }
+
+                                ClipboardTextCopy {
+                                    id: notificationCopy
+                                    onFinished: copied => {
+                                        copyIcon.text = copied ? "inventory" : "error_outline"
+                                        copyIconTimer.restart()
+                                    }
                                 }
 
                                 Timer {
