@@ -28,7 +28,7 @@ fi
 echo '2/4  Color tools'
 bash requires/setup-colors.sh
 
-echo '3/4  Hyprland, Kitty, Zsh, Matugen and wallpapers'
+echo '3/4  Hyprland, Kitty, Zsh, Fastfetch, Matugen and wallpapers'
 python3 scripts/install-dotfiles.py --apply
 Hyprland --verify-config -c "$HOME/.config/hypr/hyprland.lua"
 

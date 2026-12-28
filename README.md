@@ -8,7 +8,7 @@
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/Kobollt/zzz-end4/main/bootstrap.sh)"
 ```
 
-Скрипт скачает или обновит zzz-end4 в `~/.config/quickshell/zzz-end4`, проверит зависимости Arch и установит недостающие файлы профиля Hyprland, Kitty, Zsh, Matugen и темы SDDM.
+Скрипт скачает или обновит zzz-end4 в `~/.config/quickshell/zzz-end4`, проверит зависимости Arch и установит недостающие файлы профиля Hyprland, Kitty, Zsh, Fastfetch (пресеты и случайные логотипы), Matugen и темы SDDM.
 
 Существующие конфиги, сочетания клавиш и обои сохраняются. Установщик меняет их только в рамках точечных миграций, таких как перенос `shellOverrides` в `custom/general.lua`, и сохраняет исходные файлы в `~/.local/state/zzz-end4/backups/`. При обновлении сохраняется выбранный менеджер входа и тема SDDM.
 
