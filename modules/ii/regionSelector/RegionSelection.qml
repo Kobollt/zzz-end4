@@ -52,6 +52,10 @@ PanelWindow {
     property real targetRegionOpacity: Config.options.regionSelector.targetRegions.opacity
     property bool contentRegionOpacity: Config.options.regionSelector.targetRegions.contentRegionOpacity
 
+    // Native Niri has no reliable position for every tiled window/layer.
+    // Use real screenshot content and manual selection instead of inventing snap targets.
+    readonly property bool onNiri: WM.compositor === "niri"
+
     // Vars for indicators
     readonly property var windows: [...HyprlandData.windowList].sort((a, b) => {
         // Sort floating=true windows before others
@@ -80,7 +84,7 @@ PanelWindow {
     property list<point> points: []
     property var mouseButton: null
     property var imageRegions: []
-    readonly property list<var> windowRegions: RegionFunctions.filterWindowRegionsByLayers(
+    readonly property list<var> windowRegions: root.onNiri ? [] : RegionFunctions.filterWindowRegionsByLayers(
         root.windows.filter(w => w.workspace.id === root.activeWorkspaceId),
         root.layerRegions
     ).map(window => {
@@ -92,6 +96,7 @@ PanelWindow {
         }
     })
     readonly property list<var> layerRegions: {
+        if (root.onNiri) return []
         const layersOfThisMonitor = root.layers[root.monitor?.name]
         const topLayers = layersOfThisMonitor?.levels["2"]
         if (!topLayers) return [];
@@ -192,6 +197,11 @@ PanelWindow {
         screenshotDir: root.screenshotDir
         screenshotPath: root.screenshotPath
         onExited: (exitCode, exitStatus) => {
+            if (root.onNiri && exitCode !== 0) {
+                console.warn("[Region Selector] Screenshot capture failed")
+                root.dismiss()
+                return
+            }
             if (root.enableContentRegions) imageDetectionProcess.running = true;
             root.preparationDone = !checkRecordingProc.running;
         }
@@ -229,7 +239,17 @@ PanelWindow {
 
     Process {
         id: imageDetectionProcess
-        command: ["bash", "-c", `${Directories.scriptPath}/images/find-regions-venv.sh ` 
+        // --hyprctl only selects the detector's output format. Niri can
+        // run it without Hyprland, using the existing shell venv if installed.
+        command: root.onNiri
+            ? ["bash", "-c",
+                "venv=\"${ILLOGICAL_IMPULSE_VIRTUAL_ENV:-${XDG_STATE_HOME:-$HOME/.local/state}/quickshell/.venv}\"; " +
+                "if [ -x \"$venv/bin/python\" ]; then exec \"$venv/bin/python\" \"$@\"; else exec python3 \"$@\"; fi",
+                "_", `${Directories.scriptPath}/images/find_regions.py`,
+                "--hyprctl", "--image", root.screenshotPath,
+                "--max-width", String(Math.round(root.screen.width * root.monitorScale * root.falsePositivePreventionRatio)),
+                "--max-height", String(Math.round(root.screen.height * root.monitorScale * root.falsePositivePreventionRatio))]
+            : ["bash", "-c", `${Directories.scriptPath}/images/find-regions-venv.sh `
             + `--hyprctl ` 
             + `--image '${StringUtils.shellSingleQuoteEscape(root.screenshotPath)}' ` 
             + `--max-width ${Math.round(root.screen.width * root.falsePositivePreventionRatio)} ` 
@@ -237,10 +257,22 @@ PanelWindow {
         stdout: StdioCollector {
             id: imageDimensionCollector
             onStreamFinished: {
-                imageRegions = RegionFunctions.filterImageRegions(
-                    JSON.parse(imageDimensionCollector.text),
-                    root.windowRegions
-                );
+                try {
+                    const regions = JSON.parse(imageDimensionCollector.text)
+                    // The detector returns image pixels; the selector uses
+                    // logical pixels, as the crop code converts back below.
+                    const scale = root.onNiri ? root.monitorScale : 1
+                    imageRegions = RegionFunctions.filterImageRegions(
+                        regions.map(region => ({
+                            at: region.at.map(value => value / scale),
+                            size: region.size.map(value => value / scale)
+                        })),
+                        root.windowRegions
+                    )
+                } catch (error) {
+                    // Optional detector unavailable: manual selection still works.
+                    imageRegions = []
+                }
             }
         }
     }
@@ -272,6 +304,7 @@ PanelWindow {
         if (root.regionWidth <= 0 || root.regionHeight <= 0) {
             console.warn("[Region Selector] Invalid region size, skipping snip.");
             root.dismiss();
+            return
         }
 
         // Clamp region to screen bounds
@@ -280,9 +313,9 @@ PanelWindow {
         root.regionWidth = Math.max(0, Math.min(root.regionWidth, root.screen.width - root.regionX));
         root.regionHeight = Math.max(0, Math.min(root.regionHeight, root.screen.height - root.regionY));
 
-        // Adjust action
+        // Adjust action: left click copies straight to clipboard, right click opens editor
         if (root.action === RegionSelection.SnipAction.Copy || root.action === RegionSelection.SnipAction.Edit) {
-            root.action = root.mouseButton === Qt.RightButton ? RegionSelection.SnipAction.Copy : RegionSelection.SnipAction.Edit;
+            root.action = root.mouseButton === Qt.RightButton ? RegionSelection.SnipAction.Edit : RegionSelection.SnipAction.Copy;
         }
         
         const screenshotDir = Config.options.screenSnip.savePath !== "" ? //
@@ -314,17 +347,34 @@ PanelWindow {
         }
     }
 
-    ScreencopyView { // For freezing
+    // A native Niri capture already exists before the overlay appears.
+    // Reuse it instead of creating a second DMA-BUF screencopy stream.
+    Loader {
         anchors.fill: parent
-        live: false
-        captureSource: root.screen
+        // Keep Hyprland's original ScreencopyView alive for the full selection
+        // lifecycle. Niri can release the frozen image after selecting.
+        active: !root.onNiri || root.phase === RegionSelection.Phase.Select
         visible: root.phase === RegionSelection.Phase.Select
-
+        sourceComponent: root.onNiri ? niriFrozenFrame : hyprlandFrozenFrame
         focus: root.visible
-        Keys.onPressed: (event) => { // Esc to close
-            if (event.key === Qt.Key_Escape) {
-                Qt.callLater(root.dismiss);
-            }
+        Keys.onPressed: (event) => {
+            if (event.key === Qt.Key_Escape) Qt.callLater(root.dismiss)
+        }
+    }
+    Component {
+        id: niriFrozenFrame
+        Image {
+            source: root.preparationDone ? "file://" + root.screenshotPath : ""
+            fillMode: Image.Stretch
+            cache: false
+            asynchronous: false
+        }
+    }
+    Component {
+        id: hyprlandFrozenFrame
+        ScreencopyView {
+            live: false
+            captureSource: root.screen
         }
     }
 
