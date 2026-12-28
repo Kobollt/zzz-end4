@@ -80,11 +80,9 @@ ContentPage {
                 }
             }
 
-            // Hyprland has two thumbnail styles. Native Niri uses its actual
-            // per-output workspace/window data, so do not offer fake choices.
-            // @hyprland-only begin
+            // Both native Niri layouts consume the same IPC workspace map.
+            // Hyprland keeps its existing thumbnail styles.
             GroupedList {
-                visible: WM.compositor !== "niri"
                 optionsStyle: true
                 ConfigSelectionArray {
                     optionsStyle: true
@@ -109,6 +107,7 @@ ContentPage {
                 }
             }
 
+            // @hyprland-only begin
             ContentSubsection {
                 title: Translation.tr("Default Settings")
                 visible: WM.compositor !== "niri" && Config.options.overview.style !== "niri"

@@ -28,6 +28,9 @@ ShellRoot {
         property double started: 0
         property real oldWidth: 0
         property var field: null
+        property bool searchedStyle: false
+        property bool selectedStyle: false
+        property bool capturing: false
         function next() { stage++; started=Date.now() }
         function check(condition, message) { if (!condition) throw new Error(message) }
         function invoke(method) {
@@ -41,6 +44,7 @@ ShellRoot {
             return null
         }
         onTriggered: {
+            if (capturing) return
             if (++ticks > 120) { console.log("QA_FAIL_NIRI_OVERVIEW timeout",stage); Qt.quit();return }
             if (!Config.ready || !WM.backend?.windowsReady || !WM.activeWorkspace?.output) return
             const elapsed=Date.now()-started
@@ -54,11 +58,12 @@ ShellRoot {
                     check(workspaceModel._niriRealId(3)===104, "named ordinary workspace misnumbered")
                     check(!workspaceModel.activateWorkspaceNumber(4), "nonexistent ordinary slot selected an internal workspace")
                     check(!WM.focusOrdinaryWorkspace(900) && !WM.focusOrdinaryWorkspace(901), "stash focus available from ordinary UI")
-                    Config.options.overview.enable=true; Config.options.overview.scale=.18; Config.options.overview.centerIcons=true
+                    Config.options.overview.enable=true; Config.options.overview.style="default"; Config.options.overview.scale=.18; Config.options.overview.centerIcons=true
                     invoke("workspacesToggle"); next()
                 } else if (stage===0 && elapsed>=600) {
                     check(GlobalStates.overviewOpen && overview.workspacePreviewLoaded, "preview not loaded")
                     const preview=overview.workspacePreview
+                    check(!preview.niriStyle && preview.implicitWidth > preview.implicitHeight, "default layout not horizontal")
                     check(preview.workspaces.length===3, "wrong workspaces: "+JSON.stringify(preview.workspaces))
                     check(preview.workspaces.map(ws => ws.id).join(",")==="101,102,104", "internal stashes leaked into preview")
                     check(preview.ordinaryNumber(102)===2 && preview.ordinaryNumber(104)===3, "overview numbers not compacted")
@@ -99,15 +104,51 @@ ShellRoot {
                     if (!settings.activePageLoader?.item || settings.pendingPage!==-1) return
                     const section=find(settings.activePageLoader.item, i=>i.objectName==="overview-settings")
                     check(settings.currentPage===4 && section?.visible, "Overview absent from real Interface Settings")
-                    check(!!find(section, i=>i.text==="Enable" && i.visible), "Enable hidden")
-                    check(!!find(section, i=>i.text==="Center icons" && i.visible), "Center icons hidden")
-                    check(!!find(section, i=>i.text==="Scale (%)" && i.visible), "Scale hidden")
-                    check(!find(section, i=>i.text==="Style" && i.visible), "Hyprland style exposed")
-                    check(!field.matches.some(r=>r.group==="Overview" && r.name==="Style"), "unsupported settings indexed")
-                    actions.reload(); next()
-                } else if (stage===9 && elapsed>=300) {
-                    check(actions.text().includes('focus-window --id 10'), "wrong window IPC ID")
-                    check(workspaceModel.activateWorkspaceNumber(2), "bar #2 cannot focus ordinary workspace"); next()
+                    if (!searchedStyle) {
+                        check(!!find(section, i=>i.text==="Enable" && i.visible), "Enable hidden")
+                        check(!!find(section, i=>i.text==="Center icons" && i.visible), "Center icons hidden")
+                        check(!!find(section, i=>i.text==="Scale (%)" && i.visible), "Scale hidden")
+                        check(field.matches.some(r=>r.group==="Overview" && r.name==="Style"), "style not indexed")
+                        field.text="Niri Like"
+                        searchedStyle=true
+                        started=Date.now()
+                        return
+                    }
+                    const style=find(section, i=>i.text==="Style" && i.visible && i.selected!==undefined)
+                    check(!!style, "Style selector missing")
+                    check(style.options.some(o=>o.value==="niri" && o.displayName==="Niri Like"), "Niri Like choice missing")
+                    check(field.matches.some(r=>r.group==="Overview" && r.name==="Niri Like"), "Niri Like not searchable")
+                    const choice=find(style, i=>i.buttonText==="Niri Like" && i.visible)
+                    check(!!choice, "Niri Like button not visible")
+                    if (!selectedStyle) {
+                        choice.clicked()
+                        check(Config.options.overview.style==="niri" && choice.toggled, "Style setting not applied")
+                        selectedStyle=true
+                        started=Date.now()
+                        return
+                    }
+                    check(choice.toggled && Config.options.overview.style==="niri", "Style did not remain selected")
+                    actions.reload()
+                    capturing=true
+                    check(settings.grabToImage(result=>{
+                        check(result.saveToFile("/tmp/qa/settings-niri-like.png"), "settings capture failed")
+                        capturing=false
+                        invoke("workspacesToggle"); next()
+                    }), "settings screenshot request failed")
+                } else if (stage===9 && elapsed>=800) {
+                    check(overview.workspacePreviewLoaded && overview.workspacePreview.niriStyle, "Niri Like preview did not open")
+                    const p=overview.workspacePreview
+                    check(p.implicitHeight>p.cardHeight+20 && p.implicitHeight<=p.maximumPreviewHeight, "vertical viewport not bounded")
+                    check(p.implicitWidth===p.cardWidth+20 && p.workspaces.map(ws=>ws.id).join(",")==="101,102,104", "vertical layout or real IDs wrong")
+                    capturing=true
+                    check(p.grabToImage(result=>{
+                        check(result.saveToFile("/tmp/qa/vertical-preview.png"), "preview capture failed")
+                        GlobalStates.overviewOpen=false
+                        check(actions.text().includes('focus-window --id 10'), "wrong window IPC ID")
+                        check(workspaceModel.activateWorkspaceNumber(2), "bar #2 cannot focus ordinary workspace")
+                        capturing=false
+                        next()
+                    }), "preview screenshot request failed")
                 } else if (stage===10 && elapsed>=300) {
                     WM.switchWorkspaceRelative("next", "headless"); next()
                 } else if (stage===11 && elapsed>=300) {

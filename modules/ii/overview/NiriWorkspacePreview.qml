@@ -8,21 +8,28 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 
-// Native Niri IPC workspaces and windows, not the Hyprland Niri-like view.
-// This is an app/window map, rather than a synthetic screen capture.
+// Native Niri IPC workspaces and windows in either layout. This is a real
+// app/window map, not the Hyprland view or a synthetic screen capture.
 Item {
     id: root
     required property var screen
     property string outputName: WM.activeWorkspace?.output ?? screen?.name ?? ""
     readonly property var workspaces: WM.ordinaryWorkspaces.filter(w => w.output === outputName).sort((a,b) => a.idx - b.idx)
     readonly property real previewScale: Math.max(0.01, Math.min(1, Config.options.overview.scale))
+    readonly property bool niriStyle: Config.options.overview.style === "niri"
     readonly property bool centerIcons: Config.options.overview.centerIcons
     readonly property real cardWidth: Math.min((screen?.width ?? 1280) - 48, Math.max(148, (screen?.width ?? 1280) * previewScale))
     readonly property real cardHeight: Math.min((screen?.height ?? 800) * 0.62, Math.max(104, (screen?.height ?? 800) * previewScale))
     readonly property int cardGap: 10
     readonly property int activeIndex: workspaces.findIndex(ws => ws.is_active)
-    implicitWidth: Math.min((screen?.width ?? 1280) - 24, workspaces.length * (cardWidth + cardGap) + 10)
-    implicitHeight: cardHeight + 20
+    // Niri's workspace axis is vertical. Keep the viewport below the search
+    // bar and scroll the same live workspace cards instead of fabricating
+    // slots or importing the Hyprland-only capture/drag machinery.
+    readonly property real maximumPreviewHeight: Math.max(100, (screen?.height ?? 800) - 160)
+    implicitWidth: niriStyle ? cardWidth + 20 : Math.min((screen?.width ?? 1280) - 24, workspaces.length * (cardWidth + cardGap) + 10)
+    implicitHeight: niriStyle
+        ? Math.min(maximumPreviewHeight, workspaces.length * (cardHeight + cardGap) + 10)
+        : cardHeight + 20
     visible: workspaces.length > 0
 
     function windowsForWorkspace(wsId) {
@@ -46,6 +53,7 @@ Item {
         if (activeIndex >= 0) list.positionViewAtIndex(activeIndex, ListView.Center)
     }
     onActiveIndexChanged: Qt.callLater(showActiveWorkspace)
+    onNiriStyleChanged: Qt.callLater(showActiveWorkspace)
     onWidthChanged: Qt.callLater(showActiveWorkspace)
     Component.onCompleted: Qt.callLater(showActiveWorkspace)
 
@@ -59,14 +67,15 @@ Item {
         id: list
         anchors.fill: parent
         anchors.margins: 10
-        orientation: ListView.Horizontal
+        orientation: root.niriStyle ? ListView.Vertical : ListView.Horizontal
         spacing: root.cardGap
         model: root.workspaces
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         snapMode: ListView.SnapToItem
-        TouchpadScroll { view: list; horizontal: true }
-        ScrollBar.horizontal: ScrollBar { policy: ScrollBar.AsNeeded }
+        TouchpadScroll { view: list; horizontal: !root.niriStyle }
+        ScrollBar.horizontal: ScrollBar { policy: root.niriStyle ? ScrollBar.AlwaysOff : ScrollBar.AsNeeded }
+        ScrollBar.vertical: ScrollBar { policy: root.niriStyle ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
         delegate: Rectangle {
             id: card
             required property var modelData

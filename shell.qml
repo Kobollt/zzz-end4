@@ -30,7 +30,6 @@ ShellRoot {
 
             if (WM.compositor === "niri") {
                 Config.options.background.lockWall = ""
-                Config.options.overview.enable = false
             }
 
             if (Config.options.hyprland.autostartApps.enable &&
