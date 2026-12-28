@@ -30,6 +30,7 @@ bash requires/setup-colors.sh
 
 echo '3/4  Hyprland, Kitty, Zsh, Fastfetch, Matugen and wallpapers'
 python3 scripts/install-dotfiles.py --apply
+python3 scripts/dolphin/install.py --apply
 Hyprland --verify-config -c "$HOME/.config/hypr/hyprland.lua"
 
 echo '4/4  SDDM login screen'

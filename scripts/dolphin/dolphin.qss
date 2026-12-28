@@ -1,0 +1,114 @@
+/* ZZZ Dolphin only. Compact native Qt controls; palette matches Nautilus V2.
+ * This stylesheet is passed to the Dolphin process, never Qt globally. */
+QWidget {
+    font-family: "Inter Display";
+    font-size: 13px;
+    color: #f0f0ef;
+    selection-background-color: #313822;
+    selection-color: #f0f0ef;
+}
+QWidget:disabled { color: #77787e; }
+QMainWindow, QDialog, QDockWidget, QStatusBar {
+    background-color: #202124;
+}
+QToolBar {
+    background-color: #202124;
+    border: 0;
+    border-bottom: 1px solid #2c2d30;
+    spacing: 3px;
+    padding: 3px 6px;
+}
+QToolBar::separator { width: 1px; background: #37383b; margin: 6px 3px; }
+QToolButton {
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 4px 6px;
+    color: #b7b7ba;
+}
+QToolButton:hover { background-color: #343539; color: #f0f0ef; }
+QToolButton:pressed { background-color: #4a4b50; color: #f0f0ef; }
+QToolButton:checked { background-color: #343539; color: #d3fb24; }
+QToolButton:focus { border-color: #d3fb24; }
+QToolButton:disabled { color: #77787e; background-color: transparent; }
+QPushButton {
+    background-color: #292a2d;
+    color: #f0f0ef;
+    border: 1px solid #37383b;
+    border-radius: 8px;
+    padding: 5px 10px;
+    min-height: 18px;
+}
+QPushButton:hover { background-color: #343539; }
+QPushButton:pressed { background-color: #4a4b50; }
+QPushButton:focus, QPushButton:default { border-color: #d3fb24; }
+QPushButton:disabled { color: #77787e; }
+QLineEdit, QComboBox, QAbstractSpinBox {
+    background-color: #292a2d;
+    color: #f0f0ef;
+    border: 1px solid #37383b;
+    border-radius: 8px;
+    padding: 4px 7px;
+}
+QLineEdit:focus, QComboBox:focus, QAbstractSpinBox:focus { border-color: #d3fb24; }
+QLineEdit:disabled, QComboBox:disabled, QAbstractSpinBox:disabled { color: #77787e; }
+QAbstractItemView {
+    background-color: #151617;
+    alternate-background-color: #1b1c1e;
+    border: 0;
+    color: #f0f0ef;
+}
+QAbstractItemView::item:hover { background-color: #292a2d; }
+QAbstractItemView::item:selected { background-color: #313822; color: #f0f0ef; }
+KFilePlacesView {
+    background-color: #202124;
+    border: 0;
+    color: #b7b7ba;
+    padding: 3px;
+}
+KFilePlacesView::item {
+    border: 1px solid transparent;
+    border-radius: 7px;
+    padding: 4px 6px;
+}
+KFilePlacesView::item:hover { background-color: #292a2d; color: #f0f0ef; }
+KFilePlacesView::item:selected { background-color: #313822; color: #f0f0ef; }
+QDockWidget::title { background-color: #202124; color: #b7b7ba; padding: 4px; }
+QHeaderView::section {
+    background-color: #202124;
+    color: #b7b7ba;
+    border: 0;
+    border-bottom: 1px solid #37383b;
+    padding: 5px 7px;
+}
+QHeaderView::section:hover { background-color: #292a2d; color: #f0f0ef; }
+QTabWidget::pane { border: 0; background-color: #151617; }
+QTabBar::tab {
+    background-color: transparent;
+    color: #b7b7ba;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    margin: 2px;
+    padding: 5px 10px;
+}
+QTabBar::tab:hover { background-color: #292a2d; color: #f0f0ef; }
+QTabBar::tab:selected { background-color: #343539; color: #f0f0ef; border-bottom-color: #d3fb24; }
+QMenuBar, QMenu {
+    background-color: #202124;
+    color: #f0f0ef;
+}
+QMenu { border: 1px solid #37383b; border-radius: 9px; padding: 4px; }
+QMenu::item, QMenuBar::item { padding: 5px 9px; border-radius: 6px; }
+QMenu::item:selected, QMenuBar::item:selected { background-color: #343539; }
+QMenu::item:disabled { color: #77787e; }
+QMenu::separator { height: 1px; background-color: #37383b; margin: 4px 7px; }
+QToolTip {
+    background-color: #292a2d;
+    color: #f0f0ef;
+    border: 1px solid #37383b;
+    padding: 5px;
+}
+QStatusBar { color: #b7b7ba; border-top: 1px solid #2c2d30; }
+QStatusBar::item { border: 0; }
+QSplitter::handle { background-color: #292a2d; }
+QSplitter::handle:hover { background-color: #404146; }
