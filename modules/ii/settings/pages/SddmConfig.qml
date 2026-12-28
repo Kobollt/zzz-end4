@@ -197,6 +197,15 @@ ContentPage {
         property string mainText
         property color colBackground: "#29292d"
         property bool selected: false
+        // Background choices use the subdued selected treatment of the lock
+        // wallpaper action, not the accent used for tabs and explicit Apply.
+        property bool shadeSelection: false
+        readonly property color selectedBackground: shadeSelection ? Qt.darker(colBackground, 1.65) : ZzzStyle.accent
+        readonly property color labelColor: selected && !shadeSelection ? ZzzStyle.ink : ZzzStyle.paper
+        Accessible.role: shadeSelection ? Accessible.RadioButton : Accessible.Button
+        Accessible.name: mainText
+        Accessible.checkable: shadeSelection
+        Accessible.checked: shadeSelection && selected
         implicitHeight: 40
         implicitWidth: label.implicitWidth + 32
         hoverEnabled: true
@@ -206,7 +215,7 @@ ContentPage {
         Behavior on scale { NumberAnimation { duration: 135; easing.type: Easing.OutCubic } }
         background: Rectangle {
             radius: height/2
-            color: key.selected ? ZzzStyle.accent : key.down ? ZzzStyle.controlPressed : key.hovered ? ZzzStyle.controlHover : key.colBackground
+            color: key.selected ? key.selectedBackground : key.down ? ZzzStyle.controlPressed : key.hovered ? ZzzStyle.controlHover : key.colBackground
             border.color: key.visualFocus ? ZzzStyle.paper : "#13ffffff"
             border.width: 1
             Behavior on color { ColorAnimation { duration: 150 } }
@@ -220,7 +229,7 @@ ContentPage {
                 id: caption
                 anchors.verticalCenter: parent.verticalCenter
                 text: key.mainText
-                color: key.selected ? "#101012" : ZzzStyle.paper
+                color: key.labelColor
                 font { family: ZzzStyle.body; pixelSize: 15; weight: Font.Black; italic: true }
             }
         }
@@ -383,6 +392,7 @@ ContentPage {
             Action {
                 Layout.fillWidth: true
                 objectName: "sddmCustomWallpaper"
+                shadeSelection: true
                 materialIcon: "image"
                 mainText: Translation.tr("Wallpaper")
                 selected: page.useWall && !page.follow
@@ -391,14 +401,16 @@ ContentPage {
             Action {
                 Layout.fillWidth: true
                 objectName: "sddmDefaultWallpaper"
+                shadeSelection: true
                 materialIcon: "wallpaper"
                 mainText: Translation.tr("Default wallpaper")
                 selected: !page.useWall && !page.follow
-                enabled: page.ready && (page.useWall || page.follow)
+                enabled: page.ready
                 onClicked: { page.follow = false; page.useWall = false; page.wallPath = "" }
             }
             Action {
                 objectName: "sddmCurrentWallpaper"
+                shadeSelection: true
                 Layout.columnSpan: 2
                 Layout.fillWidth: true
                 materialIcon: "sync"

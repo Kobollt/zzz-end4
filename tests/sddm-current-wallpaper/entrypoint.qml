@@ -16,6 +16,7 @@ ShellRoot {
         property int ticks: 0
         property var field: null
         property bool capturePending: false
+        property int captureDelay: 0
         function find(item, predicate) {
             if (!item) return null
             if (predicate(item)) return item
@@ -44,6 +45,8 @@ ShellRoot {
                     check(settings.currentPage===6 && !page.lockTab,"search didn't open SDDM")
                     check(field.matches.some(i=>i.name==="Current desktop wallpaper"&&!i.lock),"missing search entry")
                     check(button.visible&&button.enabled&&!button.selected&&def.selected,"wrong initial selection")
+                    check(def.enabled && def.shadeSelection && button.shadeSelection,"wallpaper choices not separately styled")
+                    check(def.selectedBackground.r < def.colBackground.r && def.selectedBackground.r < .14 && def.labelColor===ZzzStyle.paper,"default selection not darkened/readable")
                     button.clicked()
                     check(page.follow&&button.selected&&!def.selected&&page.wall==="/tmp/qa/current.png","desktop selection didn't set preview")
                     check(Config.options.background.lockWall==="/tmp/qa/lock.png","lock changed")
@@ -53,6 +56,13 @@ ShellRoot {
                     const preview=find(page,i=>i.objectName==="accessPreviewWallpaper")
                     if (preview.status!==Image.Ready) return
                     check(preview.source.toString().endsWith("/current.png"),"preview source wrong")
+                    const button=find(page,i=>i.objectName==="sddmCurrentWallpaper")
+                    const apply=find(page,i=>i.mainText==="Apply")
+                    const def=find(page,i=>i.objectName==="sddmDefaultWallpaper")
+                    if (Math.abs(button.background.color.r-button.selectedBackground.r)>.01 || Math.abs(def.background.color.r-def.colBackground.r)>.01) return
+                    check(button.background.color.r < .14 && button.labelColor===ZzzStyle.paper,"selected wallpaper not dark and readable")
+                    check(def.background.color.r > button.background.color.r,"unselected wallpaper not brighter")
+                    check(!apply.shadeSelection && apply.selectedBackground===ZzzStyle.accent,"Apply styling changed")
                     Config.options.background.wallpaperPath="/tmp/qa/next.png"
                     stage++
                 } else if (stage===3) {
@@ -60,10 +70,15 @@ ShellRoot {
                     const preview=find(page,i=>i.objectName==="accessPreviewWallpaper")
                     if (preview.status!==Image.Ready) return
                     check(page.follow&&preview.source.toString().endsWith("/next.png"),"follow failed to refresh")
-                    page.lockTab=true
-                    check(page.wall==="/tmp/qa/lock.png","lock picked SDDM background")
-                    page.lockTab=false
-                    field.clearSearch();page.revealSetting("Current desktop wallpaper")
+                    if (captureDelay===0) {
+                        page.lockTab=true
+                        check(page.wall==="/tmp/qa/lock.png","lock picked SDDM background")
+                        page.lockTab=false
+                        field.clearSearch();page.revealSetting("Current desktop wallpaper")
+                    }
+                    // The search reveal overlay is temporary accent feedback,
+                    // not the normal selected button rendering.
+                    if (++captureDelay<7) return
                     capturePending=true
                     check(settings.grabToImage(result=>{check(result.saveToFile("/tmp/qa/current-wallpaper.png"),"capture failed");capturePending=false;stage++}),"capture request failed")
                 } else if (stage===4) {
