@@ -16,8 +16,123 @@ Scope {
     property string invokedOn: ""
     property bool opened: false
     readonly property bool isNiri: WM.compositor === "niri"
-    readonly property var rows: isNiri ? NiriKeybinds.rows : HyprlandKeybinds.rows
+    readonly property var sourceRows: isNiri ? NiriKeybinds.rows : HyprlandKeybinds.rows
+    readonly property bool rowsReady: isNiri ? NiriKeybinds.loaded : HyprlandKeybinds.loaded
+    // Keep a stable model for the few frames of motion; apply genuine changes
+    // when the panel settles or is hidden. In particular do not rebuild a
+    // GridView and every keycap while the slide is in progress.
+    property var rows: []
     readonly property bool supportsEditing: !isNiri
+    property bool mounted: false
+    property bool presented: false
+    readonly property var surface: panelLoader.item
+    readonly property bool contentReady: panelLoader.status === Loader.Ready && (surface?.backgroundReady ?? false)
+    readonly property bool interactive: opened && presented && contentReady && progress > 0.001 && !GlobalStates.screenLocked
+    readonly property bool reducedMotion: Quickshell.env("ZZZ_REDUCE_MOTION") === "1"
+        || (isNiri ? NiriConfig.options.animations?.enable === false : Config.options.hyprland.animations.enable === false)
+    readonly property bool transitionRunning: waitingForFrame || motion.running
+    property bool waitingForFrame: false
+    property real progress: 0
+
+    function updateRows() {
+        if (!presented || (opened && progress >= 0.999 && !transitionRunning)) rows = sourceRows
+    }
+    onSourceRowsChanged: updateRows()
+    Component.onCompleted: {
+        updateRows()
+        // Preload the tiny read-only shortcut snapshot during shell startup,
+        // rather than spawning Python at the moment the user opens the sheet.
+        if (isNiri) NiriKeybinds.refresh()
+    }
+    function hideImmediately() {
+        waitingForFrame = false
+        firstFrameFallback.stop()
+        refreshTimer.stop()
+        motion.stop()
+        progress = 0
+        presented = false
+        mounted = false
+        updateRows()
+    }
+    function settle() {
+        if (!opened || GlobalStates.screenLocked) hideImmediately()
+        else if (progress >= 0.999) {
+            updateRows()
+            refreshTimer.restart()
+        }
+    }
+    function moveTo(goal) {
+        const current = progress
+        motion.stop()
+        if (reducedMotion || Math.abs(current - goal) < 0.001) {
+            progress = goal
+            settle()
+            return
+        }
+        motion.from = current
+        motion.to = goal
+        motion.duration = Math.max(65, Math.round((goal > current ? 205 : 170) * Math.abs(goal - current)))
+        motion.easing.type = goal > current ? Easing.OutCubic : Easing.InCubic
+        motion.start()
+    }
+    function startEntrance() {
+        if (!waitingForFrame) return
+        waitingForFrame = false
+        firstFrameFallback.stop()
+        if (opened && presented && !GlobalStates.screenLocked) moveTo(1)
+    }
+    function syncPresentation() {
+        if (GlobalStates.screenLocked) { hideImmediately(); return }
+        if (opened) {
+            mounted = true
+            if (!contentReady) return
+            if (!presented) {
+                presented = true
+                if (reducedMotion) moveTo(1)
+                else {
+                    // Decode the artwork and incubate all controls invisibly;
+                    // let the mapped window render before starting the slide.
+                    waitingForFrame = true
+                    firstFrameFallback.restart()
+                }
+            } else if (!waitingForFrame) moveTo(1)
+        } else {
+            refreshTimer.stop()
+            waitingForFrame = false
+            firstFrameFallback.stop()
+            if (!presented || reducedMotion || progress < 0.001) hideImmediately()
+            else moveTo(0)
+        }
+    }
+    onContentReadyChanged: if (opened) syncPresentation()
+    onReducedMotionChanged: if (mounted) {
+        if (reducedMotion) {
+            waitingForFrame = false
+            firstFrameFallback.stop()
+        }
+        syncPresentation()
+    }
+    NumberAnimation {
+        id: motion
+        target: root; property: "progress"
+        onFinished: root.settle()
+    }
+    Timer {
+        id: firstFrameFallback
+        interval: 100; repeat: false
+        onTriggered: root.startEntrance()
+    }
+    Timer {
+        id: refreshTimer
+        interval: 80; repeat: false
+        onTriggered: {
+            if (!root.interactive || root.progress < 0.999) return
+            // Refresh includes which might have changed while hidden. Do it
+            // after the animation, and only swap genuinely changed rows.
+            if (root.isNiri) NiriKeybinds.refresh()
+            else HyprlandKeybinds.refresh()
+        }
+    }
     readonly property bool creating: editing?.creating === true
     readonly property bool editableAction: !!editing?.revision
     readonly property var mouseKeys: ["mouse:272", "mouse:273", "mouse:274", "mouse:275", "mouse:276", "mouse_up", "mouse_down"]
@@ -37,7 +152,9 @@ Scope {
     property string error: ""
     function open() {
         if (opened || GlobalStates.screenLocked) return
-        invokedOn = (isNiri ? WM.activeWorkspace?.output : null) ?? WM.focusedMonitor?.name ?? ""
+        const output = (isNiri ? WM.activeWorkspace?.output : null) ?? WM.focusedMonitor?.name ?? ""
+        if (mounted && output !== invokedOn) hideImmediately()
+        invokedOn = output
         opened = true
     }
     function togglePanel() {
@@ -48,13 +165,22 @@ Scope {
         editing = null
         error = ""
         if (opened) {
-            if (isNiri) NiriKeybinds.refresh()
-            else HyprlandKeybinds.refresh()
+            updateRows()
+            if (!rowsReady) {
+                if (isNiri) {
+                    if (!NiriKeybinds.loading) NiriKeybinds.refresh()
+                } else if (!HyprlandKeybinds.loading) HyprlandKeybinds.refresh()
+            }
         }
+        syncPresentation()
     }
     Connections {
         target: GlobalStates
-        function onScreenLockedChanged() { root.opened = false }
+        function onScreenLockedChanged() {
+            if (!GlobalStates.screenLocked) return
+            root.opened = false
+            root.hideImmediately()
+        }
     }
     CompositorGlobalShortcut { name: "cheatsheetToggle"; onPressed: root.togglePanel() }
     CompositorGlobalShortcut { name: "cheatsheetOpen"; onPressed: root.open() }
@@ -109,7 +235,9 @@ Scope {
         }
     }
     Loader {
-        active: root.opened && !GlobalStates.screenLocked
+        id: panelLoader
+        asynchronous: true
+        active: root.mounted && root.rowsReady && !GlobalStates.screenLocked
         sourceComponent: PanelWindow {
             id: panel
             screen: Quickshell.screens.find(s => s.name === root.invokedOn) ?? Quickshell.screens[0]
@@ -117,15 +245,46 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: "quickshell:cheatsheet"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
-            color: "#99000000"
-            MouseArea { anchors.fill: parent; onClicked: root.opened = false }
+            visible: root.presented && !GlobalStates.screenLocked
+            WlrLayershell.keyboardFocus: root.interactive ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            mask: Region { item: root.interactive ? hitRegion : null }
+            color: "transparent"
+            readonly property bool backgroundReady: artwork.status === Image.Ready || artwork.status === Image.Error
+            Item { id: hitRegion; anchors.fill: parent }
+            Rectangle { anchors.fill: parent; color: "#99000000"; opacity: root.progress }
+            MouseArea { anchors.fill: parent; enabled: root.interactive; onClicked: root.opened = false }
+            FrameAnimation {
+                running: root.waitingForFrame && panel.visible
+                property int readyFrames: 0
+                onRunningChanged: if (running) readyFrames = 0
+                onTriggered: {
+                    if (++readyFrames >= 2) root.startEntrance()
+                }
+            }
+            function resetInteraction() {
+                if (!root.interactive) return
+                card.recording = false
+                card.confirmDelete = false
+                // A reversed close keeps its search and scroll position. A
+                // completely unloaded panel starts naturally with defaults.
+                Qt.callLater(() => { if (root.interactive) search.forceActiveFocus() })
+            }
+            Connections {
+                target: root
+                function onInteractiveChanged() { if (root.interactive) panel.resetInteraction() }
+            }
             Rectangle {
                 id: card
-                transform: Translate { id: shift }
+                objectName: "shortcuts-card"
+                enabled: root.interactive
+                // Keep the staging frame drawable so artwork uploads and
+                // glyph cache fills happen before the moving frames.
+                opacity: Math.max(0.02, Math.min(1, root.progress * 3))
+                transform: Translate { y: 44 * (1 - root.progress) }
                 Connections {
                     target: root
                     function onSaved(newTitle) {
+                        if (!root.interactive) return
                         if (card.confirmDelete || save.restoring) {
                             card.confirmDelete = false
                             search.clear()
@@ -142,6 +301,8 @@ Scope {
                 property bool recording: false
                 property bool confirmDelete: false
                 function recordMouse(key, modifiers) {
+                    const input = editorLoader.item?.keyField
+                    if (!input) return
                     const held = []
                     if (modifiers & Qt.ControlModifier) held.push("CTRL")
                     if (modifiers & Qt.AltModifier) held.push("ALT")
@@ -155,7 +316,11 @@ Scope {
                     input.forceActiveFocus()
                 }
                 function beginEdit(binding) {
-                    if (!root.supportsEditing) return
+                    if (!root.supportsEditing || !editorLoader.item) return
+                    const input = editorLoader.item.keyField
+                    const titleInput = editorLoader.item.titleField
+                    const commandInput = editorLoader.item.commandField
+                    const modeButton = editorLoader.item.modeField
                     confirmDelete = false
                     recording = false
                     root.error = ""
@@ -175,25 +340,22 @@ Scope {
                     }
                 }
                 function submit() {
-                    if (recording || confirmDelete) return
+                    if (recording || confirmDelete || !editorLoader.item || !root.editing) return
+                    const input = editorLoader.item.keyField
+                    const titleInput = editorLoader.item.titleField
+                    const commandInput = editorLoader.item.commandField
                     const b = root.editing
                     if (!root.creating && titleInput.text === b.comment && commandInput.text === b.customCommand && root.luaMode === b.lua)
                         save.apply(input.text)
                     else
                         save.apply(input.text, titleInput.text, commandInput.text)
                 }
-                Component.onCompleted: if (Quickshell.env("ZZZ_REDUCE_MOTION") !== "1" &&
-                    Config.options.hyprland.animations.enable) entrance.start()
-                NumberAnimation {
-                    id: entrance
-                    target: shift
-                    property: "y"
-                    from: 44; to: 0; duration: 205
-                    easing.type: Easing.OutCubic
-                }
                 anchors.centerIn: parent
-                width: Math.min(1152, parent.width - 44)
-                height: Math.min(724, parent.height - 44)
+                // The window remains unmapped during incubation. Use the
+                // target screen geometry in that phase so the layout is ready
+                // before presentation rather than relaying out a zero width.
+                width: Math.min(1152, Math.max(0, (parent.width || panel.screen?.width || 1280) - 44))
+                height: Math.min(724, Math.max(0, (parent.height || panel.screen?.height || 800) - 44))
                 radius: 32
                 color: "#090e15"
                 ClippingRectangle {
@@ -201,6 +363,7 @@ Scope {
                     radius: card.radius
                     color: card.color
                     Image {
+                        id: artwork
                         anchors.fill: parent
                         source: Quickshell.shellPath("assets/images/shortcuts.jpg")
                         fillMode: Image.PreserveAspectCrop
@@ -229,12 +392,12 @@ Scope {
                         || root.normalizeKeys(b.chord || b.key).includes(keyQuery)))
                 Shortcut {
                     sequence: "Ctrl+N"
-                    enabled: root.supportsEditing && !save.running
+                    enabled: root.interactive && root.supportsEditing && !save.running
                     onActivated: card.beginEdit({creating: true})
                 }
                 Keys.onEscapePressed: {
                     if (save.running) return
-                    if (recording) { recording = false; input.forceActiveFocus(); return }
+                    if (recording) { recording = false; editorLoader.item?.keyField.forceActiveFocus(); return }
                     if (confirmDelete) { confirmDelete = false; return }
                     if (root.editing) { root.editing = null; search.forceActiveFocus() }
                     else root.opened = false
@@ -298,6 +461,7 @@ Scope {
                         }
                         TextField {
                             id: search
+                            objectName: "shortcuts-search"
                             Layout.preferredWidth: Math.min(288,card.width * .29)
                             placeholderText: "Search actions or keys"
                             placeholderTextColor: ZzzStyle.muted
@@ -306,7 +470,6 @@ Scope {
                             font { family: ZzzStyle.body; pixelSize: 13; bold: true }
                             MaterialSymbol { anchors.left: parent.left; anchors.leftMargin: 10; anchors.verticalCenter: parent.verticalCenter; text: "search"; color: ZzzStyle.paper; iconSize: 17 }
                             background: Rectangle { radius: height/2; color: "#ed19222e"; border.color: search.activeFocus ? "#808083" : ZzzStyle.line }
-                            Component.onCompleted: forceActiveFocus()
                         }
                         Button {
                             id: addButton
@@ -413,6 +576,7 @@ Scope {
                         Layout.fillHeight: true
                         GridView {
                             id: list
+                            objectName: "shortcuts-list"
                             TouchpadScroll { view: list }
                             // Keep whole rows when the editor changes the available height.
                             readonly property int visibleRows: Math.max(1, Math.min(
@@ -423,6 +587,8 @@ Scope {
                             height: visibleRows * cellHeight
                             anchors.verticalCenter: parent.verticalCenter
                             clip: true
+                            reuseItems: true
+                            cacheBuffer: Math.min(100, cellHeight * 2)
                             boundsBehavior: Flickable.StopAtBounds
                             cellWidth: width / (columnGap ? 2 : 1)
                             cellHeight: Math.max(46, Math.floor(parent.height / visibleRows))
@@ -506,51 +672,58 @@ Scope {
                                             }
                                         }
                                     }
-                                    RoundButton {
-                                        id: resetButton
-                                        PointingHandInteraction {}
-                                        implicitWidth: 32; implicitHeight: 32
-                                        padding: 0
-                                        visible: root.supportsEditing && !!row.modelData.defaultChord && !!row.modelData.deleteRevision
-                                        enabled: !save.running
-                                        Accessible.name: "Restore original name, action and keys  ·  " + (row.modelData.defaultChord ?? "")
-                                        ToolTip.visible: hovered
-                                        ToolTip.text: Accessible.name
-                                        background: Rectangle { radius: 10; color: resetButton.hovered ? ZzzStyle.accent : "#25ffffff" }
-                                        contentItem: MaterialSymbol {
-                                            horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                                            text: "restart_alt"; iconSize: 18
-                                            color: resetButton.hovered ? ZzzStyle.ink : ZzzStyle.paper
-                                        }
-                                        onClicked: {
-                                            card.beginEdit(row.modelData)
-                                            save.restore(row.modelData)
-                                        }
-                                    }
-                                    RoundButton {
-                                        PointingHandInteraction {}
-                                        id: edit
-                                        implicitWidth: 32; implicitHeight: 32
-                                        padding: 0
-                                        visible: row.editable
-                                        enabled: !save.running
-                                        background: Rectangle { radius: 10; color: edit.hovered ? ZzzStyle.accent : "#25ffffff" }
-                                        contentItem: MaterialSymbol {
-                                            horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                                            text: "edit"
-                                            iconSize: 18; color: edit.hovered ? ZzzStyle.ink : ZzzStyle.paper
-                                        }
-                                        onClicked: card.beginEdit(row.modelData)
-                                    }
-                                    ShortcutDeleteButton {
-                                        id: deleteButton
-                                        visible: root.supportsEditing && !!row.modelData.deleteRevision
-                                        enabled: !save.running
-                                        Accessible.name: "Delete " + row.modelData.comment
-                                        onClicked: {
-                                            card.beginEdit(row.modelData)
-                                            card.confirmDelete = true
-                                            card.forceActiveFocus()
+                                    Loader {
+                                        active: root.supportsEditing
+                                        visible: active && (item?.implicitWidth ?? 0) > 0
+                                        sourceComponent: RowLayout {
+                                            spacing: 5
+                                            RoundButton {
+                                                id: resetButton
+                                                PointingHandInteraction {}
+                                                implicitWidth: 32; implicitHeight: 32
+                                                padding: 0
+                                                visible: root.supportsEditing && !!row.modelData.defaultChord && !!row.modelData.deleteRevision
+                                                enabled: !save.running
+                                                Accessible.name: "Restore original name, action and keys  ·  " + (row.modelData.defaultChord ?? "")
+                                                ToolTip.visible: hovered
+                                                ToolTip.text: Accessible.name
+                                                background: Rectangle { radius: 10; color: resetButton.hovered ? ZzzStyle.accent : "#25ffffff" }
+                                                contentItem: MaterialSymbol {
+                                                    horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                                                    text: "restart_alt"; iconSize: 18
+                                                    color: resetButton.hovered ? ZzzStyle.ink : ZzzStyle.paper
+                                                }
+                                                onClicked: {
+                                                    card.beginEdit(row.modelData)
+                                                    save.restore(row.modelData)
+                                                }
+                                            }
+                                            RoundButton {
+                                                PointingHandInteraction {}
+                                                id: edit
+                                                implicitWidth: 32; implicitHeight: 32
+                                                padding: 0
+                                                visible: row.editable
+                                                enabled: !save.running
+                                                background: Rectangle { radius: 10; color: edit.hovered ? ZzzStyle.accent : "#25ffffff" }
+                                                contentItem: MaterialSymbol {
+                                                    horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                                                    text: "edit"
+                                                    iconSize: 18; color: edit.hovered ? ZzzStyle.ink : ZzzStyle.paper
+                                                }
+                                                onClicked: card.beginEdit(row.modelData)
+                                            }
+                                            ShortcutDeleteButton {
+                                                id: deleteButton
+                                                visible: root.supportsEditing && !!row.modelData.deleteRevision
+                                                enabled: !save.running
+                                                Accessible.name: "Delete " + row.modelData.comment
+                                                onClicked: {
+                                                    card.beginEdit(row.modelData)
+                                                    card.confirmDelete = true
+                                                    card.forceActiveFocus()
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -565,194 +738,208 @@ Scope {
                         MaterialSymbol { visible: root.supportsEditing; text: "edit"; iconSize: 16; color: ZzzStyle.muted }
                         Text { text: (root.supportsEditing ? "Edit shortcut" : "Read-only in Niri") + "      •      Esc   Close"; color: ZzzStyle.muted; font.bold: true }
                     }
-                    Text {
-                        visible: !!root.editing
-                        text: root.error || (card.confirmDelete ? "Delete " + root.editing?.chord + "  ·  " + root.editing?.comment + "?"
-                            : (root.creating ? "New shortcut" : "Edit shortcut") + "   /   WIN = SUPER")
-                        textFormat: Text.PlainText
-                        color: root.error || card.confirmDelete ? ZzzStyle.gold : ZzzStyle.paper
+                    Loader {
+                        id: editorLoader
+                        objectName: "shortcuts-editor"
+                        active: root.supportsEditing
+                        visible: active && !!root.editing
                         Layout.fillWidth: true
-                        elide: Text.ElideRight
-                    }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 10
-                        visible: (root.creating || root.editableAction) && !card.confirmDelete
-                        TextField {
-                            Layout.preferredHeight: 42
-                            Layout.minimumWidth: 0
-                            id: titleInput
-                            Layout.preferredWidth: 1
-                            Layout.fillWidth: true
-                            placeholderText: "Name"
-                            placeholderTextColor: ZzzStyle.muted
-                            color: ZzzStyle.paper
-                            padding: 11
-                            background: Rectangle { radius: 12; color: "#ed19222e"; border.color: titleInput.activeFocus ? ZzzStyle.accent : ZzzStyle.line }
-                            onAccepted: commandInput.forceActiveFocus()
-                        }
-                        ShortcutEditorButton {
-                            enabled: !save.running
-                            id: modeButton
-                            property string otherCommand: ""
-                            text: root.luaMode ? "LUA" : "SHELL"
-                            Accessible.name: root.luaMode ? "Switch to Shell" : "Switch to Lua"
-                            Layout.preferredWidth: 104
-                            horizontalPadding: 0
-                            background: Rectangle {
-                                radius: 11
-                                color: "#080808"
-                                Rectangle {
-                                    width: parent.width
-                                    height: parent.height - 4
-                                    y: modeButton.down ? 4 : 0
-                                    radius: 11
-                                    color: modeButton.hovered || modeButton.visualFocus || modeButton.down ? ZzzStyle.accent : ZzzStyle.paper
-                                }
+                        sourceComponent: ColumnLayout {
+                            spacing: 14
+                            property alias titleField: titleInput
+                            property alias commandField: commandInput
+                            property alias keyField: input
+                            property alias modeField: modeButton
+                            Text {
+                                visible: !!root.editing
+                                text: root.error || (card.confirmDelete ? "Delete " + root.editing?.chord + "  ·  " + root.editing?.comment + "?"
+                                    : (root.creating ? "New shortcut" : "Edit shortcut") + "   /   WIN = SUPER")
+                                textFormat: Text.PlainText
+                                color: root.error || card.confirmDelete ? ZzzStyle.gold : ZzzStyle.paper
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
                             }
-                            contentItem: Item {
-                                Row {
-                                    anchors.centerIn: parent
-                                    anchors.verticalCenterOffset: modeButton.down ? 2 : -2
-                                    spacing: 6
-                                    Text {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: modeButton.text
-                                        color: ZzzStyle.ink
-                                        font { family: ZzzStyle.body; weight: Font.Black; pixelSize: 14 }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 10
+                                visible: (root.creating || root.editableAction) && !card.confirmDelete
+                                TextField {
+                                    Layout.preferredHeight: 42
+                                    Layout.minimumWidth: 0
+                                    id: titleInput
+                                    Layout.preferredWidth: 1
+                                    Layout.fillWidth: true
+                                    placeholderText: "Name"
+                                    placeholderTextColor: ZzzStyle.muted
+                                    color: ZzzStyle.paper
+                                    padding: 11
+                                    background: Rectangle { radius: 12; color: "#ed19222e"; border.color: titleInput.activeFocus ? ZzzStyle.accent : ZzzStyle.line }
+                                    onAccepted: commandInput.forceActiveFocus()
+                                }
+                                ShortcutEditorButton {
+                                    enabled: !save.running
+                                    id: modeButton
+                                    property string otherCommand: ""
+                                    text: root.luaMode ? "LUA" : "SHELL"
+                                    Accessible.name: root.luaMode ? "Switch to Shell" : "Switch to Lua"
+                                    Layout.preferredWidth: 104
+                                    horizontalPadding: 0
+                                    background: Rectangle {
+                                        radius: 11
+                                        color: "#080808"
+                                        Rectangle {
+                                            width: parent.width
+                                            height: parent.height - 4
+                                            y: modeButton.down ? 4 : 0
+                                            radius: 11
+                                            color: modeButton.hovered || modeButton.visualFocus || modeButton.down ? ZzzStyle.accent : ZzzStyle.paper
+                                        }
                                     }
-                                    MaterialSymbol {
+                                    contentItem: Item {
+                                        Row {
+                                            anchors.centerIn: parent
+                                            anchors.verticalCenterOffset: modeButton.down ? 2 : -2
+                                            spacing: 6
+                                            Text {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: modeButton.text
+                                                color: ZzzStyle.ink
+                                                font { family: ZzzStyle.body; weight: Font.Black; pixelSize: 14 }
+                                            }
+                                            MaterialSymbol {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: "swap_horiz"
+                                                iconSize: 21
+                                                color: ZzzStyle.ink
+                                            }
+                                        }
+                                    }
+                                    ToolTip.visible: hovered
+                                    ToolTip.text: "Switch between a shell command and a Lua action"
+                                    onClicked: {
+                                        const previous = commandInput.text
+                                        commandInput.text = otherCommand
+                                        otherCommand = previous
+                                        root.luaMode = !root.luaMode
+                                        commandInput.forceActiveFocus()
+                                    }
+                                }
+                                TextField {
+                                    Layout.preferredHeight: 42
+                                    Layout.minimumWidth: 0
+                                    id: commandInput
+                                    Layout.preferredWidth: 1
+                                    Layout.fillWidth: true
+                                    placeholderText: root.luaMode ? "Lua action, e.g. hl.dsp.window.close()" : "Shell command, e.g. kitty -e htop"
+                                    placeholderTextColor: ZzzStyle.muted
+                                    color: ZzzStyle.paper
+                                    padding: 11
+                                    background: Rectangle { radius: 12; color: "#ed19222e"; border.color: commandInput.activeFocus ? ZzzStyle.accent : ZzzStyle.line }
+                                    onAccepted: input.forceActiveFocus()
+                                }
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 10
+                                visible: !!root.editing
+                                TextField {
+                                    Layout.preferredHeight: 42
+                                    Layout.minimumWidth: 0
+                                    id: input
+                                    visible: !card.confirmDelete
+                                    Layout.fillWidth: true
+                                    placeholderText: "WIN + SHIFT + F8"
+                                    placeholderTextColor: ZzzStyle.muted
+                                    color: ZzzStyle.paper
+                                    padding: 11
+                                    background: Rectangle { color: "#ed19222e"; radius: 12; border.color: input.activeFocus ? ZzzStyle.accent : ZzzStyle.line }
+                                    rightPadding: deleteAction.visible ? 84 : 48
+                                    onAccepted: card.submit()
+                                    RoundButton {
+                                        id: mouseButton
+                                        anchors.right: parent.right
+                                        anchors.rightMargin: deleteAction.visible ? 42 : 5
                                         anchors.verticalCenter: parent.verticalCenter
-                                        text: "swap_horiz"
-                                        iconSize: 21
-                                        color: ZzzStyle.ink
+                                        width: 32; height: 32
+                                        padding: 0
+                                        enabled: !save.running
+                                        Accessible.name: "Record mouse"
+                                        ToolTip.visible: hovered
+                                        ToolTip.text: Accessible.name
+                                        PointingHandInteraction {}
+                                        background: Rectangle { radius: 10; color: mouseButton.hovered ? ZzzStyle.accent : "#25ffffff" }
+                                        contentItem: MaterialSymbol {
+                                            text: "mouse"
+                                            iconSize: 19
+                                            color: mouseButton.hovered ? ZzzStyle.ink : ZzzStyle.paper
+                                            horizontalAlignment: Text.AlignHCenter
+                                            verticalAlignment: Text.AlignVCenter
+                                        }
+                                        onClicked: {
+                                            root.error = ""
+                                            card.recording = true
+                                            card.forceActiveFocus()
+                                        }
+                                    }
+                                    ShortcutDeleteButton {
+                                        id: deleteAction
+                                        visible: !!root.editing?.deleteRevision
+                                        anchors.right: parent.right
+                                        anchors.rightMargin: 5
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: 32; height: 32
+                                        enabled: !save.running
+                                        onClicked: {
+                                            root.error = ""
+                                            card.confirmDelete = true
+                                            card.forceActiveFocus()
+                                        }
                                     }
                                 }
                             }
-                            ToolTip.visible: hovered
-                            ToolTip.text: "Switch between a shell command and a Lua action"
-                            onClicked: {
-                                const previous = commandInput.text
-                                commandInput.text = otherCommand
-                                otherCommand = previous
-                                root.luaMode = !root.luaMode
-                                commandInput.forceActiveFocus()
-                            }
-                        }
-                        TextField {
-                            Layout.preferredHeight: 42
-                            Layout.minimumWidth: 0
-                            id: commandInput
-                            Layout.preferredWidth: 1
-                            Layout.fillWidth: true
-                            placeholderText: root.luaMode ? "Lua action, e.g. hl.dsp.window.close()" : "Shell command, e.g. kitty -e htop"
-                            placeholderTextColor: ZzzStyle.muted
-                            color: ZzzStyle.paper
-                            padding: 11
-                            background: Rectangle { radius: 12; color: "#ed19222e"; border.color: commandInput.activeFocus ? ZzzStyle.accent : ZzzStyle.line }
-                            onAccepted: input.forceActiveFocus()
-                        }
-                    }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 10
-                        visible: !!root.editing
-                        TextField {
-                            Layout.preferredHeight: 42
-                            Layout.minimumWidth: 0
-                            id: input
-                            visible: !card.confirmDelete
-                            Layout.fillWidth: true
-                            placeholderText: "WIN + SHIFT + F8"
-                            placeholderTextColor: ZzzStyle.muted
-                            color: ZzzStyle.paper
-                            padding: 11
-                            background: Rectangle { color: "#ed19222e"; radius: 12; border.color: input.activeFocus ? ZzzStyle.accent : ZzzStyle.line }
-                            rightPadding: deleteAction.visible ? 84 : 48
-                            onAccepted: card.submit()
-                            RoundButton {
-                                id: mouseButton
-                                anchors.right: parent.right
-                                anchors.rightMargin: deleteAction.visible ? 42 : 5
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 32; height: 32
-                                padding: 0
-                                enabled: !save.running
-                                Accessible.name: "Record mouse"
-                                ToolTip.visible: hovered
-                                ToolTip.text: Accessible.name
-                                PointingHandInteraction {}
-                                background: Rectangle { radius: 10; color: mouseButton.hovered ? ZzzStyle.accent : "#25ffffff" }
-                                contentItem: MaterialSymbol {
-                                    text: "mouse"
-                                    iconSize: 19
-                                    color: mouseButton.hovered ? ZzzStyle.ink : ZzzStyle.paper
-                                    horizontalAlignment: Text.AlignHCenter
-                                    verticalAlignment: Text.AlignVCenter
+                            RowLayout {
+                                visible: !!root.editing
+                                Layout.fillWidth: true
+                                spacing: 10
+                                ShortcutEditorButton {
+                                    enabled: !save.running
+                                    id: removeButton
+                                    visible: card.confirmDelete
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    text: "Confirm deletion"
+                                    foreground: ZzzStyle.ink
+                                    background: Rectangle { radius: 21; color: removeButton.hovered ? "#ffbbb5" : "#ff9990" }
+                                    onClicked: {
+                                        root.error = ""
+                                        save.apply("", null, null, true)
+                                    }
                                 }
-                                onClicked: {
-                                    root.error = ""
-                                    card.recording = true
-                                    card.forceActiveFocus()
+                                ShortcutEditorButton {
+                                    enabled: !save.running
+                                    id: cancelButton
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    text: "Cancel"
+                                    background: Rectangle { radius: 21; color: cancelButton.hovered ? "#394858" : "#eb202932"; border.color: "#60ffffff" }
+                                    onClicked: {
+                                        if (card.confirmDelete) { card.confirmDelete = false; root.error = ""; return }
+                                        root.editing = null
+                                        search.forceActiveFocus()
+                                    }
+                                }
+                                ShortcutEditorButton {
+                                    enabled: !save.running
+                                    visible: !card.confirmDelete
+                                    id: saveButton
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    text: "Save"
+                                    foreground: ZzzStyle.ink
+                                    background: Rectangle { color: saveButton.hovered ? Qt.lighter(ZzzStyle.accent, 1.15) : ZzzStyle.accent; radius: 21 }
+                                    onClicked: card.submit()
                                 }
                             }
-                            ShortcutDeleteButton {
-                                id: deleteAction
-                                visible: !!root.editing?.deleteRevision
-                                anchors.right: parent.right
-                                anchors.rightMargin: 5
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 32; height: 32
-                                enabled: !save.running
-                                onClicked: {
-                                    root.error = ""
-                                    card.confirmDelete = true
-                                    card.forceActiveFocus()
-                                }
-                            }
-                        }
-                    }
-                    RowLayout {
-                        visible: !!root.editing
-                        Layout.fillWidth: true
-                        spacing: 10
-                        ShortcutEditorButton {
-                            enabled: !save.running
-                            id: removeButton
-                            visible: card.confirmDelete
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 1
-                            text: "Confirm deletion"
-                            foreground: ZzzStyle.ink
-                            background: Rectangle { radius: 21; color: removeButton.hovered ? "#ffbbb5" : "#ff9990" }
-                            onClicked: {
-                                root.error = ""
-                                save.apply("", null, null, true)
-                            }
-                        }
-                        ShortcutEditorButton {
-                            enabled: !save.running
-                            id: cancelButton
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 1
-                            text: "Cancel"
-                            background: Rectangle { radius: 21; color: cancelButton.hovered ? "#394858" : "#eb202932"; border.color: "#60ffffff" }
-                            onClicked: {
-                                if (card.confirmDelete) { card.confirmDelete = false; root.error = ""; return }
-                                root.editing = null
-                                search.forceActiveFocus()
-                            }
-                        }
-                        ShortcutEditorButton {
-                            enabled: !save.running
-                            visible: !card.confirmDelete
-                            id: saveButton
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 1
-                            text: "Save"
-                            foreground: ZzzStyle.ink
-                            background: Rectangle { color: saveButton.hovered ? Qt.lighter(ZzzStyle.accent, 1.15) : ZzzStyle.accent; radius: 21 }
-                            onClicked: card.submit()
                         }
                     }
                 }

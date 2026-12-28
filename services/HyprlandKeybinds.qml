@@ -19,6 +19,14 @@ Singleton {
     property string userKeybindConfigPath: FileUtils.trimFileProtocol(`${Directories.config}/hypr/custom/keybinds.lua`)
     property var defaultKeybinds: {"children": []}
     property var userKeybinds: {"children": []}
+    property bool defaultLoaded: false
+    property bool userLoaded: false
+    readonly property bool loaded: defaultLoaded && userLoaded
+    readonly property bool loading: getDefaultKeybinds.running || getUserKeybinds.running
+    property bool defaultPending: false
+    property bool userPending: false
+    property string defaultSignature: ""
+    property string userSignature: ""
     property var keybinds: ({
         keybinds: [...(defaultKeybinds.keybinds ?? []), ...(userKeybinds.keybinds ?? [])],
         children: [
@@ -27,9 +35,25 @@ Singleton {
         ]
     })
 
-    function refresh() {
+    function refreshDefault() {
+        if (getDefaultKeybinds.running) {
+            defaultPending = true
+            return
+        }
+        defaultPending = false
         getDefaultKeybinds.running = true
+    }
+    function refreshUser() {
+        if (getUserKeybinds.running) {
+            userPending = true
+            return
+        }
+        userPending = false
         getUserKeybinds.running = true
+    }
+    function refresh() {
+        refreshDefault()
+        refreshUser()
     }
     function flatten(section, path) {
         return (section.keybinds ?? []).map(b => Object.assign({}, b, {path: path}))
@@ -42,10 +66,7 @@ Singleton {
         target: Hyprland
 
         function onRawEvent(event) {
-            if (event.name == "configreloaded") {
-                getDefaultKeybinds.running = true
-                getUserKeybinds.running = true
-            }
+            if (event.name == "configreloaded") root.refresh()
         }
     }
 
@@ -53,11 +74,17 @@ Singleton {
         id: getDefaultKeybinds
         running: true
         command: [root.keybindParserPath, "--path", root.defaultKeybindConfigPath]
-        
+        onExited: {
+            root.defaultLoaded = true
+            if (root.defaultPending) Qt.callLater(root.refreshDefault)
+        }
         stdout: SplitParser {
             onRead: data => {
                 try {
-                    root.defaultKeybinds = JSON.parse(data)
+                    if (data !== root.defaultSignature) {
+                        root.defaultKeybinds = JSON.parse(data)
+                        root.defaultSignature = data
+                    }
                 } catch (e) {
                     console.error("[CheatsheetKeybinds] Error parsing keybinds:", e)
                 }
@@ -69,11 +96,17 @@ Singleton {
         id: getUserKeybinds
         running: true
         command: [root.keybindParserPath, "--path", root.userKeybindConfigPath]
-        
+        onExited: {
+            root.userLoaded = true
+            if (root.userPending) Qt.callLater(root.refreshUser)
+        }
         stdout: SplitParser {
             onRead: data => {
                 try {
-                    root.userKeybinds = JSON.parse(data)
+                    if (data !== root.userSignature) {
+                        root.userKeybinds = JSON.parse(data)
+                        root.userSignature = data
+                    }
                 } catch (e) {
                     console.error("[CheatsheetKeybinds] Error parsing keybinds:", e)
                 }
