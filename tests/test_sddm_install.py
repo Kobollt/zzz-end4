@@ -69,6 +69,32 @@ class SddmInstall(unittest.TestCase):
         self.assertEqual((self.theme / "Assets/icons/avatar.png").read_bytes(), b"existing avatar")
         self.assertIn("spin=340", (self.theme / "Login.ini").read_text())
 
+    def test_tv_intro_upgrade_and_opt_out(self):
+        def install():
+            subprocess.run(["bash", self.bootstrap], env=self.env, check=True)
+
+        install()
+        video = self.theme / "Assets/videos/Lock Screen ZZZ.mp4"
+        ini = self.theme / "Login.ini"
+        self.assertIn("video=1", ini.read_text())
+        self.assertGreater(video.stat().st_size, 0)
+        self.assertTrue((self.theme / "zzz-intro.webp").is_file())
+        video.unlink()
+        (self.theme / "zzz-intro.webp").unlink()
+        ini.write_text("[General]\nvideo=0\nspin=310\n")
+        data = json.loads(subprocess.check_output([sys.executable, self.helper, "read"], env=self.env))
+        self.assertTrue(data["hasVideo"])
+        self.assertEqual(data["video"], 1)
+        install()
+        self.assertTrue(video.is_file())
+        self.assertTrue((self.theme / "zzz-intro.webp").is_file())
+        self.assertEqual(ini.read_text(), "[General]\nvideo=1\nspin=310\n")
+        video.write_bytes(b"custom intro")
+        ini.write_text("[General]\nvideo=0\n")
+        install()
+        self.assertEqual(video.read_bytes(), b"custom intro")
+        self.assertIn("video=0", ini.read_text())
+
     def test_main_override_and_backup(self):
         original = "[Theme]\nCurrent = old\nCursorSize=24\n[Other]\nCurrent=keep\n"
         self.main.write_text(original)

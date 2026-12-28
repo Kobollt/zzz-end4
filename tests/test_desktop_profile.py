@@ -34,6 +34,9 @@ class DesktopProfile(unittest.TestCase):
         saved, = self.home.glob(".local/state/zzz-end4/backups/*/.zshrc")
         self.assertEqual(saved.read_text(), "original")
         self.assertEqual(history.read_text(), "unchanged")
+        for source in (ROOT / "dotfiles").rglob("*.in"):
+            installed = self.home / source.relative_to(ROOT / "dotfiles").with_suffix(".conf")
+            self.assertEqual(installed.read_bytes(), source.read_bytes())
         self.assertEqual(settings.read_text(), '{"existing":true}')
         self.assertTrue(os.access(self.home / ".config/hypr/custom/scripts/Wallpaper.sh", os.X_OK))
         self.assertIn("Nothing to update", self.deploy("--apply").stdout)

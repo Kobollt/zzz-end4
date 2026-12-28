@@ -22,6 +22,7 @@ fi
 for file in Main.qml metadata.desktop Backgrounds/laying.png Components/Commons/MaterialShape.qml Assets/icons/equipment.png; do
     if [[ ! -s "$dest/$file" ]]; then echo "Incomplete theme, missing $dest/$file" >&2; exit 1; fi
 done
+python3 ../sddm-options.py upgrade-intro
 sudo install -d -m 0755 /var/lib/zzz-end4
 sudo install -d -m 2750 -o "$uid" -g sddm "/var/lib/zzz-end4/$uid"
 sudo install -d -m 0755 -o "$uid" -g "$(id -g)" "/var/lib/zzz-end4/ui-locale-$uid"

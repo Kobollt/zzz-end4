@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Edit ZZZ greeter assets without granting the shell administrative rights."""
+import hashlib
 import configparser, os, colorsys, fcntl, io, stat
 from urllib.parse import unquote
 import json
@@ -16,6 +17,8 @@ PRESENTATION = Path(__file__).resolve().parent / 'sddm-presentation'
 ROOT = PRESENTATION.parents[1]
 FALLBACK = ROOT / "Wallpapers/laying.png"
 VIDEO = Path("Assets/videos/Lock Screen ZZZ.mp4")
+INTRO = ROOT / "assets/videos/zzz-intro.mp4"
+SOFTWARE_INTRO = Path("zzz-intro.webp")
 AVATAR = Path('Assets/icons/avatar.png')
 WALL = Path('Backgrounds/login-wall.png')
 INI = Path('Login.ini')
@@ -51,6 +54,9 @@ def read_config():
     data = validated(dict(conf['General']) if conf.has_section('General') else {})
     if not (THEME / AVATAR).is_file():
         data['photo'] = 0
+    # Old static installs forced this switch off when no asset was present.
+    if not (THEME / VIDEO).is_file() and INTRO.is_file():
+        data['video'] = 1
     return data
 
 
@@ -179,7 +185,41 @@ def prepare(folder, values, preview_mode):
         (folder / 'PreviewLocale.ini').write_text('[General]\nlanguage=' + data['language'] + '\n')
 
 
-def stage(folder):
+def for_user(text):
+    return text.replace('/1001/', f'/{os.getuid()}/').replace('ui-locale-1001/', f'ui-locale-{os.getuid()}/')
+
+
+def upgrade_intro():
+    """Only replace known stock presentation code, never a custom Main.qml."""
+    main = THEME / 'Main.qml'
+    uid = os.getuid()
+    normalized = main.read_text().replace(f'/{uid}/', '/1001/').replace(f'ui-locale-{uid}/', 'ui-locale-1001/')
+    stock = {(PRESENTATION / "before.sha256").read_text().split()[0],
+             "3a4b850501c807a86a278f9b6cb7cc74019ca871401e339e027eb220adef0010"}
+    with tempfile.TemporaryDirectory() as name:
+        def update(rel, text):
+            draft = Path(name) / rel
+            draft.write_text(text)
+            subprocess.run(['sudo', '/usr/bin/install', '--backup=numbered', '-m', '0644',
+                            '--', str(draft), str(THEME / rel)], check=True)
+
+        if not (THEME / SOFTWARE_INTRO).is_file():
+            subprocess.run(['sudo', '/usr/bin/install', '-m', '0644', '--',
+                            str(INTRO.with_suffix('.webp')), str(THEME / SOFTWARE_INTRO)], check=True)
+        if hashlib.sha256(normalized.encode()).hexdigest() in stock:
+            update(Path('Main.qml'), for_user((PRESENTATION / 'Main.qml').read_text()))
+        if not (THEME / VIDEO).is_file():
+            ini = THEME / INI
+            if ini.is_file():
+                old = ini.read_text()
+                enabled = re.sub(r'(?m)^video\s*=\s*0[ \t]*$', 'video=1', old)
+                if enabled != old:
+                    update(INI, enabled)
+            subprocess.run(['sudo', '/usr/bin/install', '-D', '-m', '0644', '--',
+                            str(INTRO), str(THEME / VIDEO)], check=True)
+
+
+def stage(folder, preview_mode=False):
     """Assemble a minimal self-contained Qt6 theme without private account data."""
     commons = folder / 'Components/Commons'
     commons.mkdir(parents=True, exist_ok=True)
@@ -190,23 +230,31 @@ def stage(folder):
     (folder / 'Components/Avatar.qml').write_text(
         'import QtQuick\nText { text: "person"; font.family: "Material Symbols Rounded"; font.pixelSize: height; color: "white" }\n')
     for source in [*PRESENTATION.glob('*.qml'), *PRESENTATION.glob('*.js')]:
-        (folder / source.name).write_text(source.read_text().replace('/1001/', f'/{os.getuid()}/').replace('ui-locale-1001/', f'ui-locale-{os.getuid()}/'))
+        (folder / source.name).write_text(for_user(source.read_text()))
     (folder / 'Assets/icons').mkdir(parents=True, exist_ok=True)
     (folder / 'Backgrounds').mkdir(exist_ok=True)
     shutil.copyfile(ROOT / 'assets/icons/equipment.png', folder / 'Assets/icons/equipment.png')
     shutil.copyfile(FALLBACK, folder / 'Backgrounds/laying.png')
     (folder / 'metadata.desktop').write_text('[SddmGreeterTheme]\nName=ZZZ\nTheme-Id=zzz-sddm-theme\nMainScript=Main.qml\nConfigFile=theme.conf\nTheme-API=2.0\nQtVersion=6\n')
     (folder / 'theme.conf').write_text('[General]\nBackground=Backgrounds/laying.png\n')
+    shutil.copyfile(INTRO.with_suffix('.webp'), folder / SOFTWARE_INTRO)
+    if not preview_mode:
+        (folder / VIDEO).parent.mkdir(exist_ok=True)
+        shutil.copyfile(INTRO, folder / VIDEO)
     if not (folder / INI).exists():
-        (folder / INI).write_text('[General]\nphoto=0\nvideo=0\n')
+        (folder / INI).write_text('[General]\nphoto=0\nvideo=1\n')
 
 
 def preview(folder):
     if not (THEME / 'Components').is_dir():
-        stage(folder)
+        stage(folder, preview_mode=True)
+    if not (folder / SOFTWARE_INTRO).exists():
+        (folder / SOFTWARE_INTRO).symlink_to(INTRO.with_suffix('.webp'))
     # Only the small draft is copied. Reuse videos, fonts and other theme assets.
     for rel in ['Assets', 'Assets/icons', 'Backgrounds']:
         (folder / rel).mkdir(exist_ok=True)
+    (folder / VIDEO).parent.mkdir(exist_ok=True)
+    (folder / VIDEO).symlink_to(THEME / VIDEO if (THEME / VIDEO).is_file() else INTRO)
     for rel in ['.', 'Assets', 'Assets/icons', 'Backgrounds']:
         if not (THEME / rel).is_dir(): continue
         for source in (THEME / rel).iterdir():
@@ -311,6 +359,9 @@ def main():
     if mode == 'select-theme':
         select_theme()
         return 0
+    if mode == 'upgrade-intro':
+        upgrade_intro()
+        return 0
     if mode == 'stage':
         stage(Path(sys.argv[2]))
         return 0
@@ -329,7 +380,7 @@ def main():
         return 0
     if mode == 'read':
         print(json.dumps(dict(read_config(), installed=(THEME / 'Main.qml').is_file(),
-                              hasVideo=(THEME / VIDEO).is_file(), greeter=bool(shutil.which('sddm-greeter-qt6')),
+                              hasVideo=(THEME / VIDEO).is_file() or INTRO.is_file(), greeter=bool(shutil.which('sddm-greeter-qt6')),
                               terminal=bool(shutil.which('kitty')))))
         return 0
     if mode == 'install-data':
@@ -343,8 +394,6 @@ def main():
     with tempfile.TemporaryDirectory(prefix='zzz-greeter-') as name:
         folder = Path(name)
         values = json.loads(sys.argv[2])
-        if not (THEME / VIDEO).is_file():
-            values['video'] = 0
         prepare(folder, values, mode == 'preview')
         if mode == 'preview':
             return preview(folder)

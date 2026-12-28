@@ -27,7 +27,7 @@ Item {
         location: Qt.resolvedUrl("Login.ini")
         property int photo: 0
         property int background: 0
-        property int video: 0
+        property int video: 1
         property int spin: 285
         property int clockPlate: 2
         property int follow: 0
@@ -306,23 +306,34 @@ Item {
             fillMode: Image.PreserveAspectCrop
             opacity: 0.75
         }
+        // Software scene graphs cannot present Qt Multimedia video textures.
+        AnimatedImage {
+            id: softwareIntro
+            anchors.fill: parent
+            visible: root.playIntro && root.showIntro && (!lockVideoPlayer.supported || lockVideoPlayer.error !== MediaPlayer.NoError)
+            source: visible ? Qt.resolvedUrl("zzz-intro.webp") : ""
+            playing: visible
+            cache: false
+            fillMode: Image.PreserveAspectCrop
+        }
         MediaPlayer {
             id: lockVideoPlayer
-            source: root.playIntro ? Qt.resolvedUrl(root.introVideoPath) : ""
+            readonly property bool supported: root.GraphicsInfo.api !== GraphicsInfo.Software && root.GraphicsInfo.api !== GraphicsInfo.Unknown
+            source: supported && root.playIntro ? Qt.resolvedUrl(root.introVideoPath) : ""
             videoOutput: lockVideoOutput
             loops: MediaPlayer.Infinite
-            autoPlay: root.playIntro && root.showIntro
-        }
-            Connections {
-                target: root
-                function onShowIntroChanged() {
-                    if (root.showIntro && root.playIntro) lockVideoPlayer.play()
-                    else lockVideoPlayer.pause()
-                }
+            readonly property bool requested: supported && root.playIntro && root.showIntro
+            onRequestedChanged: {
+                if (requested) play()
+                else pause()
             }
+            onMediaStatusChanged: {
+                if (requested && mediaStatus === MediaPlayer.LoadedMedia) play()
+            }
+        }
         VideoOutput {
             id: lockVideoOutput
-            visible: root.playIntro && lockVideoPlayer.hasVideo && GraphicsInfo.api !== GraphicsInfo.Software
+            visible: lockVideoPlayer.supported && root.playIntro && lockVideoPlayer.hasVideo && lockVideoPlayer.error === MediaPlayer.NoError
             anchors.fill: parent
             fillMode: VideoOutput.PreserveAspectCrop
         }

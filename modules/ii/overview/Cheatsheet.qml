@@ -352,18 +352,7 @@ Scope {
                         contentHeight: height
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
-                        WheelHandler {
-                            target: null
-                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                            onWheel: event => {
-                                const delta = event.pixelDelta.y || event.angleDelta.y
-                                if (!delta || tabs.contentWidth <= tabs.width) return
-                                tabs.cancelFlick()
-                                tabs.contentX = Math.max(tabs.originX, Math.min(
-                                    tabs.originX + tabs.contentWidth - tabs.width, tabs.contentX - delta * (event.phase === Qt.NoScrollPhase ? 1 : 2.5)))
-                                event.accepted = true
-                            }
-                        }
+                        TouchpadScroll { view: tabs; horizontal: true }
                         ScrollBar.horizontal: ScrollBar { policy: ScrollBar.AsNeeded }
                         FontMetrics {
                             id: categoryMetrics

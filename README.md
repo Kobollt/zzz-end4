@@ -132,7 +132,7 @@ The wallpaper browser falls back to Home if Wallpapers is missing. **Ctrl+F** se
 
 ### Login screen on a second machine
 
-The full installer includes SDDM. With SDDM, Kitty and Pillow already installed, **Options → Login and lock → SDDM → Apply** will also install a missing ZZZ theme and select it before saving your changes. Confirm sudo in Kitty. Preview runs without sudo and closes with Ctrl+Q. The bundled theme is static unless you supply the optional intro video.
+The full installer includes SDDM. With SDDM, Kitty and Pillow already installed, **Options → Login and lock → SDDM → Apply** will also install a missing ZZZ theme and select it before saving your changes. Confirm sudo in Kitty. Preview runs without sudo and closes with Ctrl+Q. The theme includes the silent TV intro. Apply also installs it on older static themes.
 
 Apply changes the theme for SDDM and leaves the active display manager and session running. Use `bash install.sh` for package installation and service setup.
 

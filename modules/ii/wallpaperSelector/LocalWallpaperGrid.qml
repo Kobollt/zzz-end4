@@ -57,8 +57,7 @@ Item {
     readonly property bool scrolling: scrollAnimation.running || glideAnimation.running || hoverQuiet.running || gridDrag.active
     property bool scrollQueued: false
     property bool immediateScroll: false
-    // Short, bounded release glide in logical row units. Velocity is sampled
-    // only during a held drag; wheel/touchpad never enter this path.
+    // Touchpad and pointer drags share the same bounded glide in row units.
     property bool dragSampling: false
     property real dragVelocity: 0
     property real dragLastRow: 0
@@ -90,6 +89,7 @@ Item {
         const v = displacement*1000/dt
         // Smooth a recent sample, but discard old motion after a pause.
         const alpha = dt > 85 ? 1 : Math.min(1,dt/32)
+        if (dragVelocity*v < 0) dragVelocity = 0
         dragVelocity = dragVelocity*(1-alpha)+v*alpha
         dragLastRow = scrollPosition
         dragLastMs = now
@@ -515,37 +515,50 @@ Item {
         onTranslationChanged: if(active) root.moveDragged(startRow-(activeTranslation.y-startY)/Math.max(1,root.rowStep))
     }
 
+    Timer {
+        id: padRelease
+        interval: 52
+        onTriggered: wheelHandler.finishPad(true)
+    }
     WheelHandler {
         id: wheelHandler
+        property bool sampling: false
         target: root
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        function finishPad(coast) {
+            padRelease.stop()
+            if (sampling) root.endDragMotion(coast)
+            sampling = false
+        }
         onWheel: event => {
             const pixel = event.pixelDelta.y
             const angle = event.angleDelta.y
             const type = event.device?.type ?? PointerDevice.Unknown
-            const phased = event.phase !== Qt.NoScrollPhase
-            const sign = n => n>0?1:-1
-            if (pixel !== 0 || angle !== 0) root.cancelGlide()
-            // Wayland mice can emit phased pixel-only events; that is still
-            // a wheel, not a trackpad. True pad deltas stay proportional and
-            // immediate, even when both pixel and angle values are present.
-            // The Wayland seat may label a physical mouse as TouchPad.
-            // A non-phased angular tick is a discrete wheel event regardless
-            // of that label (actual Qt seat: pixel=15, angle=120, phase=0).
-            // True phased touchpad gestures retain exact pixel movement.
-            if(!phased && angle !== 0) {
-                requestScroll(scrollTarget-sign(angle)*Math.max(.14,Math.abs(angle)/120*2.7),false)
-            } else if(type === PointerDevice.TouchPad || (type === PointerDevice.Unknown && phased && pixel !== 0)) {
-                if(pixel !== 0) requestScroll(scrollTarget-2.5*pixel/Math.max(1,rowStep),true)
-                else if(angle !== 0) requestScroll(scrollTarget-2.5*angle/120,true)
-            } else if(angle !== 0) {
-                requestScroll(scrollTarget-sign(angle)*Math.max(.14,Math.abs(angle)/120*2.7),false)
-            } else if(pixel !== 0) {
-                if(type === PointerDevice.Mouse)
-                    requestScroll(scrollTarget-sign(pixel)*Math.min(3.4,Math.max(.20,Math.abs(pixel)/40*2.7)),false)
-                else requestScroll(scrollTarget-2.5*pixel/Math.max(1,rowStep),true)
+            const phase = event.phase
+            const phased = phase !== Qt.NoScrollPhase
+            // A Wayland mouse detent may be labelled TouchPad.
+            const detent = !phased && angle !== 0 && angle % 120 === 0
+            const pad = !detent && (type === PointerDevice.TouchPad || (phased && type === PointerDevice.Unknown))
+            if (gridDrag.active) return
+            if (!pad || phase === Qt.ScrollBegin || phase === Qt.ScrollMomentum) finishPad(false)
+            if (pixel || angle || phase === Qt.ScrollBegin) root.cancelGlide()
+            if (pad && (pixel || angle)) {
+                const delta = 2.5 * (pixel ? pixel/Math.max(1,rowStep) : angle/120)
+                if (phase === Qt.ScrollMomentum) {
+                    requestScroll(scrollPosition-delta,true)
+                } else {
+                    if (!sampling) root.beginDragMotion()
+                    sampling = true
+                    root.moveDragged(scrollPosition-delta)
+                    padRelease.restart()
+                }
+            } else if (angle) {
+                requestScroll(scrollTarget-Math.sign(angle)*Math.max(.14,Math.abs(angle)/120*2.7),false)
+            } else if (pixel) {
+                requestScroll(scrollTarget-Math.sign(pixel)*Math.min(3.4,Math.max(.20,Math.abs(pixel)/40*2.7)),false)
             }
-            if (pixel !== 0 || angle !== 0) event.accepted = true
+            if (phase === Qt.ScrollEnd) finishPad(true)
+            if (pixel || angle) event.accepted = true
         }
     }
 

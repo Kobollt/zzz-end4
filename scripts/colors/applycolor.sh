@@ -29,13 +29,13 @@ colorvalues=($colorstrings) # Array of color values
 
 apply_kitty() {  
   # Check if terminal escape sequence template exists
-  if [ ! -f "$SCRIPT_DIR/terminal/kitty-theme.conf" ]; then
+  if [ ! -f "$SCRIPT_DIR/terminal/kitty-theme.in" ]; then
     echo "Template file not found for Kitty theme. Skipping that."
     return
   fi
   # Copy template
   mkdir -p "$STATE_DIR"/user/generated/terminal
-  cp "$SCRIPT_DIR/terminal/kitty-theme.conf" "$STATE_DIR"/user/generated/terminal/kitty-theme.conf
+  cp "$SCRIPT_DIR/terminal/kitty-theme.in" "$STATE_DIR"/user/generated/terminal/kitty-theme.conf
   # Apply colors
   for i in "${!colorlist[@]}"; do
     sed -i "s/${colorlist[$i]} #/${colorvalues[$i]#\#}/g" "$STATE_DIR"/user/generated/terminal/kitty-theme.conf

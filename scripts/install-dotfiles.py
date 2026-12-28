@@ -31,6 +31,9 @@ def install(apply):
         if not src.is_file() or src.is_symlink():
             raise SystemExit(f"Invalid source: {src}")
         dest = HOME / src.relative_to(profile)
+        # Application entry points and their includes use the native .conf names.
+        if dest.suffix == ".in":
+            dest = dest.with_suffix(".conf")
         if dest.name == "__restore_video_wallpaper.sh" and dest.exists():
             continue
         plan[dest] = src

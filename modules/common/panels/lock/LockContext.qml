@@ -124,7 +124,7 @@ Scope {
         id: fingerPam
 
         configDirectory: "pam"
-        config: "fprintd.conf"
+        config: "fprintd"
 
         onCompleted: result => {
             if (result == PamResult.Success) {
