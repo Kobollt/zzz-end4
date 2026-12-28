@@ -18,10 +18,16 @@ function isMpv(player) { return !isProxy(player) && hasMpvIdentity(player) }
 function isSyncSound(player) { return !isProxy(player) && hasSyncSoundIdentity(player) }
 function isLocalIdentity(player) { return hasSyncSoundIdentity(player) || hasMpvIdentity(player) }
 function isLocalPlayer(player) { return isMpv(player) || isSyncSound(player) }
+// An idle MPRIS bus can outlive its track. Read trackTitle in the binding
+// so metadata arriving on the same bus restores the card without a reconnect.
+function hasTitle(player) {
+    const title = String(player?.trackTitle ?? "").trim()
+    return title.length > 0 && !/^(untitled|без названия)$/i.test(title)
+}
 function chooseLocalPlayer(active, players, enabled) {
     if (!enabled) return null
     const direct = []
-    for (const player of players || []) if (isLocalPlayer(player)) direct.push(player)
+    for (const player of players || []) if (isLocalPlayer(player) && hasTitle(player)) direct.push(player)
     // Require membership, not a lingering selected object from a closed bus.
     const preferred = direct.find(player => player === active || (name(player) && name(player) === name(active)))
     if (preferred?.isPlaying) return preferred

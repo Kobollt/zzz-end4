@@ -187,7 +187,7 @@ Item {
         }
         function test_media_selection_and_controls() {
             const other={identity:"Other",desktopEntry:"other"}
-            const player={identity:"mpv",desktopEntry:"io.mpv.Mpv"}
+            const player={identity:"mpv",desktopEntry:"io.mpv.Mpv",trackTitle:"Synthetic title"}
             compare(Media.chooseMpv(other,[other,player],true),player)
             compare(Media.chooseMpv(player,[other,player],true),player)
             compare(Media.chooseMpv(other,[other],true),null)

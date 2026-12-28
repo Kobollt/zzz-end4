@@ -332,7 +332,7 @@ ContentPage {
                 LockMediaCard {
                     id: previewPlayer
                     visible: page.lockTab && Config.options.lock.showMpv
-                        && MprisController.players.some(player => MediaSelection.isLocalPlayer(player))
+                        && !!MediaSelection.chooseLocalPlayer(MprisController.activePlayer, MprisController.players, true)
                     opacity: Math.min(1, sample.splitProgress * 2)
                     languageCode: Translation.languageCode
                     accent: sample.accent

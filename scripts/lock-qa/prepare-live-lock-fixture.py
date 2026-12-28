@@ -187,6 +187,33 @@ tail="""
             tryCompare(face,"splitProgress",0,900)
             fuzzyCompare(face.centerX,root.width/2,.1)
         }
+        function test_untitled_reflows_without_reconnecting() {
+            root.allowed=true;root.intro=false;root.players=[sync];root.activePlayer=sync
+            const original=sync.trackTitle
+            tryCompare(face,"splitProgress",1,1000)
+            sync.trackTitle="  unTITLEd  "
+            compare(root.lockMediaPlayer,null)
+            verify(!mediaCard.visible && !root.showPlayer)
+            tryCompare(face,"splitProgress",0,1000)
+            for (const name of ["passwordGear","accessUsername","accessPrompt"]) {
+                const item=findChild(face,name)
+                fuzzyCompare(item.mapToItem(root,item.width/2,item.height/2).x,root.width/2,1)
+            }
+            for (const title of ["", "  ", "Untitled", "Без названия"]) {
+                sync.trackTitle=title
+                compare(root.lockMediaPlayer,null)
+            }
+            sync.trackTitle="Untitled #2"
+            verify(mediaCard.visible)
+            tryVerify(()=>face.splitProgress>0 && face.splitProgress<1,500)
+            tryCompare(face,"splitProgress",1,1000)
+            fuzzyCompare(face.centerX,root.width*.275,.1)
+            root.players=[sync,mpv]
+            sync.trackTitle="Untitled"
+            compare(root.lockMediaPlayer,mpv)
+            verify(mediaCard.visible)
+            sync.trackTitle=original
+        }
         function test_media_exact_registration() {
             root.allowed=true;root.intro=false;root.players=[sync,firefox,proxy];root.activePlayer=proxy
             sync.isPlaying=false;mpv.isPlaying=false;sync.canControl=true;sync.canTogglePlaying=true
@@ -283,9 +310,9 @@ tail="""
             root.players=[sync];sync.isPlaying=false;root.activePlayer=sync
             compare(root.lockMediaPlayer,sync)
             root.languageCode="ru_RU";wait(80);snap("syncsound-ru")
-            // Explicitly test empty data without fabricated album art.
+            // An empty track should not reserve space for the hidden card.
             sync.trackTitle="";sync.trackArtist=""
-            compare(findChild(mediaCard,"lockMediaTitle").text,"Без названия")
+            compare(root.lockMediaPlayer,null);verify(!mediaCard.visible);verify(!root.showPlayer)
             sync.trackTitle="Synthetic title";sync.trackArtist="Synthetic artist"
         }
     }

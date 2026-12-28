@@ -261,7 +261,7 @@ MouseArea {
     }
     readonly property var lyricSource: independentLyrics
     readonly property MprisPlayer lockMediaPlayer: MediaSelection.chooseLocalPlayer(activePlayer,MprisController.players,Config.options.lock.showMpv)
-    readonly property bool showPlayer: !!activePlayer && !MediaSelection.hasMpvIdentity(activePlayer)
+    readonly property bool showPlayer: MediaSelection.hasTitle(activePlayer) && !MediaSelection.hasMpvIdentity(activePlayer)
         && (!lockMediaPlayer || !MediaSelection.hasSyncSoundIdentity(activePlayer))
         && Config.options.lock.showToolbars && Config.options.lock.showMedia
 
