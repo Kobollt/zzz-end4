@@ -10,7 +10,22 @@ The observed aarch64 Omarchy/Asahi laptop has a single `linux-aurora` default pr
 bash ~/.config/quickshell/zzz-end4/scripts/plymouth-zenless/activate-asahi.sh
 ```
 
-This owner-run command checks architecture, mounted boot partition, expected preset and paths, symlinks, required plugins and free space; stages the theme, makes and verifies private root-only backups, selects the theme, rebuilds **only** `linux-aurora`, and verifies every theme file plus Plymouth script/FreeType/native text plugins in the actual initramfs listing. It restores the exact former config and boot image from the verified backup if rebuild/validation fails. It never reboots automatically. Reboot only after the explicit success message, with a working recovery option available. If activation fails, follow the error/backup path instead of rebooting. Do not copy a previous-kernel backup over a newer kernel.
+This owner-run command checks architecture, mounted boot partition, expected preset and paths, symlinks, required plugins and free space; stages the theme, makes and verifies private root-only backups, selects the theme, rebuilds **only** `linux-aurora`, and verifies every theme file plus Plymouth script/FreeType/native text plugins in the actual initramfs listing. It restores the exact former config and boot image from the verified backup if rebuild/validation fails. It never reboots automatically. On Limine UKI installations do not reboot until the second-phase repair below reports its own verified success. Otherwise reboot only after the explicit success message, with a working recovery option available. If activation fails, follow the error/backup path instead of rebooting. Do not copy a previous-kernel backup over a newer kernel.
+
+
+## Required second phase for the currently enabled Limine UKI
+
+On this Asahi Mac, the firmware runtime `LoaderImageIdentifier` and `StubImageIdentifier` identify **`/boot/efi/EFI/Linux/omarchy_linux-aurora.efi`**. Omarchy's Apple-specific mkinitcpio wrapper deliberately rebuilds the loose `/boot/initramfs-linux-aurora.img` without rebuilding the active UKI. Therefore, a successful loose-initramfs activation alone will not change the LUKS screen.
+
+After the root filesystem theme is `zenless-unlock` and the installed assets have been staged by the initial activation, run:
+
+```bash
+sudo bash ~/.config/quickshell/zzz-end4/scripts/plymouth-zenless/repair-uki-asahi.sh
+```
+
+This targets the exact observed Limine UKI only. It refuses a different boot path, a missing ESP mount, insufficient space, different kernel, signed UKI, Secure Boot, wrong original theme, missing assets or changed embedded command line. It locks the same vendor boot-partition mutex, saves and verifies an exact copy of the old UKI under a root-only `/var/lib/zenless-uki-backup.*` directory, uses the official `mkinitcpio` UKI builder directed to a private stage, and verifies the new embedded initramfs actually selects `zenless-unlock`, contains every theme asset and keeps cryptsetup components. It compares old/new embedded kernel bytes, command line, uname, OS release and optional UEFI splash; it then stages the validated UKI on the same ESP and atomically renames over only the existing boot path, verifying the copy and restoring the original on failure. No Limine entry rewrite, loader reinstall, key changes, fallback deletion, or reboot. Reboot only after `UKI VERIFIED AND INSTALLED`. Keep the old image backup until a successful boot and have recovery access available. If validation fails, do not bypass it or reboot for a test; report the exact failure instead.
+
+`tests/plymouth-zenless/test-uki-repair.sh` exercises the full owner entrypoint with synthetic EFI variables and intentionally non-bootable PE fixtures in a private root: successful replacement, build failure, kernel mismatch, missing file, post-replacement rollback, and signed-image rejection. It does not write host EFI or read actual secrets.
 
 ## Manual stage and activation on Omarchy / Asahi Arch
 

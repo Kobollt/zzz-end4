@@ -95,4 +95,11 @@ for f in script.so label-freetype.so text.so details.so; do
   grep -Eq "^/?usr/lib/plymouth/${f//./\\.}$" <<< "$listing" || fail "Missing Plymouth plugin in initramfs: $f"
 done
 trap - EXIT INT TERM
-printf 'Activated and verified. Backup: %s\nNo reboot performed. Reboot when ready; ordinary LUKS and SDDM passwords are unchanged.\n' "$backup"
+# On this Mac Limine's active UKI contains another initrd. Never claim the
+# loose /boot image controls the disk-unlock screen if a UKI is selected.
+if [[ -e /var/lib/omarchy/limine.enabled ]] && grep -Fxq 'ENABLE_UKI=yes' /etc/default/limine 2>/dev/null; then
+  printf 'Root theme and loose initramfs verified. Backup: %s\n' "$backup"
+  printf 'Active Limine UKI is not updated by this command. Before reboot, run:\n  sudo bash %q\n' "$here/repair-uki-asahi.sh"
+else
+  printf 'Activated and verified. Backup: %s\nNo reboot performed. Reboot when ready; ordinary LUKS and SDDM passwords are unchanged.\n' "$backup"
+fi
