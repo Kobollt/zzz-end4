@@ -26,5 +26,7 @@ python3 ../sddm-options.py upgrade-intro
 sudo install -d -m 0755 /var/lib/zzz-end4
 sudo install -d -m 2750 -o "$uid" -g sddm "/var/lib/zzz-end4/$uid"
 sudo install -d -m 0755 -o "$uid" -g "$(id -g)" "/var/lib/zzz-end4/ui-locale-$uid"
-python3 ../sddm-options.py select-theme
-echo 'Selected zzz-sddm-theme. The current session was not restarted.'
+if [[ ${1:-} != --preserve-selection ]]; then
+    python3 ../sddm-options.py select-theme
+    echo 'Selected zzz-sddm-theme. The current session was not restarted.'
+fi

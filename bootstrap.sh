@@ -11,6 +11,7 @@ main() {
     local dir="$HOME/.config/quickshell/zzz-end4"
     local repo=https://github.com/Kobollt/zzz-end4.git
     local origin status
+    local args=()
     (( EUID != 0 )) || fail 'Run as your desktop user without sudo.'
     command -v pacman >/dev/null || fail 'Arch Linux with pacman is required.'
     command -v git >/dev/null || sudo pacman -Syu --needed git
@@ -28,13 +29,14 @@ main() {
         git fetch origin refs/heads/main
         git merge-base --is-ancestor HEAD FETCH_HEAD || fail 'Local commits differ from origin/main. Resolve them before updating.'
         git merge --ff-only FETCH_HEAD
+        args+=(--update)
     else
         mkdir -p "$(dirname "$dir")"
         # Git refuses an occupied directory and leaves its contents intact.
         git clone --branch main --single-branch "$repo" "$dir"
         cd "$dir"
     fi
-    exec bash ./install.sh
+    exec bash ./install.sh "${args[@]}"
 }
 
 main

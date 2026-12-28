@@ -95,6 +95,16 @@ class SddmInstall(unittest.TestCase):
         self.assertEqual(video.read_bytes(), b"custom intro")
         self.assertIn("video=0", ini.read_text())
 
+    def test_update_keeps_selected_sddm_theme(self):
+        original = "[Theme]\nCurrent = my-theme\n"
+        self.main.write_text(original)
+        self.dropin.parent.mkdir()
+        self.dropin.write_text("[Theme]\nCurrent=another-theme\n")
+        subprocess.run(["bash", self.bootstrap, "--preserve-selection"], env=self.env, check=True)
+        self.assertEqual(self.main.read_text(), original)
+        self.assertEqual(self.dropin.read_text(), "[Theme]\nCurrent=another-theme\n")
+        self.assertTrue((self.theme / "Main.qml").exists())
+
     def test_main_override_and_backup(self):
         original = "[Theme]\nCurrent = old\nCursorSize=24\n[Other]\nCurrent=keep\n"
         self.main.write_text(original)

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Deploy the tracked desktop profile without copying personal state."""
 import argparse
-import filecmp
 import json
 import os
 import re
@@ -29,18 +28,31 @@ def migrate_hyprland(plan):
     legacy = hypr / "hyprland/shellOverrides"
     obsolete = set()
 
+    if not any(path.exists() or path.is_symlink() for path in (legacy / "main.lua", legacy / "animations.lua")):
+        return obsolete
+
     for path in (general, entry, legacy / "main.lua", legacy / "animations.lua"):
         if any(part.is_symlink() for part in (path, *path.parents) if part != HOME):
             raise SystemExit(f"Refusing to migrate through a symlink: {path}")
 
-    if general.is_file():
-        del plan[general]
-    custom = general.read_text() if general.is_file() else ""
-    existing_entry = entry.read_text() if entry.is_file() else ""
-    legacy_require = r"""(?m)^[ \t]*(?:-- Shell overrides --[ \t]*\n)?[ \t]*require\(['"]hyprland[./]shellOverrides[./](main|animations)['"]\)[ \t]*\n?"""
-    updated_entry = re.sub(legacy_require, "", existing_entry)
-    if 'require("custom.general")' in updated_entry:
+    custom = general.read_bytes().decode() if general.is_file() else ""
+    existing_entry = entry.read_bytes().decode() if entry.is_file() else ""
+    legacy_require = re.compile(
+        r"""(?m)^[ \t]*(?:-- Shell overrides --[ \t]*\r?\n)?[ \t]*require[ \t]*\([ \t]*['"]"""
+        r"""hyprland[./]shellOverrides[./](main|animations)['"][ \t]*\)[ \t]*;?[ \t]*(?:--[^\r\n]*)?(?:\r?\n|$)"""
+    )
+    loaded_modules = legacy_require.findall(existing_entry)
+    if loaded_modules:
+        if re.search(r"""(?m)^[ \t]*require[ \t]*\([ \t]*['"]custom[./]general['"]""", existing_entry):
+            updated_entry = legacy_require.sub("", existing_entry)
+        else:
+            updated_entry = legacy_require.sub('require("custom.general")\n', existing_entry, count=1)
+            updated_entry = legacy_require.sub("", updated_entry)
         plan[entry] = updated_entry.encode()
+    elif entry.is_file():
+        # A custom entry point may load these modules indirectly. Preserve
+        # files whose migration cannot be verified from the known imports.
+        return obsolete
 
     old_options = legacy / "main.lua"
     if old_options.is_file():
@@ -60,7 +72,7 @@ def migrate_hyprland(plan):
 
     old_animations = legacy / "animations.lua"
     if old_animations.is_file():
-        if "animations" in re.findall(legacy_require, existing_entry):
+        if "animations" in loaded_modules:
             custom = (custom.rstrip() + "\n\n-- zzz-end4 animation preset begin\n"
                       + old_animations.read_text().rstrip() + "\n-- zzz-end4 animation preset end\n")
             plan[general] = custom.encode()
@@ -81,8 +93,6 @@ def install(apply, hyprland_only=False):
         # Application entry points and their includes use the native .conf names.
         if dest.suffix == ".in":
             dest = dest.with_suffix(".conf")
-        if dest.name == "__restore_video_wallpaper.sh" and dest.exists():
-            continue
         plan[dest] = src
     if not plan:
         raise SystemExit("Install from a git clone of zzz-end4.")
@@ -92,9 +102,6 @@ def install(apply, hyprland_only=False):
         targets = {hypr / name for name in ("hyprland.lua", "hyprland/general.lua", "custom/general.lua")}
         plan = {dest: src for dest, src in plan.items() if dest in targets}
     else:
-        matugen = HOME / ".config/matugen/config.toml"
-        if matugen.with_suffix(".toml.orig").exists():
-            plan[matugen.with_suffix(".toml.orig")] = plan[matugen]
         for src in (ROOT / "Wallpapers").iterdir():
             if src.is_file() and not (walls / src.name).exists():
                 plan[walls / src.name] = src
@@ -105,13 +112,11 @@ def install(apply, hyprland_only=False):
     changed = {}
     for dest, src in plan.items():
         if dest.is_symlink() or any(p.is_symlink() for p in dest.parents if p != HOME):
-            raise SystemExit(f"Refusing to overwrite through a symlink: {dest}")
+            continue
         if dest.exists():
-            if not dest.is_file():
-                raise SystemExit(f"Expected a file: {dest}")
-            if isinstance(src, bytes) and dest.read_bytes() == src:
+            if not isinstance(src, bytes):
                 continue
-            if isinstance(src, Path) and filecmp.cmp(src, dest, shallow=False) and (src.stat().st_mode & 0o111) == (dest.stat().st_mode & 0o111):
+            if dest.read_bytes() == src:
                 continue
         print("replace" if dest.exists() else "create", dest)
         changed[dest] = src
@@ -120,12 +125,13 @@ def install(apply, hyprland_only=False):
     if not apply or not (changed or obsolete):
         print("Nothing to update." if not (changed or obsolete) else "Preview only. Use --apply to install.")
         return
-    backups = HOME / ".local/state/zzz-end4/backups"
-    backups.mkdir(parents=True, exist_ok=True)
-    backup = Path(tempfile.mkdtemp(prefix="desktop-", dir=backups))
-    print("Backup:", backup)
-    for dest in sorted(changed.keys() | obsolete):
-        if dest.exists():
+    replaced = {dest for dest, src in changed.items() if isinstance(src, bytes) and dest.exists()}
+    if replaced or obsolete:
+        backups = HOME / ".local/state/zzz-end4/backups"
+        backups.mkdir(parents=True, exist_ok=True)
+        backup = Path(tempfile.mkdtemp(prefix="desktop-", dir=backups))
+        print("Backup:", backup)
+        for dest in sorted(replaced | obsolete):
             saved = backup / dest.relative_to(HOME)
             saved.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(dest, saved)
@@ -143,7 +149,14 @@ def install(apply, hyprland_only=False):
                 shutil.copy(src, candidate)
             else:
                 candidate.write_text(json.dumps({"background": {"wallpaperPath": str(walls / "laying.png")}}, indent=2) + "\n")
-            candidate.replace(dest)
+            if dest in replaced:
+                candidate.replace(dest)
+            else:
+                try:
+                    os.link(candidate, dest)
+                except FileExistsError:
+                    if isinstance(src, bytes):
+                        raise SystemExit(f"Config appeared during migration: {dest}")
     for dest in sorted(obsolete):
         dest.unlink()
     if obsolete:
@@ -155,7 +168,7 @@ def install(apply, hyprland_only=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--apply", action="store_true", help="back up existing files and install")
+    parser.add_argument("--apply", action="store_true", help="install missing files and apply migrations with backups")
     parser.add_argument("--hyprland-only", action="store_true", help="deploy only the Hyprland files involved in migrating shellOverrides")
     if os.getuid() == 0:
         parser.error("Run as the desktop user without sudo.")

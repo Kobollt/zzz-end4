@@ -8,9 +8,9 @@
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/Kobollt/zzz-end4/main/bootstrap.sh)"
 ```
 
-Скрипт скачает zzz-end4 или обновит существующую копию в `~/.config/quickshell/zzz-end4`, затем запустит [полную установку](install.sh). Она обновляет пакеты Arch, сохраняет резервные копии заменяемых настроек и устанавливает профиль Hyprland, Kitty, Zsh, Matugen и тему SDDM.
+Скрипт скачает или обновит zzz-end4 в `~/.config/quickshell/zzz-end4`, проверит зависимости Arch и установит недостающие файлы профиля Hyprland, Kitty, Zsh, Matugen и темы SDDM.
 
-При обновлении установщик добавляет недостающие файлы и заменяет отличающиеся файлы профиля с резервной копией в `~/.local/state/zzz-end4/backups/`. Существующие обои, `~/.config/illogical-impulse/config.json` и пользовательский `~/.config/hypr/custom/general.lua` сохраняются. При переходе со старой версии установщик переносит настройки из отдельного файла Hyprland в `custom/general.lua` и сохраняет старые файлы в той же резервной копии.
+Существующие конфиги, сочетания клавиш и обои сохраняются. Установщик меняет их только в рамках точечных миграций, таких как перенос `shellOverrides` в `custom/general.lua`, и сохраняет исходные файлы в `~/.local/state/zzz-end4/backups/`. При обновлении сохраняется выбранный менеджер входа и тема SDDM.
 
 После установки перезагрузите компьютер и выберите **Hyprland**. [Подробности и список пакетов](requires/README.md) · [Скрипт запуска](bootstrap.sh)
 
@@ -42,26 +42,11 @@ These previews use the shell’s QML components with a sample profile. The deskt
 
 </details>
 
-## Installation
+## Using an existing end4 profile
 
-For the complete Arch desktop, follow the [installation and requirements guide](requires/README.md). It includes Hyprland Lua, key bindings, Firefox, Kitty, Zsh, Matugen, the Python color tools and wallpapers. Run `bash install.sh` from the clone as your desktop user. The installer upgrades Arch packages, backs up matching profile files, installs and selects the ZZZ SDDM theme and enables SDDM on the next boot. It asks before switching from another display manager.
+Run the [install and update command](#установка-и-обновление-на-arch-linux) at the top of this README. It preserves your current Hyprland configuration. If it already starts a different Quickshell profile, update the startup setting below.
 
-The steps below are for a **shell-only** installation on an existing end4 desktop. Skip them if you installed the complete profile.
-
-### 1. Prepare the desktop
-
-Keep your existing Hyprland Lua configuration and check [dependencies](requires/arch.txt). The shell uses the Material Symbols Rounded font.
-
-### 2. Install the shell
-
-Stop your current shell. Back up any existing `~/.config/quickshell/zzz-end4` directory and your Hyprland configuration before proceeding.
-
-```sh
-mkdir -p ~/.config/quickshell
-git clone https://github.com/Kobollt/zzz-end4.git ~/.config/quickshell/zzz-end4
-```
-
-### 3. Configure startup
+### Configure startup
 
 In `~/.config/hypr/hyprland/variables.lua`, set the shell name used by end4’s startup command.
 
@@ -69,7 +54,7 @@ In `~/.config/hypr/hyprland/variables.lua`, set the shell name used by end4’s 
 hl.env("qsConfig", "zzz-end4")
 ```
 
-### 4. Check the key bindings
+### Check the key bindings
 
 In `~/.config/hypr/hyprland/keybinds.lua`, add any missing bindings below. The editor reads literal `hl.bind("…", …)` entries in this file and `~/.config/hypr/custom/keybinds.lua`. Make sure your end4 configuration loads the custom file when present. New commands go there. Both files support editing and deletion. The editor preserves binding options and checks Lua syntax with `luac` before saving. The editor keeps the previous file as `.lua.zzz-backup` and stores the original binding in a Lua comment above each edited action. Previous commands remain visible in that file until reset or deletion.
 
@@ -90,7 +75,7 @@ hl.layer_rule({
 })
 ```
 
-### 5. Launch and verify
+### Launch and verify
 
 ```sh
 hyprctl reload
@@ -107,15 +92,9 @@ For weather, set `OPENWEATHER_API_KEY` or store your key in `~/.config/illogical
 > [!WARNING]
 > AI tools assisted with the interface design, code, documentation, and tests. Review the scripts and back up your configuration before installing, especially before changing lock-screen or login settings.
 
-## Updating only the shell
+## Restarting the shell after an update
 
-Run these commands from your desktop session. Close Options first. If Git reports a conflict or a divergent branch, stop and preserve local changes before updating.
-
-```sh
-cd ~/.config/quickshell/zzz-end4 && git pull --ff-only origin main
-```
-
-Quickshell watches its configuration. To restart just this shell after a successful pull, run the following while unlocked.
+Quickshell watches its configuration. To restart just this shell after an update, run the following while unlocked.
 
 ```sh
 qs -c zzz-end4 kill
@@ -136,7 +115,7 @@ The wallpaper browser falls back to Home if Wallpapers is missing. **Ctrl+F** se
 
 The full installer includes SDDM. With SDDM, Kitty and Pillow already installed, **Options → Login and lock → SDDM → Apply** will also install a missing ZZZ theme and select it before saving your changes. Confirm sudo in Kitty. Preview runs without sudo and closes with Ctrl+Q. The theme includes the silent TV intro. Apply also installs it on older static themes.
 
-Apply changes the theme for SDDM and leaves the active display manager and session running. Use `bash install.sh` for package installation and service setup.
+Apply changes the theme for SDDM and leaves the active display manager and session running. The install and update command at the top also installs the required packages.
 
 ### Fingerprint prompts
 

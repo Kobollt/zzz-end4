@@ -10,13 +10,20 @@ if [[ "$PWD" != "$(realpath -m "$HOME/.config/quickshell/zzz-end4")" ]]; then
     exit 1
 fi
 
+sddm_args=()
+if [[ ${1:-} == --update ]]; then
+    sddm_args+=(--preserve-selection)
+fi
+
 echo '1/4  Arch packages, including SDDM'
 mapfile -t packages < requires/arch.txt
 if ! pacman -T ttf-material-symbols-variable >/dev/null; then
     packages+=(ttf-material-symbols-variable)
 fi
 sudo pacman -Syu --needed "${packages[@]}"
-xdg-user-dirs-update
+if [[ ! -e "${XDG_CONFIG_HOME:-$HOME/.config}/user-dirs.dirs" && ! -L "${XDG_CONFIG_HOME:-$HOME/.config}/user-dirs.dirs" ]]; then
+    xdg-user-dirs-update
+fi
 
 echo '2/4  Color tools'
 bash requires/setup-colors.sh
@@ -26,7 +33,11 @@ python3 scripts/install-dotfiles.py --apply
 Hyprland --verify-config -c "$HOME/.config/hypr/hyprland.lua"
 
 echo '4/4  SDDM login screen'
-bash scripts/sddm-presentation/bootstrap.sh
+bash scripts/sddm-presentation/bootstrap.sh "${sddm_args[@]}"
+if [[ ${1:-} == --update ]]; then
+    echo 'Update complete.'
+    exit 0
+fi
 manager=/etc/systemd/system/display-manager.service
 if [[ ! -L "$manager" && ! -e "$manager" ]]; then
     sudo systemctl enable sddm.service

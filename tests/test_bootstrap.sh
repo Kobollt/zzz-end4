@@ -16,9 +16,11 @@ git config --global user.name Test
 git config --global user.email test@example.invalid
 git config --global url."file://$up".insteadOf https://github.com/Kobollt/zzz-end4.git
 cmd=$(grep -m1 '^bash -c ' README.md)
-grep -Fxq "$cmd" requires/README.md
+test "$(rg -c '^bash -c .*bootstrap\.sh' README.md)" = 1
 publish() {
-    echo "echo $1 >> \"\$HOME/runs\"" > "$up/install.sh"
+    cat > "$up/install.sh" <<EOF
+printf '%s|%s\n' '$1' "\$*" >> "\$HOME/runs"
+EOF
     git -C "$up" add install.sh
     git -C "$up" commit -qm "$1"
 }
@@ -33,4 +35,4 @@ test "$(cat "$dir/local-file")" = local
 mv "$dir/local-file" "$tmp/local-file"
 git -C "$dir" remote set-url origin https://example.invalid/another.git
 if bash -c "$cmd"; then exit 1; fi
-test "$(cat "$HOME/runs")" = $'first\nsecond\nsecond'
+test "$(cat "$HOME/runs")" = $'first|\nsecond|--update\nsecond|--update'

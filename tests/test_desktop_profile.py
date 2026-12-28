@@ -20,7 +20,7 @@ class DesktopProfile(unittest.TestCase):
         return subprocess.run([sys.executable, str(ROOT / "scripts/install-dotfiles.py"), *args],
                               env=self.env, check=check, text=True, capture_output=True)
 
-    def test_backup_and_personal_files(self):
+    def test_add_missing_files_and_preserve_local_configs(self):
         history = self.home / ".zsh/.zsh_history"
         history.parent.mkdir()
         history.write_text("unchanged")
@@ -28,15 +28,29 @@ class DesktopProfile(unittest.TestCase):
         settings = self.home / ".config/illogical-impulse/config.json"
         settings.parent.mkdir(parents=True)
         settings.write_text('{"existing":true}')
+        local_configs = {
+            ".zshrc": b"original",
+            ".config/kitty/kitty.conf": b"font_size 18",
+            ".config/matugen/config.toml": b"# local theme",
+            ".config/matugen/config.toml.orig": b"# original theme",
+            ".config/hypr/hyprland/keybinds.lua": b"-- my shortcuts",
+            "Pictures/Wallpapers/laying.png": b"custom wallpaper",
+        }
+        for relative, content in local_configs.items():
+            dest = self.home / relative
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(content)
         self.deploy()
         self.assertEqual((self.home / ".zshrc").read_text(), "original")
         self.deploy("--apply")
-        saved, = self.home.glob(".local/state/zzz-end4/backups/*/.zshrc")
-        self.assertEqual(saved.read_text(), "original")
+        for relative, content in local_configs.items():
+            self.assertEqual((self.home / relative).read_bytes(), content)
+        self.assertFalse((self.home / ".local/state/zzz-end4/backups").exists())
         self.assertEqual(history.read_text(), "unchanged")
         for source in (ROOT / "dotfiles").rglob("*.in"):
             installed = self.home / source.relative_to(ROOT / "dotfiles").with_suffix(".conf")
-            self.assertEqual(installed.read_bytes(), source.read_bytes())
+            expected = local_configs.get(str(installed.relative_to(self.home)), source.read_bytes())
+            self.assertEqual(installed.read_bytes(), expected)
         self.assertEqual(settings.read_text(), '{"existing":true}')
         self.assertTrue(os.access(self.home / ".config/hypr/custom/scripts/Wallpaper.sh", os.X_OK))
         self.assertIn("Nothing to update", self.deploy("--apply").stdout)
@@ -51,15 +65,18 @@ class DesktopProfile(unittest.TestCase):
         entry = hypr / "hyprland.lua"
         entry.write_text('require("custom.general")\nrequire("hyprland.shellOverrides.main")\n'
                          'require("hyprland/shellOverrides/animations")\n-- local entry\n')
+        base_general = hypr / "hyprland/general.lua"
+        base_general.write_text("-- My main Hyprland config\n")
         old = 'hl.config({ input = { touchpad = { scroll_factor = 1.4 } } })\n'
         (legacy / "main.lua").write_text(old)
         animation = 'hl.animation({ leaf = "windowsIn", enabled = false })\n'
         (legacy / "animations.lua").write_text(animation)
-        self.deploy("--hyprland-only")
+        self.deploy()
         self.assertTrue(legacy.is_dir())
-        self.deploy("--hyprland-only", "--apply")
+        self.deploy("--apply")
         self.assertFalse(legacy.exists())
-        self.assertFalse((self.home / ".zshrc").exists())
+        self.assertTrue((self.home / ".zshrc").is_file())
+        self.assertEqual(base_general.read_text(), "-- My main Hyprland config\n")
         self.assertEqual(entry.read_text(), 'require("custom.general")\n-- local entry\n')
         self.assertIn('-- local general configuration', general.read_text())
         self.assertIn('-- zzz-end4 option: input:touchpad:scroll_factor', general.read_text())
@@ -72,10 +89,12 @@ class DesktopProfile(unittest.TestCase):
         self.assertIn(animation, general.read_text())
         self.assertIn("Nothing to update", self.deploy("--hyprland-only", "--apply").stdout)
 
-    def test_unmanaged_link_aborts_before_modifying_any_file(self):
+    def test_preserve_symlink_and_add_other_files(self):
         (self.home / ".zshrc").symlink_to(self.home / "other")
-        self.assertNotEqual(self.deploy("--apply", check=False).returncode, 0)
-        self.assertFalse((self.home / ".config/hypr/hyprland.lua").exists())
+        self.deploy("--apply")
+        self.assertTrue((self.home / ".zshrc").is_symlink())
+        self.assertFalse((self.home / "other").exists())
+        self.assertTrue((self.home / ".config/hypr/hyprland.lua").is_file())
 
 
 if __name__ == "__main__":
