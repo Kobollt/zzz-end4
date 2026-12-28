@@ -2,52 +2,36 @@
 
 Профиль рассчитан на Hyprland с конфигурацией Lua. Проверялся с Hyprland 0.57.2, Quickshell 0.3.2 и Matugen 4.2. Для установки нужны обычная учётная запись, рабочий видеодрайвер и доступ в интернет. Команды для домашнего каталога выполняйте без sudo.
 
-## 1. Получить проект
+## Обновление установленного zzz-end4 одной командой
 
-Для новой установки выполните
-
-```bash
-sudo pacman -Syu --needed git
-mkdir -p ~/.config/quickshell
-git clone https://github.com/Kobollt/zzz-end4.git ~/.config/quickshell/zzz-end4
-cd ~/.config/quickshell/zzz-end4
-```
-
-Если проект уже установлен, достаточно обновить его
+Закройте Options, сохраните работу и выполните в терминале
 
 ```bash
-cd ~/.config/quickshell/zzz-end4
-git pull --ff-only origin main
+cd ~/.config/quickshell/zzz-end4 && git pull --ff-only origin main && bash install.sh
 ```
 
-Если Git сообщает о конфликте, сохраните локальные изменения перед продолжением. Один только pull обновляет оболочку и файлы в репозитории. Для переноса настроек Hyprland, Kitty и Zsh выполните также шаг 3.
+## Установка на чистое устройство
 
-## 2. Установить зависимости
-
-Из корня проекта установите [пакеты Arch](arch.txt). Команда обновляет систему целиком. Если уже используете другой аудиосервер, проверьте предложенные замены перед подтверждением.
+Если Git ещё не установлен, сначала установите его командой `sudo pacman -Syu --needed git`. Затем выполните
 
 ```bash
-sudo pacman -Syu --needed - < requires/arch.txt
-xdg-user-dirs-update
+git clone https://github.com/Kobollt/zzz-end4.git ~/.config/quickshell/zzz-end4 && cd ~/.config/quickshell/zzz-end4 && bash install.sh
 ```
 
-Для значков нужен **Material Symbols Rounded**. Если шрифта нет, установите пакет `ttf-material-symbols-variable-git` из AUR через привычный менеджер, например `yay -S --needed ttf-material-symbols-variable-git`. Проверьте вывод `fc-match 'Material Symbols Rounded'`. Для заголовков используется Blast, при отсутствии сработает системная замена. Inter и Caskaydia Cove Nerd Font включены в список пакетов.
+**После успешной установки перезагрузите устройство и выберите Hyprland на экране входа.** Если раньше был включён другой менеджер входа, ответьте `y` на вопрос о переходе на SDDM. При ответе `n` прежний менеджер останется активным.
 
-Цвета создают **Matugen** и **materialyoucolor**. OpenCV и NumPy определяют цветовую схему, Pillow обрабатывает изображения. Pywal и Pywalfox для этого не нужны. Для нового окружения используйте Python 3.12. Скрипт ниже проверит окружение end4 в `~/.local/state/quickshell/.venv`. Если его нет, создаст через uv. Если библиотеки уже доступны, повторной установки не будет.
+## Что делает install.sh
 
-```bash
-bash requires/setup-colors.sh
-```
+1. Обновляет Arch через `pacman -Syu` и устанавливает [пакеты](arch.txt), включая SDDM, Firefox, Kitty и Zsh. При отсутствии Material Symbols установит шрифт из репозитория Arch. Проверьте предложенные замены пакетов, особенно если используете другой аудиосервер.
+2. Проверяет зависимости для цветов. Matugen и materialyoucolor создают палитру. OpenCV, NumPy и Pillow обрабатывают изображения. Pywal не требуется. Скрипт [setup-colors.sh](setup-colors.sh) создаёт окружение Python 3.12 в `~/.local/state/quickshell/.venv` через uv, если его нет.
+3. Сохраняет заменяемые файлы в `~/.local/state/zzz-end4/backups/`, устанавливает профиль и проверяет конфигурацию Hyprland. Для предварительного просмотра списка замен можно выполнить `python3 scripts/install-dotfiles.py` из каталога проекта.
+4. Устанавливает и выбирает статическую тему ZZZ. Существующую тему ZZZ, её аватар, обои и настройки сохраняет. Если в `/etc/sddm.conf` есть параметр `Current` раздела `[Theme]`, меняет его с созданием нумерованной резервной копии. В остальных случаях создаёт `/etc/sddm.conf.d/zzzz-zzz-end4.conf`. Включает SDDM для следующей загрузки, не прерывая текущий сеанс.
 
-## 3. Перенести профиль
+Для изменения оформления позже откройте **Options → Login and lock → SDDM → Apply**. Если пакет SDDM уже есть, кнопка установит отсутствующую тему и применит параметры после подтверждения sudo в Kitty. Предпросмотр не требует sudo. Для видеоинтро нужен отдельный файл.
 
-Проверьте список изменений первой командой. Вторая команда сохранит заменяемые файлы в отдельной папке внутри `~/.local/state/zzz-end4/backups/` и выведет её путь. Закройте Options перед применением.
+Для обновления только оболочки без замены локальных конфигов используйте `cd ~/.config/quickshell/zzz-end4 && git pull --ff-only origin main`. При конфликте Git сохраните локальные изменения перед продолжением.
 
-```bash
-python3 scripts/install-dotfiles.py
-python3 scripts/install-dotfiles.py --apply
-Hyprland --verify-config -c ~/.config/hypr/hyprland.lua
-```
+## Состав профиля
 
 Установщик копирует файлы из [dotfiles](../dotfiles), включая скрытые. Совпадающие файлы заменяются, в том числе ваши привязки клавиш, `~/.zshrc` и шаблоны Matugen. Дополнительные файлы в каталогах остаются на месте. Символические ссылки автоматически не заменяются. Чтобы вернуть старую версию конкретного файла, скопируйте его из выведенного каталога резервной копии по тому же относительному пути.
 
@@ -55,8 +39,6 @@ Hyprland --verify-config -c ~/.config/hypr/hyprland.lua
 - **Kitty** запускает Zsh напрямую. Менять системную оболочку через chsh необязательно. При первом запуске Zinit скачает Powerlevel10k и плагины с GitHub. Для запуска без загрузок используйте `ZZZ_OFFLINE=1 kitty`. Личные настройки можно хранить в `~/.zshrc.local`.
 - **Matugen** создаёт палитру оболочки, цвета Hyprland, Hyprlock и Fuzzel. Для Kitty включите окраску терминала в Options. Стартовая тема Kitty работает до первой генерации цветов.
 - **Wallpapers** копируются в каталог изображений XDG, обычно `~/Pictures/Wallpapers`. Существующие изображения не заменяются. Для нового профиля выбирается `laying.png`. Существующий `~/.config/illogical-impulse/config.json` сохраняется.
-
-После успешной проверки выйдите из сеанса и войдите в Hyprland. Если установлена только оболочка без профиля, для перезапуска достаточно `qs -c zzz-end4 kill` и `qs -c zzz-end4 -d`.
 
 ## Сочетания клавиш
 
@@ -86,5 +68,5 @@ Hyprland --verify-config -c ~/.config/hypr/hyprland.lua
 | Видеообои | `mpvpaper` |
 | Темы приложений | `adw-gtk-theme`, по желанию `kde-material-you-colors` |
 | Расширения терминала | `lazygit yazi starship` по желанию. По умолчанию используется Powerlevel10k |
-| Вход в систему | [Отдельная установка темы SDDM](../README.md#login-screen-on-a-second-machine). Для отпечатков нужен `fprintd` и поддержка PAM |
+| Вход в систему | SDDM устанавливается автоматически. Для отпечатков нужен `fprintd` и поддержка PAM |
 | Дополнительные приложения | `telegram-desktop`, `code`, `discord`, `pavucontrol`, `btop` или собственные команды в `hyprland/keybinds.lua`. Для Super + F2 нужна команда `meowsic` |

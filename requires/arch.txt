@@ -45,3 +45,7 @@ dolphin
 papirus-icon-theme
 ttf-cascadia-code-nerd
 inter-font
+sddm
+xorg-server
+xorg-xauth
+xorg-xrdb

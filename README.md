@@ -32,7 +32,15 @@ These previews use the shell’s QML components with a sample profile. The deskt
 
 ## Installation
 
-For the complete Arch desktop, follow the [installation and requirements guide](requires/README.md). It includes Hyprland Lua, key bindings, Firefox, Kitty, Zsh, Matugen, the Python color tools and wallpapers. Run `python3 scripts/install-dotfiles.py` to preview file changes and `python3 scripts/install-dotfiles.py --apply` to install with backups.
+For the complete Arch desktop, follow the [installation and requirements guide](requires/README.md). It includes Hyprland Lua, key bindings, Firefox, Kitty, Zsh, Matugen, the Python color tools and wallpapers. Run `bash install.sh` from the clone as your desktop user. The installer upgrades Arch packages, backs up matching profile files, installs and selects the ZZZ SDDM theme and enables SDDM on the next boot. It asks before switching from another display manager.
+
+To update an existing full profile, including local key bindings, Kitty and Zsh, run
+
+```bash
+cd ~/.config/quickshell/zzz-end4 && git pull --ff-only origin main && bash install.sh
+```
+
+Reboot when finished and select Hyprland.
 
 The steps below are for a **shell-only** installation on an existing end4 desktop. Skip them if you installed the complete profile.
 
@@ -122,19 +130,9 @@ The wallpaper browser falls back to Home if Wallpapers is missing. **Ctrl+F** se
 
 ### Login screen on a second machine
 
-For Arch with SDDM already in use, install the optional dependencies. Zenity can replace kdialog. No particular file manager is required.
+The full installer includes SDDM. With SDDM, Kitty and Pillow already installed, **Options → Login and lock → SDDM → Apply** will also install a missing ZZZ theme and select it before saving your changes. Confirm sudo in Kitty. Preview runs without sudo and closes with Ctrl+Q. The bundled theme is static unless you supply the optional intro video.
 
-```sh
-sudo pacman -S --needed sddm qt6-multimedia-ffmpeg qt6-5compat python-pillow kitty kdialog
-```
-
-Open **Login and lock → SDDM → Preview** to test the bundled theme. Close the preview with Ctrl+Q. For a machine without the ZZZ theme, run the installer as your regular user. It asks for sudo, creates the user cache and installs a static theme with no personal avatar. The optional intro requires a separate local video. Existing themes are left intact.
-
-```sh
-~/.config/quickshell/zzz-end4/scripts/sddm-presentation/bootstrap.sh
-```
-
-Reopen Options and use **Apply**. To select the newly installed theme, set `Current=zzz-sddm-theme` under `[Theme]` in the active SDDM configuration. Check for an overriding `/etc/sddm.conf`. The installer does not change your display manager or restart the current session.
+Apply changes the theme for SDDM and leaves the active display manager and session running. Use `bash install.sh` for package installation and service setup.
 
 ### Fingerprint prompts
 

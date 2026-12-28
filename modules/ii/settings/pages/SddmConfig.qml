@@ -180,6 +180,7 @@ ContentPage {
         property string action
         onExited: (code, status) => {
             if (action === "apply") {
+                if (code === 0) page.installed = true
                 page.message = code === 0 ? Translation.tr("Login settings saved") : Translation.tr("Settings not saved. Check sudo confirmation.")
                 page.finishExternal()
             } else {
@@ -233,9 +234,9 @@ ContentPage {
             color: ZzzStyle.accent
             visible: text !== ""
             text: page.message || (page.lockTab || !page.ready ? ""
-                : !page.greeter ? Translation.tr("Install SDDM with sddm-greeter-qt6 for Preview.")
-                : !page.installed ? Translation.tr("Before Apply, run ~/.config/quickshell/zzz-end4/scripts/sddm-presentation/bootstrap.sh and reopen Options.")
-                : !page.terminal ? Translation.tr("Install kitty for sudo confirmation.") : "")
+                : !page.greeter ? Translation.tr("Run bash install.sh in the zzz-end4 folder to install SDDM.")
+                : !page.terminal ? Translation.tr("Install kitty for sudo confirmation.")
+                : !page.installed ? Translation.tr("Apply will install and select the ZZZ login theme using sudo.") : "")
             onTextChanged: if (text) page.contentY = 0
         }
         Layout.fillWidth: true
@@ -492,7 +493,7 @@ ContentPage {
             Action {
                 materialIcon: "save"
                 mainText: Translation.tr("Apply")
-                enabled: page.ready && page.installed && page.terminal && !page.externalJobActive
+                enabled: page.ready && page.greeter && page.terminal && !page.externalJobActive
                 selected: true
                 onClicked: page.run("apply")
             }

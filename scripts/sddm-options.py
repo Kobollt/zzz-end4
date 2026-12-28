@@ -256,6 +256,47 @@ def preview(folder):
     return subprocess.call(['sddm-greeter-qt6', '--test-mode', '--theme', str(folder)])
 
 
+def selected_config(text):
+    """Change only Current in [Theme], preserving all unrelated settings."""
+    lines = text.splitlines(keepends=True)
+    in_theme = False
+    found = False
+    result = []
+    for line in lines:
+        header = re.match(r"^\s*\[([^\]]+)\]", line)
+        if header:
+            in_theme = header[1].strip() == "Theme"
+        if in_theme and re.match(r"^\s*Current\s*=", line):
+            line = "Current=zzz-sddm-theme\n"
+            found = True
+        result.append(line)
+    return "".join(result) if found else None
+
+
+def select_theme():
+    # /etc/sddm.conf overrides the drop-ins. Only edit it if it already
+    # sets the theme. Otherwise own a dedicated local drop-in.
+    main = Path("/etc/sddm.conf")
+    target = Path("/etc/sddm.conf.d/zzzz-zzz-end4.conf")
+    replacement = selected_config(main.read_text()) if main.is_file() else None
+    if replacement is not None:
+        target = main
+    else:
+        replacement = "[Theme]\nCurrent=zzz-sddm-theme\n"
+    if target.is_symlink():
+        raise ValueError(f"Refusing a linked SDDM config: {target}")
+    mode = "0644"
+    if target.exists():
+        if target.read_text() == replacement:
+            return
+        mode = format(target.stat().st_mode & 0o777, "04o")
+    with tempfile.TemporaryDirectory() as work:
+        draft = Path(work) / "theme.conf"
+        draft.write_text(replacement)
+        subprocess.run(["sudo", "/usr/bin/install", "-D", "--backup=numbered", "-m", mode,
+                        "-o", "root", "-g", "root", "--", str(draft), str(target)], check=True)
+
+
 def apply(folder):
     # The privileged command can install only these specific data files.
     for rel in (AVATAR, WALL, INI):
@@ -267,6 +308,9 @@ def apply(folder):
 
 def main():
     mode = sys.argv[1]
+    if mode == 'select-theme':
+        select_theme()
+        return 0
     if mode == 'stage':
         stage(Path(sys.argv[2]))
         return 0
@@ -289,6 +333,8 @@ def main():
                               terminal=bool(shutil.which('kitty')))))
         return 0
     if mode == 'install-data':
+        # Run in Kitty, where sudo has a terminal, never from read/preview.
+        subprocess.run(["bash", str(PRESENTATION / "bootstrap.sh")], check=True)
         apply(Path(sys.argv[2]))
         (Path(sys.argv[2]) / ".saved").touch()
         return 0
