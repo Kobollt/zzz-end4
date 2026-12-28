@@ -30,7 +30,7 @@ class FastfetchProfile(unittest.TestCase):
         self.data = self.home / ".local/share/fastfetch"
         self.presets = self.data / "presets"
         self.presets.mkdir(parents=True)
-        for name in ("custom.jsonc", "compact.jsonc"):
+        for name in ("custom.jsonc", "medium.jsonc", "compact.jsonc"):
             shutil.copy(PRESETS / name, self.presets / name)
         photos = self.data / "images/random"
         photos.mkdir(parents=True)
@@ -46,6 +46,8 @@ class FastfetchProfile(unittest.TestCase):
         env = dict(os.environ, HOME=str(self.home), PATH=f"{self.bin}:{os.environ['PATH']}",
                    TERM=term, FF_LOG=str(self.log), BLOCK=str(self.block))
         env.pop("KITTY_WINDOW_ID", None)
+        env.pop("NIRI_SOCKET", None)
+        env.pop("XDG_CURRENT_DESKTOP", None)
         if not photo:
             shutil.rmtree(self.data / "images")
         master, slave = pty.openpty()
@@ -64,18 +66,18 @@ class FastfetchProfile(unittest.TestCase):
         return calls[0]
 
     def test_adaptive_width(self):
-        for cols, expected in ((50, 12), (57, 19), (62, 24), (95, 24)):
+        for cols, expected in ((55, 10), (57, 12), (65, 20), (77, 20), (78, 18), (95, 20)):
             with self.subTest(columns=cols):
                 call = self.start(cols, 24)
                 self.assertEqual(call[call.index("--logo-width") + 1], str(expected))
                 self.assertEqual(call[call.index("--logo-type") + 1], "kitty")
                 self.assertTrue(call[call.index("--logo") + 1].startswith(str(self.data / "images/random")))
-                self.assertLessEqual(expected + 38, cols)
-        for name in ("custom.jsonc", "compact.jsonc"):
+                self.assertLessEqual(expected + (60 if cols >= 78 else 45), cols)
+        for name in ("custom.jsonc", "medium.jsonc", "compact.jsonc"):
             self.assertEqual((self.presets / name).read_bytes(), (PRESETS / name).read_bytes())
 
     def test_narrow_and_short_fallbacks(self):
-        for cols, rows, name in ((37, 24, "compact"), (49, 24, "custom"), (100, 16, "compact")):
+        for cols, rows, name in ((37, 24, "compact"), (49, 24, "medium"), (100, 16, "compact")):
             with self.subTest(columns=cols, rows=rows):
                 call = self.start(cols, rows)
                 self.assertEqual(call[1], str(self.presets / f"{name}.jsonc"))
@@ -89,19 +91,19 @@ class FastfetchProfile(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("fastfetch"), "fastfetch is required")
     def test_actual_fastfetch_accepts_presets(self):
-        for preset in ("custom", "compact"):
+        for preset, width in (("custom", 56), ("medium", 41), ("compact", 8)):
             out = subprocess.check_output(["fastfetch", "--config", str(PRESETS / f"{preset}.jsonc"),
                                            "--pipe", "true", "--logo-type", "none"], text=True)
             self.assertNotIn("Error:", out)
-            if preset == "custom":
-                # Five glyph rows plus footer; no text row consumes more than
-                # the 38 cells reserved by the startup wrapper in this fixture.
-                lines = [line.rstrip() for line in out.splitlines()]
-                self.assertEqual(len([s for s in lines if s.startswith("█")]), 5)
-                self.assertTrue(any(len(s) == 34 and s.startswith("━") for s in lines))
-                self.assertLessEqual(max(map(len, lines)), 38)
+            lines = [line.rstrip() for line in out.splitlines()]
+            if preset != "compact":
+                self.assertEqual(len([s for s in lines if s == "█"*width]), 2)
+                self.assertEqual(len([s for s in lines if s.startswith(("█","╚")) and s != "█"*width]), 6)
+                self.assertLessEqual(max(map(len, lines)), width)
             else:
                 self.assertIn("KOBOLLT", out)
+                self.assertIn("██ ██ ██", out)
+
 
 
 if __name__ == "__main__":

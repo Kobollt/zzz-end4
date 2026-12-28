@@ -6,18 +6,25 @@ if (( $+commands[fastfetch] )) && [[ $- == *i* ]]; then
         setopt localoptions nocaseglob
         local ff_dir="$HOME/.local/share/fastfetch"
         local config="$ff_dir/presets/custom.jsonc"
-        local -i cols=${COLUMNS:-80} rows=${LINES:-24} width
+        local -i cols=${COLUMNS:-80} rows=${LINES:-24} width reserve=60
         local -a logo_args=(--logo-type none)
+        local wm_config="" niri_version="" version_info=""
         local -a photos
 
         [[ -r "$config" ]] || { command fastfetch; return; }
-        if (( cols < 38 || rows < 17 )) && [[ -r "$ff_dir/presets/compact.jsonc" ]]; then
-            config="$ff_dir/presets/compact.jsonc"
-        elif (( cols >= 50 && rows >= 17 )) && [[ -t 1 && ( "$TERM" == xterm-kitty || -n "${KITTY_WINDOW_ID:-}" ) ]]; then
-            # Keep 38 cells for the banner, stats and spacing. Width-only
-            # preserves the picture's native aspect ratio in Kitty.
-            width=$(( cols - 38 ))
-            (( width > 24 )) && width=24
+        # The full artwork is 56 cells; the narrow shadow wordmark is 41.
+        # Avoid truncation rather than allowing Kitty to wrap the letter rows.
+        if (( cols < 45 || rows < 19 )); then
+            [[ -r "$ff_dir/presets/compact.jsonc" ]] && config="$ff_dir/presets/compact.jsonc"
+            reserve=0
+        elif (( cols < 78 )); then
+            [[ -r "$ff_dir/presets/medium.jsonc" ]] && config="$ff_dir/presets/medium.jsonc"
+            reserve=45
+        fi
+        if (( reserve > 0 && cols >= reserve + 10 && rows >= 19 )) && [[ -t 1 && ( "$TERM" == xterm-kitty || -n "${KITTY_WINDOW_ID:-}" ) ]]; then
+            width=$(( cols - reserve ))
+            # Fit the square photo within the text block without a huge image.
+            (( width > 20 )) && width=20
             if [[ ! -r "${_ZZZ_FASTFETCH_PHOTO:-}" ]]; then
                 photos=("$ff_dir"/images/random/*.jpg(N.) "$ff_dir"/images/random/*.jpeg(N.) "$ff_dir"/images/random/*.png(N.))
                 if (( ${#photos} )); then
@@ -28,7 +35,26 @@ if (( $+commands[fastfetch] )) && [[ $- == *i* ]]; then
                 logo_args=(--logo "$_ZZZ_FASTFETCH_PHOTO" --logo-type kitty --logo-width "$width")
             fi
         fi
-        command fastfetch --config "$config" "${logo_args[@]}"
+        # The patched executable is niri-zoom, but this is the Niri compositor,
+        # not a different window manager. Keep its actual reported version.
+        if [[ "${XDG_CURRENT_DESKTOP:l}" == niri || -n "${NIRI_SOCKET:-}" ]]; then
+            # Fastfetch 2.72 removed per-module CLI flags. A private config
+            # copy avoids mutating shared presets or printing niri-zoom.
+            wm_config=$(mktemp "${TMPDIR:-/tmp}/zzz-fastfetch.XXXXXX.jsonc") || return
+            if (( $+commands[niri] )); then
+                version_info=$(command niri --version 2>/dev/null)
+                niri_version="${${(z)version_info}[2]}"
+                [[ "$niri_version" =~ '^[0-9][0-9A-Za-z._+-]*$' ]] || niri_version=""
+            fi
+            if sed "/\"type\": \"wm\"/,/}/s/\"format\": .*/\"format\": \"niri${niri_version:+ $niri_version} ({protocol-name})\"/" "$config" > "$wm_config"; then
+                config="$wm_config"
+            fi
+        fi
+        {
+            command fastfetch --config "$config" "${logo_args[@]}"
+        } always {
+            [[ -z "$wm_config" ]] || rm -f -- "$wm_config"
+        }
     }
 
     # Keep manual Fastfetch options native rather than injecting an alias.
