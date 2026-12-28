@@ -762,20 +762,6 @@ Item {
         }
     }
 
-    Item {
-        anchors.fill: parent
-        visible: modelCount === 0
-        z: 50
-        Rectangle {
-            width: Math.min(340, parent.width-30); height: 66
-            x: Math.max(12, Math.min(parent.width-width-12, root.gridStartX+root.columnStep*1.1-width/2))
-            y: (parent.height-height)/2
-            radius:18;color:"#d81c1d20";border.width:1;border.color:ZzzStyle.line
-            MaterialSymbol {x:17;anchors.verticalCenter:parent.verticalCenter;text:root.showFeaturedOnly?"favorite_border":"image_not_supported";iconSize:28;color:ZzzStyle.muted}
-            Text {x:58;width:parent.width-70;anchors.verticalCenter:parent.verticalCenter;color:ZzzStyle.paper;text:root.showFeaturedOnly?Translation.tr("No featured wallpapers"):Translation.tr("No wallpapers found");font{family:ZzzStyle.body;pixelSize:17;weight:Font.DemiBold;italic:true}elide:Text.ElideRight}
-        }
-    }
-
     Timer {
         id:visualPreviewTimer
         interval:root.motionEnabled?145:0

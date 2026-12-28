@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import Quickshell.Io
+import "SettingsIndex.js" as Index
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
@@ -8,7 +9,7 @@ import qs.modules.common.widgets
 TextField {
     id: field
     required property var pages
-    signal chosen(int pageIndex, string term, bool lockTab)
+    signal chosen(int pageIndex, string term, bool lockTab, string section)
     placeholderText: Translation.tr("Search settings") + "   Ctrl+F"
     color: ZzzStyle.paper
     placeholderTextColor: "#ababaf"
@@ -25,44 +26,56 @@ TextField {
         onActivated: { field.forceActiveFocus(); field.selectAll() }
     }
 
-    // Read labels only on first search. Instantiating every page would start
-    // external jobs, timers and device queries just to construct an index.
-    property bool started: false
+    // Cache translated names when Options opens, before the first keystroke.
     property int revision: 0
-    onTextChanged: {
-        if (text.trim()) started = true
-        results.currentIndex = 0
-    }
+    onTextChanged: results.currentIndex = 0
     Repeater {
         id: sources
-        model: field.started ? field.pages : []
+        model: field.pages
+        onItemAdded: field.revision++
         delegate: Item {
+            id: source
             required property var modelData
-            property var labels: []
+            readonly property var labels: Index.read(file.text(), modelData.key)
             FileView {
-                path: modelData.component.toString().replace(/^file:\/\//, "")
-                onLoaded: {
-                    const lines = text().split("\n")
-                    let lock = false
-                    const entries = []
-                    for (const line of lines) {
-                        if (line.includes("visible: page.lockTab") && !line.includes("&&")) lock = true
-                        const match = /\b(?:title|text|mainText|displayName|label|sectionTitle):\s*Translation\.tr\(["']([^"']+)["']\)/.exec(line)
-                        if (match && match[1].length < 75 && !/%[0-9]/.test(match[1]))
-                            entries.push({name: match[1], lock: lock})
-                    }
-                    labels = entries
-                    field.revision++
-                }
+                id: file
+                path: decodeURIComponent(source.modelData.component.toString().replace(/^file:\/\//, ""))
+                blockLoading: true
             }
         }
+    }
+
+    readonly property var catalog: {
+        const rev = revision
+        const rows = []
+        const seen = new Set()
+        for (let i = 0; i < pages.length; ++i) {
+            const page = pages[i]
+            const source = sources.itemAt(i)
+            const entries = [{name: "", group: "", keys: [], target: "", lock: false}].concat(source ? source.labels : [])
+            for (const entry of entries) {
+                const group = Translation.tr(entry.group)
+                const title = entry.name ? Translation.tr(entry.name) : page.name
+                const tab = entry.lock ? Translation.tr("Lock Screen") : page.key === "lock" ? "SDDM" : page.name
+                const context = group ? tab + "  /  " + group : tab
+                const id = i + ":" + context + ":" + title
+                if (seen.has(id)) continue
+                seen.add(id)
+                const terms = [title, context, page.name, page.key, entry.name, entry.group]
+                const visibleTerms = Index.normalize(terms.join(" "))
+                rows.push({page: i, term: Translation.tr(entry.target), group, lock: entry.lock,
+                    name: title, context, label: Index.normalize(title), english: Index.normalize(entry.name),
+                    visibleTerms, search: visibleTerms + " " + Index.normalize(entry.keys.join(" "))})
+            }
+        }
+        return rows
     }
     function choose(i) {
         const item = results.model[i]
         if (!item) return
         text = ""
         focus = false
-        chosen(item.page, item.term, item.lock)
+        chosen(item.page, item.term, item.lock, item.group)
     }
     Keys.onEscapePressed: text = ""
     Keys.onDownPressed: results.incrementCurrentIndex()
@@ -71,8 +84,9 @@ TextField {
 
     Rectangle {
         y: field.height + 4
-        width: field.width
-        height: Math.max(42, Math.min(252, results.contentHeight))
+        anchors.right: parent.right
+        width: Math.min(field.parent.width - 40, 440)
+        height: Math.max(48, Math.min(312, field.parent.height - 60, results.contentHeight))
         visible: field.text.trim().length > 0 && field.activeFocus
         color: "#17171b"
         radius: 12
@@ -81,33 +95,19 @@ TextField {
             anchors.fill: parent
             clip: true
             TouchpadScroll { view: results }
-            model: {
-                const rev = field.revision
-                const query = field.text.trim().toLowerCase()
-                if (!query) return []
-                const hits = []
-                for (let i = 0; i < field.pages.length; ++i) {
-                    const page = field.pages[i]
-                    const seen = new Set()
-                    const source = sources.itemAt(i)
-                    const entries = [{name: "", lock: false}].concat(source ? source.labels : [])
-                    for (const entry of entries) {
-                        const term = entry.name ? Translation.tr(entry.name) : ""
-                        const name = (entry.lock ? Translation.tr("Lock Screen") : page.name) + (term ? "   /   " + term : "")
-                        if (seen.has(name) || !(name + " " + entry.name + " " + page.key + (page.key === "lock" && !entry.lock ? " sddm" : "")).toLowerCase().includes(query)) continue
-                        seen.add(name)
-                        hits.push({page: i, term: term, name: name, lock: entry.lock})
-                    }
-                }
-                return hits
-            }
+            model: Index.search(field.catalog, field.text)
+            onModelChanged: { currentIndex = count ? 0 : -1; positionViewAtBeginning() }
             delegate: ItemDelegate {
                 required property var modelData
                 required property int index
                 width: results.width
-                height: 42
+                height: 52
                 focusPolicy: Qt.NoFocus
-                contentItem: Text { text: modelData.name; color: ZzzStyle.paper; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter }
+                contentItem: Column {
+                    spacing: 2
+                    Text { width: parent.width; text: modelData.name; color: ZzzStyle.paper; font.bold: true; font.pixelSize: 15; elide: Text.ElideRight }
+                    Text { width: parent.width; text: modelData.context; color: "#bcbcc2"; font.pixelSize: 12; elide: Text.ElideRight }
+                }
                 background: Rectangle { radius: 10; color: parent.hovered || parent.ListView.isCurrentItem ? "#37373e" : "transparent" }
                 onClicked: field.choose(index)
             }

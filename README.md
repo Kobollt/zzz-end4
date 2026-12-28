@@ -1,5 +1,7 @@
 # Zenless Zone Zero Shell for Hyprland
 
+[Установка на новое устройство, пакеты и обновление →](requires/README.md)
+
 ## Preview
 
 ![Desktop with the framed bar, clock, and dock](screenshots/desktop.png)
@@ -10,13 +12,13 @@
 | **Options** | **Shortcuts** |
 | [![Quick settings](screenshots/options.png)](screenshots/options.png) | [![Shortcut browser](screenshots/shortcuts.png)](screenshots/shortcuts.png) |
 
-These previews use the shell’s QML components with a sample profile. The desktop preview hides the media widget, tray, and window title. Personal wallpapers and the separate SDDM theme are not bundled.
+These previews use the shell’s QML components with a sample profile. The desktop preview hides the media widget, tray, and window title. Four wallpapers and a static SDDM installer are included.
 
 ## What changed
 
 **zzz-end4** builds on [end4-pC](https://github.com/pctrade/end4-pC) and [illogical-impulse](https://github.com/end-4/dots-hyprland).
 
-- A framed bar, a hover-reveal dock, redesigned Options, and a lock screen with a gear dial.
+- A framed bar, a dock with optional hover reveal, redesigned Options, and a lock screen with a gear dial.
 - A wallpaper picker that follows changes made from the desktop or a keyboard shortcut.
 - **Win + /** opens a searchable shortcut browser. Try `WIN /` or `WIN + /`. The overlay stays on the display where you opened it. Use **+ New shortcut** or **Ctrl + N** to bind a command, or click a pencil to change a keyboard or mouse shortcut. Click the trash icon beside any standalone shortcut and confirm to delete it. Use the pencil in any category to edit the name, keys and action. Switch between **Shell** and **Lua** to enter a terminal command or a Hyprland dispatcher such as `hl.dsp.window.close()`. After a change, the reset arrow restores the original name, action and keys together. Older edits only stored the keys.
 - **Win + Tab** opens the overview with improved app icons. Type `?`, choose a command, and press **Enter** to insert its prefix. Use `?query` for web search, `!URL` for YouTube or Pinterest, or `!` to use the clipboard.
@@ -30,11 +32,13 @@ These previews use the shell’s QML components with a sample profile. The deskt
 
 ## Installation
 
-This repository contains the Quickshell configuration. It runs directly from QML and requires no compilation. Tested on Arch Linux with Hyprland 0.57.2 and Quickshell 0.3.2.
+For the complete Arch desktop, follow the [installation and requirements guide](requires/README.md). It includes Hyprland Lua, key bindings, Firefox, Kitty, Zsh, Matugen, the Python color tools and wallpapers. Run `python3 scripts/install-dotfiles.py` to preview file changes and `python3 scripts/install-dotfiles.py --apply` to install with backups.
+
+The steps below are for a **shell-only** installation on an existing end4 desktop. Skip them if you installed the complete profile.
 
 ### 1. Prepare the desktop
 
-Start with a working [end4 Hyprland setup](https://github.com/end-4/dots-hyprland) using Lua. Keep its shell dependencies, scripts, and Material Symbols Rounded font. Install Git, Python 3, Quickshell, libxkbcommon, Lua (including luac), and Papirus icons. For downloads, also install yt-dlp, FFmpeg, Node.js, and gallery-dl.
+Keep your existing Hyprland Lua configuration and check [dependencies](requires/arch.txt). The shell uses the Material Symbols Rounded font.
 
 ### 2. Install the shell
 

@@ -501,6 +501,20 @@ MouseArea {
         }
     }
 
+    Text {
+        anchors.centerIn: parent
+        width: Math.max(1, parent.width - 48)
+        horizontalAlignment: Text.AlignHCenter
+        visible: gridLoader.item?.modelCount === 0
+        z: 11
+        text: root.showFeaturedOnly ? Translation.tr("No featured wallpapers") : Translation.tr("No wallpapers found")
+        font { family: ZzzStyle.body; pixelSize: 18; weight: Font.Medium }
+        color: ZzzStyle.paper
+        style: Text.Raised
+        styleColor: "#90000000"
+        elide: Text.ElideRight
+    }
+
     // Only the bottom toolbar is rounded frosted glass. One downsampled blur
     // is shared by all four row masks, not one full-wallpaper blur per button.
     Item {

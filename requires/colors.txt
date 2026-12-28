@@ -1,0 +1,4 @@
+materialyoucolor==2.0.10
+pillow>=11.1
+numpy==2.2.2
+opencv-contrib-python-headless==4.12.0.88

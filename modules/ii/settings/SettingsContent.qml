@@ -46,6 +46,7 @@ Item {
         return showingProfile ? profileLoader : pagesRepeater.itemAt(currentPage)
     }
     property string pendingTerm: ""
+    property string pendingSection: ""
     property bool pendingLockTab: false
     readonly property bool artReady: menuPrint.artReady && firstPageReady
     readonly property string sectionTitle: showingProfile ? Translation.tr("Profile") : (pages[currentPage]?.name ?? "")
@@ -77,11 +78,13 @@ Item {
         if (loader.index === 6 && loader.item.lockTab !== undefined)
             loader.item.lockTab = root.pendingLockTab
         const term = root.pendingTerm
+        const section = root.pendingSection
+        root.pendingSection = ""
         root.pendingPage = -1
         root.pendingTerm = ""
         if (term !== "") Qt.callLater(() => {
             if (!loader.item || !loader.isActive) return
-            if (loader.item.revealSetting?.(term)) return
+            if (loader.item.revealSetting?.(term, section)) return
             loader.item.goTo?.(term)
         })
     }
@@ -326,12 +329,14 @@ Item {
 
             SettingsSearch {
                 z: 10
-                x: 12
+                anchors.right: parent.right
+                anchors.rightMargin: 28
                 y: 6
-                width: parent.width - 40
+                width: Math.min(300, parent.width - 40)
                 height: 36
                 pages: root.pages.concat([{key: "profile", name: Translation.tr("Profile"), component: Qt.resolvedUrl("pages/Profile.qml")}])
-                onChosen: (pageIndex, term, lockTab) => {
+                onChosen: (pageIndex, term, lockTab, section) => {
+                    root.pendingSection = section
                     if (pageIndex === root.pages.length) {
                         root.showingProfile = true
                         root.pendingPage = -1
@@ -398,8 +403,10 @@ Item {
                     id: profileLoader
                     function reveal() {
                         const term = root.pendingTerm
+                        const section = root.pendingSection
+                        root.pendingSection = ""
                         root.pendingTerm = ""
-                        if (term) Qt.callLater(() => { if (item) item.revealSetting(term) })
+                        if (term) Qt.callLater(() => { if (item) item.revealSetting(term, section) })
                     }
                     active: root.presented && Config.ready && root.showingProfile
                     asynchronous: true

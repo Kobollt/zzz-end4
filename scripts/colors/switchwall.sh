@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-QUICKSHELL_CONFIG_NAME="ii"
+QUICKSHELL_CONFIG_NAME="zzz-end4"
 XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
 XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
@@ -9,6 +9,8 @@ CACHE_DIR="$XDG_CACHE_HOME/quickshell"
 STATE_DIR="$XDG_STATE_HOME/quickshell"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SHELL_CONFIG_FILE="$XDG_CONFIG_HOME/illogical-impulse/config.json"
+COLOR_PYTHON="${ILLOGICAL_IMPULSE_VIRTUAL_ENV:-$STATE_DIR/.venv}/bin/python"
+[[ -x "$COLOR_PYTHON" ]] || COLOR_PYTHON=python3
 MATUGEN_DIR="$XDG_CONFIG_HOME/matugen"
 terminalscheme="$SCRIPT_DIR/terminal/scheme-base.json"
 
@@ -29,7 +31,8 @@ handle_kde_material_you_colors() {
             kde_scheme_variant="scheme-tonal-spot"
             ;;
     esac
-    "$XDG_CONFIG_HOME"/matugen/templates/kde/kde-material-you-colors-wrapper.sh --scheme-variant "$kde_scheme_variant"
+    local wrapper="$MATUGEN_DIR/templates/kde/kde-material-you-colors-wrapper.sh"
+    [[ -x "$wrapper" ]] && "$wrapper" --scheme-variant "$kde_scheme_variant"
 }
 
 pre_process() {
@@ -328,10 +331,12 @@ switch() {
         done
     fi
 
-    matugen "${matugen_args[@]}"
+    mkdir -p "$STATE_DIR/user/generated/wallpaper"
+    local result=0
+    matugen "${matugen_args[@]}" || result=$?
 
     if [[ -n "$colors_lock_flag" ]]; then
-        if [[ -f "$colors_json_path" ]]; then
+        if [[ $result == 0 && -f "$colors_json_path" ]]; then
             cp "$colors_json_path" "$colors_lock_json_path"
         fi
         for i in "${!colors_lock_watch_paths[@]}"; do
@@ -342,8 +347,7 @@ switch() {
             fi
         done
     fi
-
-    source "$(eval echo $ILLOGICAL_IMPULSE_VIRTUAL_ENV)/bin/activate"
+    (( result == 0 )) || return "$result"
 
     if [[ -n "$colors_lock_flag" ]]; then
         output_scss="$STATE_DIR/user/generated/material_colors_lock.scss"
@@ -351,9 +355,14 @@ switch() {
         output_scss="$STATE_DIR/user/generated/material_colors.scss"
     fi
 
-    python3 "$SCRIPT_DIR/generate_colors_material.py" "${generate_colors_material_args[@]}" \
-        > "$output_scss"
-    deactivate
+    local draft
+    draft=$(mktemp "$output_scss.XXXXXX") || return 1
+    if ! "$COLOR_PYTHON" "$SCRIPT_DIR/generate_colors_material.py" "${generate_colors_material_args[@]}" > "$draft"; then
+        rm -f -- "$draft"
+        echo "Color generation failed. See requires/README.md for Python dependencies." >&2
+        return 1
+    fi
+    mv -- "$draft" "$output_scss" || return 1
 
     if [[ -z "$colors_lock_flag" ]]; then
         "$SCRIPT_DIR"/applycolor.sh
@@ -389,9 +398,7 @@ main() {
 
     detect_scheme_type_from_image() {
         local img="$1"
-        source "$(eval echo $ILLOGICAL_IMPULSE_VIRTUAL_ENV)/bin/activate"
-        "$SCRIPT_DIR"/scheme_for_image.py "$img" 2>/dev/null | tr -d '\n'
-        deactivate
+        "$COLOR_PYTHON" "$SCRIPT_DIR"/scheme_for_image.py "$img" 2>/dev/null | tr -d '\n'
     }
 
     while [[ $# -gt 0 ]]; do

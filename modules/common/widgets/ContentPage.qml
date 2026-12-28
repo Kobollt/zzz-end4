@@ -18,21 +18,30 @@ Item {
     default property alias data: contentColumn.data
     implicitWidth: contentColumn.implicitWidth + scrollbarClearance
 
-    function revealSetting(term) {
-        function find(item) {
+    function revealSetting(term, section = "") {
+        function find(item, heading = false) {
             if (!item.visible) return null
-            if (item.title === term || item.text === term || item.mainText === term || item.buttonText === term || item.label === term)
+            if (heading ? item.title === section : (item.title === term || item.text === term
+                    || item.mainText === term || item.buttonText === term || item.label === term
+                    || item.placeholderText === term || item.sectionTitle === term))
                 return item
             for (const child of item.children) {
-                const match = find(child)
+                const match = find(child, heading)
                 if (match) return match
             }
             return null
         }
-        const target = find(contentColumn)
+        const group = section ? find(contentColumn, true) : null
+        const target = group ? find(group) || group : find(contentColumn)
         if (!target) return false
         const y = target.mapToItem(contentColumn, 0, 0).y
         view.contentY = Math.max(0, Math.min(y - 36, view.contentHeight - view.height))
+        const rect = target.mapToItem(view.contentItem, 0, 0, target.width, target.height)
+        mark.x = rect.x
+        mark.y = rect.y
+        mark.width = rect.width
+        mark.height = Math.min(56, rect.height)
+        fade.restart()
         return true
     }
 
@@ -52,6 +61,14 @@ Item {
             z: 2
             leftPadding: 6; rightPadding: 6
             policy: ScrollBar.AsNeeded
+        }
+        Rectangle {
+            id: mark
+            opacity: 0
+            color: ZzzStyle.accent
+            radius: 10
+            z: 5
+            NumberAnimation { id: fade; target: mark; property: "opacity"; from: 0.26; to: 0; duration: 1100 }
         }
         ColumnLayout {
             id: contentColumn
