@@ -3,15 +3,20 @@
 // Index the pages without creating controls. Some pages apply compositor
 // settings or start processes on creation. Keep section context for labels
 // repeated across unrelated controls, e.g. Clock / Enable and Dock / Enable.
-function read(source, key) {
+function read(source, key, compositor = "") {
     const rows = []
     const sections = []
     let lock = false
     let current = null
+    let hyprlandOnly = false
     const label = /\b(title|text|mainText|buttonText|displayName|label|sectionTitle|placeholderText|name)\s*:\s*Translation\.tr\(\s*(["'])(.*?)\2\s*\)/g
     for (const line of source.split("\n")) {
+        const trimmed = line.trim()
+        if (trimmed === "// @hyprland-only begin") { hyprlandOnly = true; continue }
+        if (trimmed === "// @hyprland-only end") { hyprlandOnly = false; continue }
+        if (hyprlandOnly && compositor === "niri") continue
         const indent = line.search(/\S/)
-        if (indent < 0 || line.trim().startsWith("//")) continue
+        if (indent < 0 || trimmed.startsWith("//")) continue
         if (key === "lock" && line.trim() === "visible: page.lockTab") {
             lock = true
             sections.length = 0

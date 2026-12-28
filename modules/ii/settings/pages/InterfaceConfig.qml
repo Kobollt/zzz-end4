@@ -39,8 +39,9 @@ ContentPage {
         Layout.fillHeight: true
         spacing: 20
     
-        ContentSection { // I see that for many the overview is important, I put it first why not
-            visible: WM.compositor !== "niri"
+        ContentSection {
+            id: overviewSettings
+            objectName: "overview-settings"
             icon: "overview_key"
             shape: MaterialShape.Shape.Gem
             title: Translation.tr("Overview")
@@ -77,6 +78,14 @@ ContentPage {
                         Config.options.overview.scale = value / 100;
                     }
                 }
+            }
+
+            // Hyprland has two thumbnail styles. Native Niri uses its actual
+            // per-output workspace/window data, so do not offer fake choices.
+            // @hyprland-only begin
+            GroupedList {
+                visible: WM.compositor !== "niri"
+                optionsStyle: true
                 ConfigSelectionArray {
                     optionsStyle: true
                     text: Translation.tr("Style")
@@ -102,7 +111,7 @@ ContentPage {
 
             ContentSubsection {
                 title: Translation.tr("Default Settings")
-                visible: Config.options.overview.style !== "niri"
+                visible: WM.compositor !== "niri" && Config.options.overview.style !== "niri"
 
                 GroupedList {
                     optionsStyle: true
@@ -184,6 +193,7 @@ ContentPage {
                     }
                 }
             }
+            // @hyprland-only end
         }
 
         ContentSection {

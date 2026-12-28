@@ -59,7 +59,7 @@ TextField {
             id: source
             required property var modelData
             property bool loaded: false
-            readonly property var labels: loaded ? Index.read(file.text(), modelData.key) : []
+            readonly property var labels: loaded ? Index.read(file.text(), modelData.key, WM.compositor) : []
             FileView {
                 id: file
                 // Quickshell resolves QML loads to qs:@/qs/... virtual URLs.

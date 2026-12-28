@@ -10,7 +10,6 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
-import Quickshell.Hyprland
 
 Scope {
     id: overviewScope
@@ -18,13 +17,20 @@ Scope {
     readonly property int resultCount: searchWidget.resultCount
     readonly property bool favoritesLoaded: favoritesPanel.status === Loader.Ready
     readonly property bool hasClipboardFavorites: favoritesPanel.item?.hasFavorites ?? false
+    readonly property bool workspacePreviewLoaded: overviewLoader.status === Loader.Ready
+    readonly property var workspacePreview: overviewLoader.item
 
     PanelWindow {
         id: panelWindow
         property string searchingText: ""
         readonly property bool isClipboardMode: searchingText.startsWith(Config.options.search.prefix.clipboard)
-        readonly property HyprlandMonitor monitor: Hyprland.monitorFor(panelWindow.screen)
-        property bool monitorIsFocused: (Hyprland.focusedMonitor?.id == monitor?.id)
+        Binding {
+            target: panelWindow
+            property: "screen"
+            when: WM.compositor === "niri"
+            value: Quickshell.screens.find(s => s.name === WM.activeWorkspace?.output) ?? Quickshell.screens[0]
+            restoreMode: Binding.RestoreBindingOrValue
+        }
         visible: GlobalStates.overviewOpen
 
         WlrLayershell.namespace: "quickshell:overview"
@@ -91,10 +97,10 @@ Scope {
                     GlobalStates.overviewOpen = false;
                 } else if (event.key === Qt.Key_Left) {
                     if (!panelWindow.searchingText)
-                        Hyprland.dispatch("workspace r-1");
+                        WM.switchWorkspaceRelative("prev");
                 } else if (event.key === Qt.Key_Right) {
                     if (!panelWindow.searchingText)
-                        Hyprland.dispatch("workspace r+1");
+                        WM.switchWorkspaceRelative("next");
                 }
             }
 
@@ -112,7 +118,16 @@ Scope {
             Loader {
                 id: overviewLoader
                 active: GlobalStates.overviewOpen && (Config?.options.overview.enable ?? true)
-                sourceComponent: (Config?.options.overview.style ?? "default") === "niri" ? niriComponent : defaultComponent
+                    && (WM.compositor !== "niri" || panelWindow.searchingText === "")
+                sourceComponent: WM.compositor === "niri" ? actualNiriComponent
+                    : (Config?.options.overview.style ?? "default") === "niri" ? niriComponent : defaultComponent
+
+                Component {
+                    id: actualNiriComponent
+                    NiriWorkspacePreview {
+                        screen: panelWindow.screen
+                    }
+                }
 
                 Component {
                     id: defaultComponent
