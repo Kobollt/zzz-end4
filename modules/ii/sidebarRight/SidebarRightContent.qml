@@ -53,7 +53,7 @@ Item {
 
     Process {
         id: fileChooser
-        command: ["kdialog", "--getopenfilename", Quickshell.env("HOME") + "/Pictures", "image/png image/jpg image/jpeg image/webp"]
+        command: ["bash", Quickshell.shellPath("scripts/pick-image.sh"), "banner"]
         
         stdout: StdioCollector {
             id: fileChooserOutput

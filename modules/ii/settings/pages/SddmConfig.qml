@@ -170,7 +170,7 @@ ContentPage {
             }
         }
         onExited: code => {
-            if (code === 127) page.message = Translation.tr("Install kdialog or zenity to choose an image.")
+            if (code === 127) page.message = Translation.tr("No compatible image picker is available.")
             else if (code > 1) page.message = Translation.tr("Could not open image picker")
             page.finishExternal()
         }

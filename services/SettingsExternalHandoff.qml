@@ -38,7 +38,7 @@ Singleton {
             }
         }
         onExited: code => {
-            if (code === 127) root.avatarError = Translation.tr("Install kdialog or zenity to choose an image.")
+            if (code === 127) root.avatarError = Translation.tr("No compatible image picker is available.")
             else if (code > 1) root.avatarError = Translation.tr("Could not open image picker")
             if (!GlobalStates.screenLocked) GlobalStates.settingsOpen = true
         }

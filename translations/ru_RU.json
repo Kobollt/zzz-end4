@@ -6,6 +6,7 @@
   "Fingerprint or password": "Приложите палец или введите пароль",
   "Move center widgets away from the camera": "Переместить виджеты из центра панели",
   "Install kdialog or zenity to choose an image.": "Для выбора изображения установите kdialog или zenity.",
+  "No compatible image picker is available.": "Не найден совместимый диалог выбора изображений.",
   "Could not open image picker": "Не удалось открыть окно выбора изображения",
   "Could not read login settings. Install python-pillow.": "Не удалось прочитать параметры входа. Установите python-pillow.",
   "Run bash install.sh in the zzz-end4 folder to install SDDM.": "Чтобы установить SDDM, выполните bash install.sh в каталоге zzz-end4.",

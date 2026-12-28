@@ -384,6 +384,7 @@ main() {
     colors_lock_flag=""
     explicit_image=""
     start_dir_flag=""
+    pick_flag=""
 
     get_type_from_config() {
         jq -r '.appearance.palette.type' "$SHELL_CONFIG_FILE" 2>/dev/null || echo "auto"
@@ -431,6 +432,10 @@ main() {
             --start-dir)
                 start_dir_flag="$2"
                 shift 2
+                ;;
+            --pick)
+                pick_flag="1"
+                shift
                 ;;
             --noswitch)
                 noswitch_flag="1"
@@ -485,13 +490,11 @@ main() {
     fi
 
     # Only prompt for wallpaper if not using --color and not using --noswitch and no imgpath set
-    if [[ -z "$imgpath" && -z "$color_flag" && -z "$noswitch_flag" ]]; then
-        if [[ -n "$start_dir_flag" && -d "$start_dir_flag" ]]; then
-            cd "$start_dir_flag" || return 1
-        else
-            cd "$(xdg-user-dir PICTURES)/Wallpapers/showcase" 2>/dev/null || cd "$(xdg-user-dir PICTURES)/Wallpapers" 2>/dev/null || cd "$(xdg-user-dir PICTURES)" || return 1
-        fi
-        imgpath="$(kdialog --getopenfilename . --title 'Choose wallpaper')"
+    if [[ -z "$imgpath" && -z "$noswitch_flag" && ( -n "$pick_flag" || -z "$color_flag" ) ]]; then
+        # Use the same native-manager chooser as avatars. On cancellation,
+        # leave the current wallpaper and color configuration untouched.
+        imgpath="$(bash "$SCRIPT_DIR/../pick-image.sh" wallpaper "$start_dir_flag")" || return $?
+        [[ -n "$imgpath" ]] || return 1
     fi
 
     if [[ -n "$imgpath" && -z "$noswitch_flag" ]]; then
