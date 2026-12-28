@@ -14,7 +14,7 @@ Scope {
     property var workspaceById: ({})
     property var activeWorkspace: null
     property var monitors: []
-    property var focusedMonitor: null
+    readonly property var focusedMonitor: monitors.find(m => root.workspaces.some(ws => ws.output === m.name && ws.is_focused)) ?? null
 
     function isInternalWorkspace(ws) {
         return ws?.name === "zzz-term-scratchpad" || ws?.name === "zzz-minimized"
@@ -24,20 +24,24 @@ Scope {
         return root.ordinaryWorkspaces.filter(ws => ws.output === output).sort((a, b) => a.idx - b.idx)
     }
 
-    function focusOrdinaryWorkspace(id) {
-        const ws = root.ordinaryWorkspaces.find(item => item.id === id)
+    function focusWorkspaceRecord(ws) {
         if (!ws) return false
         // The native API accepts a workspace name or a per-output index, not
         // its globally unique numeric id. Use the actual IPC reference.
         const reference = String(ws.name || ws.idx)
         if (ws.output && root.activeWorkspace?.output !== ws.output) {
-            // Focus the target output first; indices are local to it.
-            actionProc.command = ["bash", "-c", 'niri msg action focus-monitor "$1" && niri msg action focus-workspace "$2"', "_", ws.output, reference]
+            // Pass the validated CLI and references as separate positional
+            // arguments; neither socket path nor workspace names become code.
+            actionProc.command = ["bash", "-c", '"$1" msg action focus-monitor "$2" && "$1" msg action focus-workspace "$3"', "_", NiriIpc.executable, ws.output, reference]
         } else {
-            actionProc.command = ["niri", "msg", "action", "focus-workspace", reference]
+            actionProc.command = NiriIpc.command(["action", "focus-workspace", reference])
         }
         actionProc.running = true
         return true
+    }
+
+    function focusOrdinaryWorkspace(id) {
+        return root.focusWorkspaceRecord(root.ordinaryWorkspaces.find(item => item.id === id))
     }
 
     function switchOrdinaryWorkspace(number, output) {
@@ -78,20 +82,26 @@ Scope {
     }
 
     function focusWindow(id) {
-        actionProc.command = ["niri", "msg", "action", "focus-window", "--id", id];
+        actionProc.command = NiriIpc.command(["action", "focus-window", "--id", String(id)]);
         actionProc.running = true;
     }
     function closeWindow(id) {
-        actionProc.command = ["niri", "msg", "action", "close-window", "--id", id];
+        actionProc.command = NiriIpc.command(["action", "close-window", "--id", String(id)]);
         actionProc.running = true;
     }
     function switchWorkspace(id) {
-        actionProc.command = ["niri", "msg", "action", "focus-workspace", String(id)];
-        actionProc.running = true;
+        return root.focusWorkspaceRecord(root.workspaceById[id]);
     }
     function moveWindowToWorkspace(id, wsId) {
-        actionProc.command = ["niri", "msg", "action", "move-window-to-workspace", "--window-id", id, String(wsId)];
+        const ws = root.workspaceById[wsId]
+        const win = root.windowList.find(w => w.id === String(id))
+        const source = win ? root.workspaceById[win.workspaceId] : null
+        // An unnamed reference is local to an output. Do not silently move
+        // to an unrelated workspace on another output.
+        if (!ws || !source || (!ws.name && ws.output !== source.output)) return false
+        actionProc.command = NiriIpc.command(["action", "move-window-to-workspace", "--window-id", String(id), String(ws.name || ws.idx)]);
         actionProc.running = true;
+        return true
     }
 
     function monitorFor(screen) {
@@ -128,20 +138,42 @@ Scope {
 
     Process { id: actionProc }
 
-    function updateAll() {
-        getWindows.running = true;
-        getWorkspaces.running = true;
-        getOutputs.running = true;
-    }
+    property bool windowsDirty: false
+    property bool workspacesDirty: false
+    property bool outputsDirty: false
 
+    function requestRefresh(windows, workspaces, outputs) {
+        windowsDirty = windowsDirty || windows
+        workspacesDirty = workspacesDirty || workspaces
+        outputsDirty = outputsDirty || outputs
+        // Fixed batching, not a trailing debounce: continuous events cannot
+        // postpone an actual workspace switch indefinitely.
+        if (!refreshBatch.running) refreshBatch.start()
+    }
+    function flushRefresh() {
+        if (!NiriIpc.ready) return
+        if (windowsDirty && !getWindows.running) { windowsDirty = false; getWindows.running = true }
+        if (workspacesDirty && !getWorkspaces.running) { workspacesDirty = false; getWorkspaces.running = true }
+        if (outputsDirty && !getOutputs.running) { outputsDirty = false; getOutputs.running = true }
+        if (windowsDirty || workspacesDirty || outputsDirty) refreshBatch.start()
+    }
+    function updateAll() { requestRefresh(true, true, true) }
+    Timer { id: refreshBatch; interval: 80; onTriggered: root.flushRefresh() }
+    Connections {
+        target: NiriIpc
+        function onReadyChanged() { if (NiriIpc.ready) root.updateAll() }
+        function onSnapshotInvalidated(windows, workspaces, outputs) {
+            root.requestRefresh(windows, workspaces, outputs)
+        }
+    }
     Component.onCompleted: {
-        updateAll();
-        eventStream.running = true;
+        NiriIpc.start()
+        if (NiriIpc.ready) updateAll()
     }
 
     Process {
         id: getWindows
-        command: ["niri", "msg", "-j", "windows"]
+        command: NiriIpc.command(["-j", "windows"])
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -154,7 +186,7 @@ Scope {
 
     Process {
         id: getWorkspaces
-        command: ["niri", "msg", "-j", "workspaces"]
+        command: NiriIpc.command(["-j", "workspaces"])
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -171,7 +203,7 @@ Scope {
 
     Process {
         id: getOutputs
-        command: ["niri", "msg", "-j", "outputs"]
+        command: NiriIpc.command(["-j", "outputs"])
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -187,21 +219,9 @@ Scope {
                             logical: o.logical
                         };
                     });
-                    root.focusedMonitor = root.monitors.find(m => root.workspaces.find(ws => ws.output === m.name && ws.is_focused)) ?? null;
                 } catch (e) { console.log("[NiriBackend] outputs parse error: " + e) }
             }
         }
     }
 
-    Process {
-        id: eventStream
-        command: ["niri", "msg", "-j", "event-stream"]
-        stdout: SplitParser {
-            splitMarker: "\n"
-            onRead: (line) => { if (line.trim().length > 0) refreshDebounce.restart() }
-        }
-        onExited: restartTimer.restart()
-    }
-    Timer { id: restartTimer; interval: 1000; onTriggered: eventStream.running = true }
-    Timer { id: refreshDebounce; interval: 80; onTriggered: root.updateAll() }
 }

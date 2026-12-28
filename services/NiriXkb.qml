@@ -65,14 +65,24 @@ Singleton {
         }
     }
 
+    property bool refreshPending: false
     function refresh() {
-        if (WM.compositor !== "niri") return;
-        fetchLayoutsProc.running = true;
+        if (WM.compositor !== "niri") return
+        refreshPending = true
+        if (!refreshBatch.running) refreshBatch.start()
     }
+    function flushRefresh() {
+        if (!NiriIpc.ready || WM.compositor !== "niri") return
+        if (refreshPending && !fetchLayoutsProc.running) {
+            refreshPending = false
+            fetchLayoutsProc.running = true
+        } else if (refreshPending) refreshBatch.start()
+    }
+    Timer { id: refreshBatch; interval: 80; onTriggered: root.flushRefresh() }
 
     Process {
         id: fetchLayoutsProc
-        command: ["niri", "msg", "-j", "keyboard-layouts"]
+        command: NiriIpc.command(["-j", "keyboard-layouts"])
 
         stdout: StdioCollector {
             id: layoutsCollector
@@ -91,23 +101,13 @@ Singleton {
 
     Component.onCompleted: {
         if (WM.compositor === "niri") {
-            refresh();
-            eventStream.running = true;
+            NiriIpc.start()
+            if (NiriIpc.ready) refresh()
         }
     }
-
-    Process {
-        id: eventStream
-        running: false
-        command: ["niri", "msg", "-j", "event-stream"]
-        stdout: SplitParser {
-            splitMarker: "\n"
-            onRead: (line) => {
-                if (line.indexOf("KeyboardLayout") !== -1) refreshDebounce.restart();
-            }
-        }
-        onExited: restartTimer.restart()
+    Connections {
+        target: NiriIpc
+        function onReadyChanged() { if (NiriIpc.ready) root.refresh() }
+        function onKeyboardInvalidated() { root.refresh() }
     }
-    Timer { id: restartTimer; interval: 1000; onTriggered: { if (WM.compositor === "niri") eventStream.running = true; } }
-    Timer { id: refreshDebounce; interval: 80; onTriggered: root.refresh() }
 }
