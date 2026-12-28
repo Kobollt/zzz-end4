@@ -44,6 +44,13 @@ if Path('/tmp/qa/competing-theme.xpi').exists():
     assert result is True,result;time.sleep(.8)
     competing=js("""let root=getComputedStyle(document.documentElement),body=getComputedStyle(document.body),bar=getComputedStyle(document.getElementById('PersonalToolbar'));return {image:body.backgroundImage,toolbar:bar.backgroundColor,separator:root.getPropertyValue('--chrome-content-separator-color').trim(),accent:root.getPropertyValue('--color-accent-primary').trim(),popup:root.getPropertyValue('--panel-background-color').trim(),bookmarkHeight:document.getElementById('PersonalToolbar').getBoundingClientRect().height,bookmarkColor:getComputedStyle(document.querySelector('#PlacesToolbarItems > .bookmark-item')).color,separatorColor:getComputedStyle(document.querySelector('#PlacesToolbarItems > toolbarseparator')).color};""");print('competing toolbar',competing)
     assert competing['image']=='none' and competing['toolbar']=='rgb(19, 20, 18)' and competing['separator']=='#474745' and competing['accent']=='#becab8' and competing['popup']=='#1f201e' and competing['bookmarkColor']=='rgb(228, 226, 223)' and competing['separatorColor']=='rgb(71, 71, 69)' and competing['bookmarkHeight']>20,competing
+if Path('/tmp/qa/startup-phase').exists():
+    for _ in range(50):
+        state=js("""let {AboutNewTab}=ChromeUtils.importESModule('resource:///modules/AboutNewTab.sys.mjs');let b=gBrowser.selectedBrowser;return {urlMatches:b.currentURI.spec===AboutNewTab.newTabURL,extensionURL:AboutNewTab.newTabURL.startsWith('moz-extension:'),homepageMatches:Services.prefs.getStringPref('browser.startup.homepage')===AboutNewTab.newTabURL,uriKind:b.currentURI.scheme,startup:Services.prefs.getIntPref('browser.startup.page'),tabs:gBrowser.tabs.length};""")
+        if state['urlMatches'] and state['extensionURL']:break
+        time.sleep(.2)
+    print('startup',state);assert state['urlMatches'] and state['extensionURL'] and state['homepageMatches'] and state['startup']==1 and state['tabs']==1,state
+    print('QA_PASS_FIREFOX_CUSTOM_STARTUP');sys.exit(0)
 print('chrome ready')
 for _ in range(30):
     d=js('''return {tabs:document.getElementById('tabbrowser-tabs')?.getBoundingClientRect().height, css:getComputedStyle(document.documentElement).getPropertyValue('--zzz-surface').trim(),url:getComputedStyle(document.getElementById('urlbar-input')).fontFamily};''')
@@ -88,4 +95,8 @@ if Path('/tmp/qa/custom-new-tab.xpi').exists():
     time.sleep(.8)
     state=js("""let {AboutNewTab}=ChromeUtils.importESModule('resource:///modules/AboutNewTab.sys.mjs');return {overridden:AboutNewTab.newTabURL.startsWith('moz-extension:'),index:AboutNewTab.newTabURL.endsWith('/index.html')};""")
     print('custom new tab override',state);assert state['overridden'] and state['index'],state
+    if Path('/tmp/qa/test-startup').exists():
+        js("for (let t of [...gBrowser.tabs]) if(t!==gBrowser.selectedTab) gBrowser.removeTab(t);return true;")
+        try: call('Marionette:Quit',{'flags':['eAttemptQuit']})
+        except (OSError,RuntimeError): pass
 print('QA_PASS_FIREFOX_STYLE')

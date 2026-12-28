@@ -15,7 +15,7 @@ ln -sfn /tmp/qa/state/quickshell/user/generated/firefox/colors.css "$work/profil
 # Optional authorized theme, copied alone (no profile information). Used to
 # exercise competing browser theme tokens without changing the user profile.
 if [[ $# -ge 2 ]]; then cp -- "$2" "$work/competing-theme.xpi"; fi
-if [[ $# -ge 3 ]]; then cp -- "$3" "$work/custom-new-tab.xpi"; fi
+if [[ $# -ge 3 ]]; then cp -- "$3" "$work/custom-new-tab.xpi"; touch "$work/test-startup"; fi
 cat >> "$work/profile/user.js" <<'PREFS'
 user_pref("marionette.port", 2828);
 user_pref("browser.startup.homepage_override.mstone", "ignore");
@@ -42,5 +42,14 @@ bwrap --unshare-all --die-with-parent --ro-bind / / --proc /proc --dev /dev --tm
       for i in $(seq 1 150);do [ ! -f /tmp/qa/menu-ready ] || { grim /tmp/qa/menu.png;touch /tmp/qa/menu-shot;break; }; kill -0 "$qp" 2>/dev/null || break;sleep .2; done
       for i in $(seq 1 50);do [ ! -f /tmp/qa/tabs-ready ] || { grim /tmp/qa/tabs.png;touch /tmp/qa/tabs-shot;break; }; kill -0 "$qp" 2>/dev/null || break;sleep .2; done
       wait "$qp" || { cat /tmp/qa/qa.log;tail -30 /tmp/qa/firefox.log;exit 1; };cat /tmp/qa/qa.log
+      if [ -f /tmp/qa/test-startup ]; then
+        wait "$ff" || true
+        PYTHONDONTWRITEBYTECODE=1 python3 /tmp/qa/project/scripts/firefox/startup.py /tmp/qa/profile
+        touch /tmp/qa/startup-phase
+        firefox --no-remote --profile /tmp/qa/profile --marionette --remote-allow-system-access >/tmp/qa/firefox-restart.log 2>&1 & ff=$!
+        trap "kill $ff $wp $hp 2>/dev/null || true" EXIT
+        python3 /tmp/qa/project/tests/firefox-style/qa.py >/tmp/qa/startup.log 2>&1 || { cat /tmp/qa/startup.log;tail -30 /tmp/qa/firefox-restart.log;exit 1; }
+        cat /tmp/qa/startup.log
+      fi
  '
 if [[ $# -gt 0 ]]; then mkdir -p "$1";cp "$work/menu.png" "$work/tabs.png" "$1/";fi
