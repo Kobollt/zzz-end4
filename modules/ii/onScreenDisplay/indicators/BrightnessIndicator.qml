@@ -1,15 +1,12 @@
 import qs.services
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import qs.modules.ii.onScreenDisplay
 
 OsdValueIndicator {
     id: root
-    property var focusedScreen: WM.compositor === "hyprland"
-            ? Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name)
-            : Quickshell.screens.find(s => s.name === WM.focusedMonitor?.name)
-    property var brightnessMonitor: Brightness.getMonitorForScreen(focusedScreen)
+    property var displayScreen: Brightness.focusedScreen
+    property var brightnessMonitor: Brightness.getMonitorForScreen(displayScreen)
 
     icon: Hyprsunset.temperatureActive ? "routine" : "light_mode"
     rotateIcon: true

@@ -137,6 +137,8 @@
   "illogical-impulse": "illogical-impulse",
   "Use the system file picker instead\nRight-click to make this the default behavior": "Сист. диалог файлов\nПКМ - сделать поведением по умолчанию",
   "On-screen display": "Экранное отображение",
+  "OSD style": "Стиль OSD",
+  "Sticker": "Стикер",
   "Dotfiles": "Dotfile",
   "Search wallpapers": "Поиск обоев",
   "Mic toggle": "Тоггл микрофона",

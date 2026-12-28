@@ -593,6 +593,7 @@ Singleton {
             }
 
             property JsonObject osd: JsonObject {
+                property string style: "normal"
                 property int timeout: 1000
             }
 

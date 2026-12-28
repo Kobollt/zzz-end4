@@ -454,6 +454,17 @@ ContentPage {
             title: Translation.tr("On-screen display")
             GroupedList {
                 optionsStyle: true
+                ConfigSelectionArray {
+                    optionsStyle: true
+                    text: Translation.tr("OSD style")
+                    icon: "style"
+                    currentValue: Config.options.osd.style
+                    onSelected: newValue => Config.options.osd.style = newValue
+                    options: [
+                        { displayName: Translation.tr("Classic"), icon: "horizontal_rule", value: "normal" },
+                        { displayName: Translation.tr("Sticker"), icon: "sell", value: "sticker" }
+                    ]
+                }
                 ConfigSpinBox {
                     optionsStyle: true
                     icon: "av_timer"

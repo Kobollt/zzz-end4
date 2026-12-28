@@ -16,7 +16,7 @@ import QtQuick
  */
 Singleton {
     id: root
-    signal brightnessChanged()
+    signal brightnessChanged(var screen)
 
     property var ddcMonitors: []
     readonly property list<BrightnessMonitor> monitors: Quickshell.screens.map(screen => monitorComp.createObject(root, {
@@ -27,27 +27,41 @@ Singleton {
         return monitors.find(m => m.screen === screen);
     }
 
+    readonly property var focusedScreen: {
+        const name = WM.compositor === "hyprland" ? Hyprland.focusedMonitor?.name : WM.focusedMonitor?.name;
+        return Quickshell.screens.find(s => s.name === name) ?? Quickshell.screens[0] ?? null;
+    }
+
+    function refreshBacklight(): void {
+        // A hardware hotkey may adjust the notebook panel even when an external
+        // display is focused. Refresh only the actual backlight, not DDC monitors.
+        const monitor = monitors.find(m => !m.isDdc && /^(eDP|LVDS|DSI)/i.test(m.screen.name))
+            ?? monitors.find(m => !m.isDdc && m.screen === focusedScreen)
+            ?? monitors.find(m => !m.isDdc);
+        monitor?.refreshFromHardware();
+    }
+
     function increaseBrightness(): void {
         // if gamma is not yet 100, first increase gamma
-        if (Hyprsunset.gamma !== 100) {
+        if (WM.compositor === "hyprland" && Hyprsunset.gamma !== 100) {
             Hyprsunset.setGamma(Hyprsunset.gamma + 5);
             return;
         }
 
-        const focusedName = Hyprland.focusedMonitor.name;
-        const monitor = monitors.find(m => focusedName === m.screen.name);
-        if (monitor)
+        const monitor = getMonitorForScreen(focusedScreen);
+        if (monitor?.ready)
             monitor.setBrightness(monitor.brightness + 0.05);
     }
 
     function decreaseBrightness(): void {
-        const focusedName = Hyprland.focusedMonitor.name;
-        const monitor = monitors.find(m => focusedName === m.screen.name);
-        if (monitor && monitor.brightness > 0) 
+        const monitor = getMonitorForScreen(focusedScreen);
+        if (monitor?.ready && monitor.brightness > 0)
             monitor.setBrightness(monitor.brightness - 0.05);
         // if brightness is 0, then decrease gamma
-        else {
+        else if (WM.compositor === "hyprland") {
             Hyprsunset.setGamma(Hyprsunset.gamma - 5);
+        } else if (monitor?.ready) {
+            root.brightnessChanged(monitor.screen);
         }
     }
 
@@ -77,9 +91,11 @@ Singleton {
             onRead: data => {
                 if (data.startsWith("Display ")) {
                     const lines = data.split("\n").map(l => l.trim());
-                    root.ddcMonitors.push({
-                        name: lines.find(l => l.startsWith("DRM connector:")).split("-").slice(1).join('-'),
-                        busNum: lines.find(l => l.startsWith("I2C bus:")).split("/dev/i2c-")[1]
+                    const connector = lines.find(l => l.startsWith("DRM connector:"));
+                    const bus = lines.find(l => l.startsWith("I2C bus:"));
+                    if (connector && bus) root.ddcMonitors.push({
+                        name: connector.split("-").slice(1).join('-'),
+                        busNum: bus.split("/dev/i2c-")[1]
                     });
                 }
             }
@@ -103,14 +119,16 @@ Singleton {
         property real multipliedBrightness: Math.max(0, Math.min(1, brightness * (Config.options.light.antiFlashbang.enable ? brightnessMultiplier : 1)))
         property bool ready: false
         property bool animateChanges: !monitor.isDdc
+        property bool readingHardware: false
+        property bool refreshPending: false
 
         onBrightnessChanged: {
-            if (!monitor.ready) return;
-            root.brightnessChanged();
+            if (!monitor.ready || monitor.readingHardware) return;
+            root.brightnessChanged(monitor.screen);
         }
 
         Behavior on multipliedBrightness {
-            enabled: monitor.animateChanges
+            enabled: monitor.ready && monitor.animateChanges && !monitor.readingHardware
             NumberAnimation {
                 duration: 200
                 easing.type: Easing.BezierSpline
@@ -118,8 +136,8 @@ Singleton {
             }
         }
         onMultipliedBrightnessChanged: {
-            if (monitor.animationEnabled) syncBrightness();
-            else setTimer.restart();
+            // Reading actual brightness is never a request to write it back.
+            if (monitor.ready && !monitor.readingHardware) setTimer.restart();
         }
 
         function initialize() {
@@ -127,21 +145,51 @@ Singleton {
             const match = root.ddcMonitors.find(m => m.name === screen.name && !root.monitors.slice(0, root.monitors.indexOf(this)).some(mon => mon.busNum === m.busNum));
             isDdc = !!match;
             busNum = match?.busNum ?? "";
-            initProc.command = isDdc ? ["ddcutil", "-b", busNum, "getvcp", "10", "--brief"] : ["sh", "-c", `echo "a b c $(brightnessctl g) $(brightnessctl m)"`];
+            initProc.command = isDdc ? ["ddcutil", "-b", busNum, "getvcp", "10", "--brief"] : monitor.backlightReadCommand();
             initProc.running = true;
         }
 
+        function backlightReadCommand(): var {
+            return ["sh", "-c", 'current=$(brightnessctl --class backlight get) && maximum=$(brightnessctl --class backlight max) && printf "a b c %s %s\n" "$current" "$maximum"'];
+        }
+
+        function applyHardware(data: string, showOsd: bool): void {
+            const [, , , current, max] = data.trim().split(/\s+/);
+            const rawCurrent = Number(current);
+            const rawMax = Number(max);
+            if (!Number.isFinite(rawCurrent) || !Number.isFinite(rawMax) || rawMax <= 0 || rawCurrent < 0) return;
+            monitor.readingHardware = true;
+            setTimer.stop();
+            monitor.rawMaxBrightness = rawMax;
+            monitor.brightness = Math.max(0, Math.min(1, rawCurrent / rawMax));
+            monitor.ready = true;
+            monitor.readingHardware = false;
+            if (showOsd) root.brightnessChanged(monitor.screen);
+        }
+
         readonly property Process initProc: Process {
-            stdout: SplitParser {
-                onRead: data => {
-                    const [, , , current, max] = data.split(" ");
-                    monitor.rawMaxBrightness = parseInt(max);
-                    monitor.brightness = parseInt(current) / monitor.rawMaxBrightness;
-                    monitor.ready = true;
-                }
-            }
+            stdout: SplitParser { onRead: data => { if (!monitor.ready) monitor.applyHardware(data, false); } }
             onExited: (exitCode, exitStatus) => {
-                initializeMonitor(root.monitors.indexOf(monitor) + 1);
+                root.initializeMonitor(root.monitors.indexOf(monitor) + 1);
+            }
+        }
+
+        function refreshFromHardware(): void {
+            if (refreshProc.running) {
+                monitor.refreshPending = true;
+                return;
+            }
+            refreshProc.running = true;
+        }
+
+        readonly property Process refreshProc: Process {
+            command: monitor.backlightReadCommand()
+            stdout: SplitParser { onRead: data => monitor.applyHardware(data, true) }
+            onExited: {
+                if (monitor.refreshPending) {
+                    monitor.refreshPending = false;
+                    Qt.callLater(() => monitor.refreshFromHardware());
+                }
             }
         }
 
@@ -150,7 +198,7 @@ Singleton {
             id: setTimer
             interval: monitor.isDdc ? 300 : 0
             onTriggered: {
-                syncBrightness();
+                if (monitor.ready && !monitor.readingHardware) syncBrightness();
             }
         }
 
@@ -169,7 +217,8 @@ Singleton {
 
         function setBrightness(value: real): void {
             value = Math.max(0, Math.min(1, value));
-            monitor.brightness = value;
+            if (monitor.brightness === value && monitor.ready) root.brightnessChanged(monitor.screen);
+            else monitor.brightness = value;
         }
 
         function setBrightnessMultiplier(value: real): void {
@@ -248,13 +297,9 @@ Singleton {
     IpcHandler {
         target: "brightness"
 
-        function increment() {
-            onPressed: root.increaseBrightness()
-        }
-
-        function decrement() {
-            onPressed: root.decreaseBrightness()
-        }
+        function increment() { root.increaseBrightness(); }
+        function decrement() { root.decreaseBrightness(); }
+        function refresh() { root.refreshBacklight(); }
     }
 
     CompositorGlobalShortcut {

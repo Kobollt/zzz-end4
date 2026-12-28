@@ -2,34 +2,25 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import "indicators"
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
-import Quickshell.Hyprland
 
 Scope {
     id: root
     property string protectionMessage: ""
-    property var focusedScreen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name)
-
+    property var indicatorScreen: null
+    readonly property var focusedScreen: indicatorScreen ?? Brightness.focusedScreen
     property string currentIndicator: "volume"
-    property var indicators: [
-        {
-            id: "volume",
-            sourceUrl: "indicators/VolumeIndicator.qml"
-        },
-        {
-            id: "brightness",
-            sourceUrl: "indicators/BrightnessIndicator.qml"
-        },
-        {
-            id: "gamma",
-            sourceUrl: "indicators/GammaIndicator.qml"
-        },
-    ]
+    readonly property var indicatorItem: osdLoader.item?.indicator ?? null
+
+    Component { id: volumeComponent; VolumeIndicator {} }
+    Component { id: brightnessComponent; BrightnessIndicator { displayScreen: root.focusedScreen } }
+    Component { id: gammaComponent; GammaIndicator {} }
 
     function triggerOsd() {
         GlobalStates.osdVolumeOpen = true;
@@ -44,12 +35,14 @@ Scope {
         onTriggered: {
             GlobalStates.osdVolumeOpen = false;
             root.protectionMessage = "";
+            root.indicatorScreen = null;
         }
     }
 
     Connections {
         target: Brightness
-        function onBrightnessChanged() {
+        function onBrightnessChanged(screen) {
+            root.indicatorScreen = screen;
             root.protectionMessage = "";
             root.currentIndicator = "brightness";
             root.triggerOsd();
@@ -60,6 +53,7 @@ Scope {
         target: Hyprsunset
         function onGammaChangeAttempt() {
             root.protectionMessage = "";
+            root.indicatorScreen = null;
             root.currentIndicator = "gamma";
             root.triggerOsd();
         }
@@ -71,12 +65,16 @@ Scope {
         function onVolumeChanged() {
             if (!Audio.ready)
                 return;
+            root.indicatorScreen = null;
+            root.protectionMessage = "";
             root.currentIndicator = "volume";
             root.triggerOsd();
         }
         function onMutedChanged() {
             if (!Audio.ready)
                 return;
+            root.indicatorScreen = null;
+            root.protectionMessage = "";
             root.currentIndicator = "volume";
             root.triggerOsd();
         }
@@ -87,6 +85,7 @@ Scope {
         target: Audio
         function onSinkProtectionTriggered(reason) {
             root.protectionMessage = reason;
+            root.indicatorScreen = null;
             root.currentIndicator = "volume";
             root.triggerOsd();
         }
@@ -99,13 +98,8 @@ Scope {
         sourceComponent: PanelWindow {
             id: osdRoot
             color: "transparent"
-
-            Connections {
-                target: root
-                function onFocusedScreenChanged() {
-                    osdRoot.screen = root.focusedScreen;
-                }
-            }
+            screen: root.focusedScreen
+            readonly property var indicator: osdIndicatorLoader.item
 
             WlrLayershell.namespace: "quickshell:onScreenDisplay"
             WlrLayershell.layer: WlrLayer.Overlay
@@ -156,7 +150,8 @@ Scope {
 
                         Loader {
                             id: osdIndicatorLoader
-                            source: root.indicators.find(i => i.id === root.currentIndicator)?.sourceUrl
+                            sourceComponent: root.currentIndicator === "brightness" ? brightnessComponent
+                                : root.currentIndicator === "gamma" ? gammaComponent : volumeComponent
                         }
 
                         Item {
@@ -164,7 +159,7 @@ Scope {
                             anchors.horizontalCenter: parent.horizontalCenter
                             implicitHeight: protectionMessageBackground.implicitHeight
                             implicitWidth: protectionMessageBackground.implicitWidth
-                            opacity: root.protectionMessage !== "" ? 1 : 0
+                            visible: root.protectionMessage !== ""
 
                             StyledRectangularShadow {
                                 target: protectionMessageBackground
@@ -207,6 +202,8 @@ Scope {
         target: "osdVolume"
 
         function trigger() {
+            root.indicatorScreen = null;
+            root.currentIndicator = "volume";
             root.triggerOsd();
         }
 
@@ -223,6 +220,8 @@ Scope {
         description: "Triggers volume OSD on press"
 
         onPressed: {
+            root.indicatorScreen = null;
+            root.currentIndicator = "volume";
             root.triggerOsd();
         }
     }
