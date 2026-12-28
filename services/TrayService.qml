@@ -4,9 +4,23 @@ import qs.modules.common
 import QtQuick
 import Quickshell
 import Quickshell.Services.SystemTray
+import Quickshell.Io
 
 Singleton {
     id: root
+
+    // SyncSound can outlive a restarted StatusNotifierWatcher. Re-register
+    // only its existing, verified D-Bus item once as this shell starts.
+    Timer {
+        interval: 650
+        running: true
+        repeat: false
+        onTriggered: syncsoundTrayRecovery.running = true
+    }
+    Process {
+        id: syncsoundTrayRecovery
+        command: ["python3", Quickshell.shellPath("scripts/syncsound-tray-recover.py")]
+    }
 
     property bool smartTray: Config.options.tray.filterPassive
     property list<var> itemsInUserList: SystemTray.items.values.filter(i => (Config.options.tray.pinnedItems.includes(i.id) && (!smartTray || i.status !== Status.Passive)))
