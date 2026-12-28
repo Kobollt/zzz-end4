@@ -33,15 +33,10 @@ xdg-user-dirs-update
 
 Для значков нужен **Material Symbols Rounded**. Если шрифта нет, установите пакет `ttf-material-symbols-variable-git` из AUR через привычный менеджер, например `yay -S --needed ttf-material-symbols-variable-git`. Проверьте вывод `fc-match 'Material Symbols Rounded'`. Для заголовков используется Blast, при отсутствии сработает системная замена. Inter и Caskaydia Cove Nerd Font включены в список пакетов.
 
-Цвета создают **Matugen** и **materialyoucolor**. OpenCV и NumPy определяют цветовую схему, Pillow обрабатывает изображения. Pywal и Pywalfox для этого не нужны. Для нового окружения используйте Python 3.12. Если end4 уже создал работающее окружение, сначала проверьте импорты и пропустите установку при успехе.
+Цвета создают **Matugen** и **materialyoucolor**. OpenCV и NumPy определяют цветовую схему, Pillow обрабатывает изображения. Pywal и Pywalfox для этого не нужны. Для нового окружения используйте Python 3.12. Скрипт ниже проверит окружение end4 в `~/.local/state/quickshell/.venv`. Если его нет, создаст через uv. Если библиотеки уже доступны, повторной установки не будет.
 
 ```bash
-venv="$HOME/.local/state/quickshell/.venv"
-if [ ! -x "$venv/bin/python" ]; then
-    uv venv --python 3.12 "$venv"
-fi
-"$venv/bin/python" -c 'import cv2, numpy, PIL, materialyoucolor' ||
-    uv pip install --python "$venv/bin/python" -r requires/colors.txt
+bash requires/setup-colors.sh
 ```
 
 ## 3. Перенести профиль

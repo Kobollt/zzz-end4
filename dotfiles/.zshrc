@@ -194,7 +194,7 @@ zstyle ':completion:*:*:docker-*:*' option-stacking yes
 #######################################################
 # eval functions
 #######################################################
-[[ -o zle ]] && command -v fzf >/dev/null && eval "$(fzf --zsh)" # fzf
+[[ -t 0 && -o zle ]] && command -v fzf >/dev/null && eval "$(fzf --zsh)" # fzf
 command -v thefuck >/dev/null && eval "$(thefuck --alias)" # thefu*k
 command -v thefuck >/dev/null && eval "$(thefuck --alias hell)" # thefu*k
 command -v thefuck >/dev/null && eval "$(thefuck --alias damn)" # thefu*k
