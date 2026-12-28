@@ -5,7 +5,14 @@ set -euo pipefail
 repo=$(realpath "$(dirname "$0")/../..")
 work=$(mktemp -d "${TMPDIR:-/tmp}/zenless-activation-qa.XXXXXX")
 trap 'rm -rf -- "$work"' EXIT
-for mode in success build-fail verify-fail symlink; do
+lib64=()
+[[ ! -e /lib64 ]] || lib64=(--ro-bind /lib64 /lib64)
+# Existing host directories are used only as bind mountpoints, never written.
+# User-namespace overlays are unavailable on some Asahi/btrfs kernels.
+usr_overlay=() etc_overlay=()
+[[ -d /usr/lib/plymouth ]] || usr_overlay=(--overlay-src /usr/lib --tmp-overlay /usr/lib)
+[[ -d /etc/plymouth && -d /etc/mkinitcpio.d ]] || etc_overlay=(--overlay-src /etc --tmp-overlay /etc)
+for mode in success build-fail verify-fail symlink fingerprint fingerprint-build-fail; do
   dir=$work/$mode
   mkdir -p "$dir"/{boot,etc/plymouth,etc/mkinitcpio.d,var/lib,plugins,themes,bin}
   printf '[Daemon]\nTheme=omarchy\n' > "$dir/etc/plymouth/plymouthd.conf"
@@ -21,7 +28,13 @@ SH
   cat > "$dir/bin/sudo" <<'SH'
 #!/bin/bash
 [[ ${1:-} == -v ]] && exit 0
-exec "$@"
+if [[ ${1:-} == mktemp && $QA_MODE == fingerprint* ]]; then
+  printf 'Place your right index finger on the fingerprint reader\n'
+  "$@"
+  printf 'Place your right index finger on the fingerprint reader\n'
+else
+  exec "$@"
+fi
 SH
   cat > "$dir/bin/plymouth-set-default-theme" <<'SH'
 #!/bin/bash
@@ -31,7 +44,7 @@ SH
 #!/bin/bash
 [[ "$*" == '-p linux-aurora' ]] || exit 12
 printf 'new initramfs fixture\n' > /boot/initramfs-linux-aurora.img
-[[ $QA_MODE != build-fail ]]
+[[ $QA_MODE != build-fail && $QA_MODE != fingerprint-build-fail ]]
 SH
   cat > "$dir/bin/lsinitcpio" <<'SH'
 #!/bin/bash
@@ -40,15 +53,21 @@ for f in zenless-unlock.plymouth zenless-unlock.script setup.png brand.png capti
 for f in script.so label-freetype.so text.so details.so; do printf 'usr/lib/plymouth/%s\n' "$f"; done
 SH
   chmod +x "$dir/bin/"*
-  if bwrap --unshare-all --ro-bind /usr /usr --overlay-src /usr/lib --tmp-overlay /usr/lib --ro-bind /lib /lib --ro-bind /lib64 /lib64 --ro-bind /bin /bin --ro-bind /etc /etc --overlay-src /etc --tmp-overlay /etc --bind "$dir/etc/plymouth" /etc/plymouth --bind "$dir/etc/mkinitcpio.d" /etc/mkinitcpio.d --bind "$dir/boot" /boot --bind "$dir/var/lib" /var/lib --ro-bind "$dir/plugins" /usr/lib/plymouth --bind "$dir/themes" /usr/share/plymouth/themes --ro-bind "$dir/bin" /qa-bin --ro-bind "$repo/scripts/plymouth-zenless" /theme --proc /proc --dev /dev --tmpfs /tmp --setenv QA_MODE "$mode" --setenv PATH /qa-bin:/usr/bin -- /bin/bash /theme/activate-asahi.sh > "$dir/log" 2>&1; then
-    [[ $mode == success ]] || { cat "$dir/log"; echo "unexpected success: $mode" >&2; exit 1; }
+  if bwrap --unshare-all --ro-bind /usr /usr "${usr_overlay[@]}" --ro-bind /lib /lib "${lib64[@]}" --ro-bind /bin /bin --ro-bind /etc /etc "${etc_overlay[@]}" --bind "$dir/etc/plymouth" /etc/plymouth --bind "$dir/etc/mkinitcpio.d" /etc/mkinitcpio.d --bind "$dir/boot" /boot --bind "$dir/var/lib" /var/lib --ro-bind "$dir/plugins" /usr/lib/plymouth --bind "$dir/themes" /usr/share/plymouth/themes --ro-bind "$dir/bin" /qa-bin --ro-bind "$repo/scripts/plymouth-zenless" /theme --proc /proc --dev /dev --tmpfs /tmp --setenv QA_MODE "$mode" --setenv PATH /qa-bin:/usr/bin -- /bin/bash /theme/activate-asahi.sh > "$dir/log" 2>&1; then
+    [[ $mode == success || $mode == fingerprint ]] || { cat "$dir/log"; echo "unexpected success: $mode" >&2; exit 1; }
     grep -q '^Theme=zenless-unlock$' "$dir/etc/plymouth/plymouthd.conf"
     grep -q '^new initramfs fixture$' "$dir/boot/initramfs-linux-aurora.img"
   else
-    [[ $mode != success ]] || { cat "$dir/log"; exit 1; }
+    [[ $mode != success && $mode != fingerprint ]] || { cat "$dir/log"; exit 1; }
     grep -q '^Theme=omarchy$' "$dir/etc/plymouth/plymouthd.conf"
     grep -q '^old initramfs fixture$' "$dir/boot/initramfs-linux-aurora.img"
     [[ $mode == symlink ]] || grep -q 'Original files restored' "$dir/log"
+  fi
+  # No orphan temporary files; only the intended root-only backup directory.
+  [[ -z $(find "$dir/boot" "$dir/etc/plymouth" -name '.zenless-rollback.*' -print) ]]
+  if [[ $mode != symlink ]]; then
+    mapfile -t backups < <(find "$dir/var/lib" -maxdepth 1 -type d -name 'zenless-unlock-backup.*' -print)
+    [[ ${#backups[@]} == 1 && ${backups[0]##*/} =~ ^zenless-unlock-backup\.[[:alnum:]]{8}$ ]]
   fi
   echo "PASS $mode"
 done

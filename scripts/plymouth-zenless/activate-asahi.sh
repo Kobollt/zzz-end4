@@ -26,10 +26,29 @@ for mount in /boot /var/lib; do
   avail=$(df -B1 --output=avail "$mount" | tail -1 | tr -d '[:space:]')
   [[ "$avail" =~ ^[0-9]+$ ]] && (( avail > bytes * 3 + 32*1024*1024 )) || fail "Not enough free space for backup and rebuild: $mount"
 done
+# Some PAM fingerprint modules on Asahi write authentication notices to
+# stdout, even after mktemp has printed its path. Accept exactly one expected
+# filename, not the entire mixed output; never use a prompt as part of a path.
+privileged_temp() {
+  local prefix=$1 output line suffix path= count=0
+  shift
+  output=$(sudo mktemp "$@" "${prefix}XXXXXXXX") || return 1
+  while IFS= read -r line; do
+    suffix=${line#"$prefix"}
+    if [[ "$line" == "$prefix"* && "$suffix" =~ ^[[:alnum:]]{8}$ ]]; then
+      path=$line
+      count=$((count + 1))
+    elif [[ -n "$line" ]]; then
+      printf '%s\n' "$line" >&2
+    fi
+  done <<< "$output"
+  [[ $count == 1 ]] || { echo 'Unable to identify unique temporary path.' >&2; return 1; }
+  printf '%s\n' "$path"
+}
 sudo -v
 # Stage known theme files only; this does not set the active theme.
 bash "$here/install.sh"
-backup=$(sudo mktemp -d /var/lib/zenless-unlock-backup.XXXXXXXX)
+backup=$(privileged_temp /var/lib/zenless-unlock-backup. -d)
 sudo chmod 0700 "$backup"
 sudo cp -a -- "$config" "$image" "$backup/"
 sudo cmp -s -- "$config" "$backup/plymouthd.conf" || fail 'Configuration backup verification failed.'
@@ -39,9 +58,13 @@ printf 'Verified private backup: %s\n' "$backup"
 restore_one() {
   local original=$1 destination=$2 temp
   [[ ! -L "$destination" ]] || return 1
-  temp=$(sudo mktemp --tmpdir="$(dirname "$destination")" .zenless-rollback.XXXXXXXX) || return 1
+  temp=$(privileged_temp "$(dirname "$destination")/.zenless-rollback.") || return 1
   # Copy into a temporary sibling first, verify, then atomically replace.
-  sudo cp --preserve=all -- "$original" "$temp" && sudo cmp -s -- "$original" "$temp" && sudo mv -T -- "$temp" "$destination"
+  if sudo cp --preserve=all -- "$original" "$temp" && sudo cmp -s -- "$original" "$temp" && sudo mv -T -- "$temp" "$destination"; then
+    return 0
+  fi
+  sudo rm -f -- "$temp" || true
+  return 1
 }
 restore_on_exit() {
   local rc=$?
