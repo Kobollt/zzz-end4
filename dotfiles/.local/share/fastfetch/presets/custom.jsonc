@@ -1,104 +1,87 @@
-//   _____ _____ _____ _____ _____ _____ _____ _____ _____
-//  |   __|  _  |   __|_   _|   __|   __|_   _|     |  |  |
-//  |   __|     |__   | | | |   __|   __| | | |   --|     |
-//  |__|  |__|__|_____| |_| |__|  |_____| |_| |_____|__|__|  HYPRLAND
-//
-//  by Kobollt
+// Kobollt — compact mint monochrome profile.
 {
-	"$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
-	"logo": {
-		"source": "~/.local/share/fastfetch/images/random/5.jpg",
-		"type": "kitty",
-		"height": 19,
-		"padding": {
-			"top": 2,
-			"right": 2
-		}
-	},
-	"display": {
-		"separator": " "
-	},
-	"modules": [
-		"break",
-		"break",
-		{
-			"type": "custom",
-			"key": "██╗  ██╗ ██████╗ ██████╗  ██████╗ ██╗     ██╗  ████████╗",
-			"keyColor": "34"
-		},
-		{
-			"type": "custom",
-			"key": "██║ ██╔╝██╔═══██╗██╔══██╗██╔═══██╗██║     ██║  ╚══██╔══╝",
-			"keyColor": "34"
-		},
-		{
-			"type": "custom",
-			"key": "█████╔╝ ██║   ██║██████╔╝██║   ██║██║     ██║     ██║   ",
-			"keyColor": "34"
-		},
-		{
-			"type": "custom",
-			"key": "██╔═██╗ ██║   ██║██╔══██╗██║   ██║██║     ██║     ██║   ",
-			"keyColor": "34"
-		},
-		{
-			"type": "custom",
-			"key": "██║  ██╗╚██████╔╝██████╔╝╚██████╔╝███████╗███████╗██║   ",
-			"keyColor": "34"
-		},
-		{
-			"type": "custom",
-			"key": "╚═╝  ╚═╝ ╚═════╝ ╚═════╝  ╚═════╝ ╚══════╝╚══════╝╚═╝   ",
-			"keyColor": "34"
-		},
-		"break",
-		{
-			"type": "packages",
-			"format": "{pacman} (pacman)",
-			"key": " ",
-			"keyColor": "34",
-			"prefix": "│ ",
-			"suffix": " │"
-		},
-		{
-			"type": "shell",
-			"key": " ",
-			"keyColor": "34"
-		},
-		"break",
-		{
-			"type": "terminal",
-			"key": " ",
-			"keyColor": "34"
-		},
-		{
-			"type": "wm",
-			"key": " ",
-			"keyColor": "34"
-		},
-		"break",
-		{
-			"type": "uptime",
-			"key": " ",
-			"keyColor": "34"
-		},
-		{
-			"type": "datetime",
-			"format": "{1}-{3}-{11} ⦿ {14}:{16} {22}",
-			"key": " ",
-			"keyColor": "34"
-		},
-		"break",
-		"break",
-		{
-			"type": "custom",
-			"key": "██████████████████████████████████████████████████████████████",
-			"keyColor": "34"
-		},
-		{
-			"type": "custom",
-			"key": "██████████████████████████████████████████████████████████████",
-			"keyColor": "34"
-		}
-	]
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "source": "~/.local/share/fastfetch/images/random/5.jpg",
+    "type": "kitty",
+    "width": 24,
+    "padding": {
+      "left": 1,
+      "top": 1,
+      "right": 2
+    }
+  },
+  "display": {
+    "separator": " "
+  },
+  "modules": [
+    "break",
+    {
+      "type": "custom",
+      "key": "█  █ ▄██▄ ███▄ ▄██▄ █    █    ████",
+      "keyColor": "34"
+    },
+    {
+      "type": "custom",
+      "key": "█ █  █  █ █  █ █  █ █    █     ██",
+      "keyColor": "34"
+    },
+    {
+      "type": "custom",
+      "key": "██   █  █ ███▀ █  █ █    █     ██",
+      "keyColor": "34"
+    },
+    {
+      "type": "custom",
+      "key": "█ █  █  █ █  █ █  █ █    █     ██",
+      "keyColor": "34"
+    },
+    {
+      "type": "custom",
+      "key": "█  █ ▀██▀ ███▀ ▀██▀ ████ ████  ██",
+      "keyColor": "34"
+    },
+    "break",
+    {
+      "type": "packages",
+      "key": " ",
+      "keyColor": "34",
+      "format": "{pacman} (pacman)"
+    },
+    {
+      "type": "shell",
+      "key": " ",
+      "keyColor": "34",
+      "format": "{pretty-name} {version}"
+    },
+    {
+      "type": "terminal",
+      "key": " ",
+      "keyColor": "34",
+      "format": "{pretty-name} {version}"
+    },
+    {
+      "type": "wm",
+      "key": " ",
+      "keyColor": "34",
+      "format": "{pretty-name} {version}"
+    },
+    {
+      "type": "uptime",
+      "key": " ",
+      "keyColor": "34",
+      "format": "{formatted}"
+    },
+    {
+      "type": "datetime",
+      "key": " ",
+      "keyColor": "34",
+      "format": "{year}-{month-pretty}-{day-pretty} · {hour-pretty}:{minute-pretty} {timezone-name}"
+    },
+    {
+      "type": "custom",
+      "key": "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+      "keyColor": "34"
+    }
+  ]
 }

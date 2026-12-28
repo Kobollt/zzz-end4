@@ -1,25 +1,45 @@
 export PATH="$HOME/.local/bin:$PATH"
-# fastfetch (random logos when open new term)
-if command -v fastfetch &>/dev/null && [[ $- == *i* ]]; then
-    FF_DIR="$HOME/.local/share/fastfetch"
-    IMG_DIR="$FF_DIR/images/random"
-    FF_CONFIG="$FF_DIR/presets/custom.jsonc"
+# fastfetch (responsive profile and one random photo per terminal)
+if (( $+commands[fastfetch] )) && [[ $- == *i* ]]; then
+    _zzz_fastfetch() {
+        emulate -L zsh
+        setopt localoptions nocaseglob
+        local ff_dir="$HOME/.local/share/fastfetch"
+        local config="$ff_dir/presets/custom.jsonc"
+        local -i cols=${COLUMNS:-80} rows=${LINES:-24} width
+        local -a logo_args=(--logo-type none)
+        local -a photos
 
-    if [[ -d "$IMG_DIR" && -f "$FF_CONFIG" ]]; then
-        # random pic
-        img=$(find "$IMG_DIR" -type f \( -iname '*.png' -o -iname '*.jpg' \) | shuf -n 1)
-
-        if [[ -n "$img" ]]; then
-            selected="${img##*/}"
-            esc="${selected//\//\\/}"
-            sed -i -E "s|(\"source\" *: *\"~/.local/share/fastfetch/images/random/)[^\"]+|\1$esc|" "$FF_CONFIG"
+        [[ -r "$config" ]] || { command fastfetch; return; }
+        if (( cols < 38 || rows < 17 )) && [[ -r "$ff_dir/presets/compact.jsonc" ]]; then
+            config="$ff_dir/presets/compact.jsonc"
+        elif (( cols >= 50 && rows >= 17 )) && [[ -t 1 && ( "$TERM" == xterm-kitty || -n "${KITTY_WINDOW_ID:-}" ) ]]; then
+            # Keep 38 cells for the banner, stats and spacing. Width-only
+            # preserves the picture's native aspect ratio in Kitty.
+            width=$(( cols - 38 ))
+            (( width > 24 )) && width=24
+            if [[ ! -r "${_ZZZ_FASTFETCH_PHOTO:-}" ]]; then
+                photos=("$ff_dir"/images/random/*.jpg(N.) "$ff_dir"/images/random/*.jpeg(N.) "$ff_dir"/images/random/*.png(N.))
+                if (( ${#photos} )); then
+                    typeset -g _ZZZ_FASTFETCH_PHOTO="${photos[$(( RANDOM % ${#photos} + 1 ))]}"
+                fi
+            fi
+            if [[ -r "${_ZZZ_FASTFETCH_PHOTO:-}" ]]; then
+                logo_args=(--logo "$_ZZZ_FASTFETCH_PHOTO" --logo-type kitty --logo-width "$width")
+            fi
         fi
+        command fastfetch --config "$config" "${logo_args[@]}"
+    }
 
-        fastfetch --config "$FF_CONFIG"
-        alias fastfetch='clr && fastfetch --config $FF_CONFIG'
-    else
-        fastfetch
-    fi
+    # Keep manual Fastfetch options native rather than injecting an alias.
+    fastfetch() {
+        if (( $# )); then
+            command fastfetch "$@"
+        else
+            _zzz_fastfetch
+        fi
+    }
+    _zzz_fastfetch
 fi
 
 # p10k cache config

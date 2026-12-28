@@ -1,0 +1,108 @@
+"""Exercise the zsh startup profile with synthetic terminal dimensions."""
+import json
+import os
+import pty
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+DOTFILES = ROOT / "dotfiles"
+PRESETS = DOTFILES / ".local/share/fastfetch/presets"
+
+
+@unittest.skipUnless(shutil.which("zsh"), "zsh is required")
+class FastfetchProfile(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        self.bin = self.home / "bin"
+        self.bin.mkdir()
+        self.log = self.home / "calls.jsonl"
+        stub = self.bin / "fastfetch"
+        stub.write_text("#!/usr/bin/env python3\nimport json, os, sys\n"
+                        "with open(os.environ['FF_LOG'], 'a') as f:\n"
+                        "    f.write(json.dumps(sys.argv[1:]) + '\\n')\n")
+        stub.chmod(0o755)
+        self.data = self.home / ".local/share/fastfetch"
+        self.presets = self.data / "presets"
+        self.presets.mkdir(parents=True)
+        for name in ("custom.jsonc", "compact.jsonc"):
+            shutil.copy(PRESETS / name, self.presets / name)
+        photos = self.data / "images/random"
+        photos.mkdir(parents=True)
+        for i in range(1, 6):
+            (photos / f"{i}.jpg").write_bytes(b"mock image")
+        rc = (DOTFILES / ".zshrc").read_text()
+        self.block = self.home / "block.zsh"
+        self.block.write_text(rc[rc.index("# fastfetch ("):rc.index("# p10k cache config")])
+
+    def start(self, columns, rows, term="xterm-kitty", photo=True):
+        if self.log.exists():
+            self.log.unlink()
+        env = dict(os.environ, HOME=str(self.home), PATH=f"{self.bin}:{os.environ['PATH']}",
+                   TERM=term, FF_LOG=str(self.log), BLOCK=str(self.block))
+        env.pop("KITTY_WINDOW_ID", None)
+        if not photo:
+            shutil.rmtree(self.data / "images")
+        master, slave = pty.openpty()
+        try:
+            subprocess.run(["zsh", "-f", "-i", "-c",
+                            f'COLUMNS={columns}; LINES={rows}; source "$BLOCK"; fastfetch; fastfetch --version'],
+                           stdout=slave, stderr=subprocess.PIPE, text=True, env=env,
+                           check=True, timeout=10)
+        finally:
+            os.close(slave)
+            os.close(master)
+        calls = [json.loads(line) for line in self.log.read_text().splitlines()]
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(calls[0], calls[1])  # Same picture through the session.
+        self.assertEqual(calls[2], ["--version"])  # Native CLI options are unmodified.
+        return calls[0]
+
+    def test_adaptive_width(self):
+        for cols, expected in ((50, 12), (57, 19), (62, 24), (95, 24)):
+            with self.subTest(columns=cols):
+                call = self.start(cols, 24)
+                self.assertEqual(call[call.index("--logo-width") + 1], str(expected))
+                self.assertEqual(call[call.index("--logo-type") + 1], "kitty")
+                self.assertTrue(call[call.index("--logo") + 1].startswith(str(self.data / "images/random")))
+                self.assertLessEqual(expected + 38, cols)
+        for name in ("custom.jsonc", "compact.jsonc"):
+            self.assertEqual((self.presets / name).read_bytes(), (PRESETS / name).read_bytes())
+
+    def test_narrow_and_short_fallbacks(self):
+        for cols, rows, name in ((37, 24, "compact"), (49, 24, "custom"), (100, 16, "compact")):
+            with self.subTest(columns=cols, rows=rows):
+                call = self.start(cols, rows)
+                self.assertEqual(call[1], str(self.presets / f"{name}.jsonc"))
+                self.assertEqual(call[2:], ["--logo-type", "none"])
+
+    def test_no_graphics_or_missing_photos(self):
+        for term, photo in (("foot", True), ("xterm-kitty", False)):
+            with self.subTest(term=term, photo=photo):
+                call = self.start(95, 35, term=term, photo=photo)
+                self.assertEqual(call[2:], ["--logo-type", "none"])
+
+    @unittest.skipUnless(shutil.which("fastfetch"), "fastfetch is required")
+    def test_actual_fastfetch_accepts_presets(self):
+        for preset in ("custom", "compact"):
+            out = subprocess.check_output(["fastfetch", "--config", str(PRESETS / f"{preset}.jsonc"),
+                                           "--pipe", "true", "--logo-type", "none"], text=True)
+            self.assertNotIn("Error:", out)
+            if preset == "custom":
+                # Five glyph rows plus footer; no text row consumes more than
+                # the 38 cells reserved by the startup wrapper in this fixture.
+                lines = [line.rstrip() for line in out.splitlines()]
+                self.assertEqual(len([s for s in lines if s.startswith("█")]), 5)
+                self.assertTrue(any(len(s) == 34 and s.startswith("━") for s in lines))
+                self.assertLessEqual(max(map(len, lines)), 38)
+            else:
+                self.assertIn("KOBOLLT", out)
+
+
+if __name__ == "__main__":
+    unittest.main()
