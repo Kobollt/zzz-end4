@@ -1,0 +1,952 @@
+/* ZZZ — Nautilus only. Source: Quickshell zzz-end4 ZzzStyle.qml.
+ * File names and paths use Inter Display; Blast is reserved for the title.
+ * The older shared GTK styles remain intact, including their other apps. */
+window.nautilus-window {
+    --zzz-ink: #0b0b0c;
+    --zzz-panel: #1d1d20;
+    --zzz-tile: #313135;
+    --zzz-control: #494a50;
+    --zzz-hover: #5c5d64;
+    --zzz-pressed: #676971;
+    --zzz-line: #48484b;
+    --zzz-paper: #f6f5ee;
+    --zzz-muted: #bcbcbf;
+    --zzz-accent: #8fd88a;
+    /* Local aliases also recolor legacy Nautilus rules in this stylesheet. */
+    --ctp-bg: var(--zzz-panel);
+    --ctp-surface0: var(--zzz-tile);
+    --ctp-surface1: var(--zzz-control);
+    --ctp-surface2: var(--zzz-hover);
+    --ctp-overlay0: #79797e;
+    --ctp-overlay1: #a4a4ab;
+    --ctp-overlay2: var(--zzz-paper);
+    --ctp-subtext0: var(--zzz-muted);
+    --ctp-subtext1: var(--zzz-paper);
+    --ctp-subtext2: var(--zzz-paper);
+    --ctp-text: var(--zzz-paper);
+    --ctp-lavender: var(--zzz-paper);
+    --ctp-mauve: var(--zzz-accent);
+    --accent-color: var(--zzz-accent);
+    --accent-bg-color: var(--zzz-accent);
+    --accent-fg-color: var(--zzz-ink);
+    --window-bg-color: var(--zzz-panel);
+    --window-fg-color: var(--zzz-paper);
+    --view-bg-color: #171719;
+    --view-fg-color: var(--zzz-paper);
+    --headerbar-bg-color: var(--zzz-panel);
+    --headerbar-backdrop-color: var(--zzz-panel);
+    --headerbar-fg-color: var(--zzz-paper);
+    --sidebar-bg-color: var(--zzz-panel);
+    --sidebar-backdrop-color: var(--zzz-panel);
+    --sidebar-fg-color: var(--zzz-paper);
+    --secondary-sidebar-bg-color: var(--zzz-panel);
+    --card-bg-color: var(--zzz-tile);
+    --card-fg-color: var(--zzz-paper);
+    --popover-bg-color: var(--zzz-panel);
+    --popover-fg-color: var(--zzz-paper);
+    --dialog-bg-color: var(--zzz-panel);
+    --dialog-fg-color: var(--zzz-paper);
+    --border-color: var(--zzz-line);
+    background-color: var(--zzz-panel);
+    color: var(--zzz-paper);
+    font-family: "Inter Display", "Inter", sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    text-shadow: none;
+}
+window.nautilus-window headerbar,
+window.nautilus-window .top-bar,
+window.nautilus-window .sidebar-pane .top-bar,
+window.nautilus-window toolbarview,
+window.nautilus-window .sidebar-pane {
+    background-color: var(--zzz-panel);
+    color: var(--zzz-paper);
+    box-shadow: none;
+    text-shadow: none;
+}
+window.nautilus-window headerbar {
+    min-height: 58px;
+    padding: 5px 8px;
+}
+window.nautilus-window windowtitle .title,
+window.nautilus-window headerbar .title {
+    font-family: "Blast", "Inter Display", sans-serif;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: var(--zzz-paper);
+}
+window.nautilus-window headerbar .subtitle {
+    color: var(--zzz-muted);
+    font-family: "Inter Display", sans-serif;
+    font-size: 12px;
+}
+/* Rounded controls, calm neutral hover and immediate selected feedback. */
+window.nautilus-window headerbar button,
+window.nautilus-window .top-bar button,
+window.nautilus-window actionbar button {
+    background-color: var(--zzz-tile);
+    background-image: none;
+    border: 1px solid var(--zzz-line);
+    border-radius: 10px;
+    box-shadow: none;
+    color: var(--zzz-paper);
+    min-height: 26px;
+    min-width: 24px;
+    padding: 4px 7px;
+    font-weight: 600;
+    transition: background-color 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
+}
+window.nautilus-window headerbar button image,
+window.nautilus-window .top-bar button image,
+window.nautilus-window headerbar button arrow {
+    color: inherit;
+    filter: none;
+    -gtk-icon-size: 17px;
+}
+window.nautilus-window headerbar button:hover,
+window.nautilus-window .top-bar button:hover,
+window.nautilus-window actionbar button:hover {
+    background-color: var(--zzz-control);
+    color: var(--zzz-paper);
+}
+window.nautilus-window headerbar button:active,
+window.nautilus-window .top-bar button:active,
+window.nautilus-window actionbar button:active {
+    background-color: var(--zzz-pressed);
+    color: var(--zzz-paper);
+}
+window.nautilus-window headerbar button:checked,
+window.nautilus-window .top-bar button:checked,
+window.nautilus-window actionbar button:checked {
+    background-color: alpha(var(--zzz-accent), 0.17);
+    border-color: alpha(var(--zzz-accent), 0.75);
+    color: var(--zzz-accent);
+}
+window.nautilus-window headerbar button:checked image,
+window.nautilus-window .top-bar button:checked image {
+    color: var(--zzz-accent);
+}
+window.nautilus-window headerbar button:disabled,
+window.nautilus-window .top-bar button:disabled,
+window.nautilus-window actionbar button:disabled {
+    opacity: 0.42;
+}
+window.nautilus-window windowcontrols button {
+    border-radius: 9px;
+    min-width: 20px;
+    padding: 4px 6px;
+}
+window.nautilus-window windowcontrols button.close:hover {
+    background-color: #763c40;
+    border-color: #9e585d;
+    color: #fff3f1;
+}
+window.nautilus-window windowcontrols button.close:hover image {
+    color: #fff3f1;
+}
+/* Path and search: support both legacy IDs and current Nautilus 51 nodes. */
+window.nautilus-window .nautilus-pathbar,
+window.nautilus-window #NautilusPathBar {
+    background-color: var(--zzz-tile);
+    border: 1px solid var(--zzz-line);
+    border-radius: 10px;
+    color: var(--zzz-paper);
+    box-shadow: none;
+    padding: 1px;
+}
+window.nautilus-window .nautilus-pathbar > scrolledwindow,
+window.nautilus-window #NautilusPathBar > scrolledwindow {
+    background-color: transparent;
+    border: none;
+    border-radius: 9px;
+    color: var(--zzz-paper);
+}
+window.nautilus-window .nautilus-path-button,
+window.nautilus-window #NautilusPathButton {
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: var(--zzz-muted);
+    font-weight: 600;
+    margin: 2px;
+    padding: 3px 7px;
+    min-height: 22px;
+}
+window.nautilus-window .nautilus-path-button:hover,
+window.nautilus-window #NautilusPathButton:hover {
+    background-color: var(--zzz-control);
+    color: var(--zzz-paper);
+}
+window.nautilus-window .nautilus-path-button.current-dir {
+    background-color: alpha(var(--zzz-accent), 0.13);
+    border-color: alpha(var(--zzz-accent), 0.45);
+    color: var(--zzz-accent);
+}
+window.nautilus-window .nautilus-pathbar > menubutton > button,
+window.nautilus-window #NautilusPathBar > menubutton > button {
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    min-height: 24px;
+    margin: 2px;
+}
+window.nautilus-window .nautilus-query-editor,
+window.nautilus-window entry {
+    background-color: var(--zzz-tile);
+    border-color: var(--zzz-line);
+    border-radius: 10px;
+    color: var(--zzz-paper);
+    box-shadow: none;
+}
+/* Places sidebar and file list keep regular, readable labels. */
+window.nautilus-window .navigation-sidebar {
+    background-color: var(--zzz-panel);
+    color: var(--zzz-paper);
+    border-right: 1px solid var(--zzz-line);
+    padding: 5px 0;
+}
+window.nautilus-window .sidebar-row,
+window.nautilus-window .navigation-sidebar > row {
+    font-family: "Inter Display", "Inter", sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    background-color: transparent;
+    color: var(--zzz-muted);
+    border-radius: 8px;
+    margin: 2px 6px;
+    padding: 6px 10px;
+    min-height: 27px;
+    transition: background-color 120ms ease-out, color 120ms ease-out;
+    transform: none;
+}
+window.nautilus-window .sidebar-row:hover,
+window.nautilus-window .navigation-sidebar > row:hover {
+    background-color: var(--zzz-tile);
+    color: var(--zzz-paper);
+    transform: none;
+}
+window.nautilus-window .sidebar-row:selected,
+window.nautilus-window .navigation-sidebar > row:selected {
+    background-color: alpha(var(--zzz-accent), 0.15);
+    color: var(--zzz-paper);
+    box-shadow: inset 2px 0 var(--zzz-accent);
+    border-radius: 8px;
+}
+window.nautilus-window .sidebar-row image,
+window.nautilus-window .navigation-sidebar > row image {
+    color: var(--zzz-muted);
+    -gtk-icon-size: 17px;
+}
+window.nautilus-window .sidebar-row:selected image,
+window.nautilus-window .navigation-sidebar > row:selected image {
+    color: var(--zzz-accent);
+}
+window.nautilus-window .navigation-sidebar separator {
+    background-color: var(--zzz-line);
+}
+window.nautilus-window .content-pane,
+window.nautilus-window .nautilus-grid-view,
+window.nautilus-window .nautilus-network-view,
+window.nautilus-window .nautilus-list-view,
+window.nautilus-window .nautilus-grid-view overlay scrolledwindow,
+window.nautilus-window .nautilus-network-view overlay scrolledwindow {
+    background-color: #171719;
+    color: var(--zzz-paper);
+}
+window.nautilus-window .nautilus-grid-view gridview > child,
+window.nautilus-window .nautilus-list-view columnview > listview > row,
+window.nautilus-window .nautilus-network-view listview > row {
+    --accent-bg-color: var(--zzz-accent);
+    --accent-color: var(--zzz-accent);
+    background-color: transparent;
+    border-radius: 9px;
+    color: var(--zzz-paper);
+    transition: background-color 120ms ease-out;
+}
+window.nautilus-window .nautilus-view-cell,
+window.nautilus-window #NautilusViewCell,
+window.nautilus-window treeview {
+    font-family: "Inter Display", "Inter", sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    color: inherit;
+    text-shadow: none;
+}
+window.nautilus-window .nautilus-grid-view gridview > child:hover,
+window.nautilus-window .nautilus-list-view columnview > listview > row:hover,
+window.nautilus-window .nautilus-network-view listview > row:hover {
+    background-color: var(--zzz-tile);
+}
+window.nautilus-window .nautilus-grid-view gridview > child:selected,
+window.nautilus-window .nautilus-list-view columnview > listview > row:selected,
+window.nautilus-window .nautilus-network-view listview > row:selected {
+    background-color: alpha(var(--zzz-accent), 0.15);
+    box-shadow: inset 0 0 0 1px alpha(var(--zzz-accent), 0.75);
+    color: var(--zzz-paper);
+}
+window.nautilus-window .nautilus-view-cell:hover,
+window.nautilus-window #NautilusViewCell:hover {
+    background-color: transparent;
+    color: inherit;
+}
+window.nautilus-window columnview header button {
+    background: transparent;
+    box-shadow: none;
+    border-radius: 7px;
+    font-weight: 600;
+    color: var(--zzz-muted);
+}
+window.nautilus-window columnview header button:hover {
+    background: transparent;
+    box-shadow: none;
+    color: var(--zzz-paper);
+}
+window.nautilus-window tabbar,
+window.nautilus-window tabbox {
+    background-color: var(--zzz-panel);
+    color: var(--zzz-paper);
+}
+window.nautilus-window tabboxchild tab {
+    border-radius: 8px;
+    color: var(--zzz-muted);
+}
+window.nautilus-window tabboxchild tab:selected,
+window.nautilus-window tabboxchild tab:checked {
+    background-color: var(--zzz-tile);
+    color: var(--zzz-paper);
+    box-shadow: inset 0 -2px var(--zzz-accent);
+}
+/* Menus and keyboard navigation. Do not hide focus; it must stay visible. */
+window.nautilus-window popover contents,
+window.nautilus-window popover arrow,
+window.nautilus-window .bottom.floating-bar {
+    background-color: var(--zzz-panel);
+    color: var(--zzz-paper);
+    border-color: var(--zzz-line);
+    border-radius: 10px;
+}
+window.nautilus-window popover modelbutton:hover,
+window.nautilus-window popover modelbutton:focus-visible {
+    background-color: var(--zzz-tile);
+    border-radius: 7px;
+    color: var(--zzz-paper);
+}
+window.nautilus-window button:focus-visible,
+window.nautilus-window entry:focus-visible,
+window.nautilus-window .sidebar-row:focus-visible,
+window.nautilus-window .nautilus-path-button:focus-visible,
+window.nautilus-window gridview > child:focus-visible,
+window.nautilus-window listview > row:focus-visible {
+    outline: 2px solid var(--zzz-accent);
+    outline-offset: -2px;
+    animation: none;
+}
+window.nautilus-window rubberband {
+    background-color: alpha(var(--zzz-accent), 0.16);
+    border: 1px solid var(--zzz-accent);
+    border-radius: 8px;
+}
+/* Reference-driven ZZZ file browser — native Nautilus controls, no fake UI.
+ * Dividers use SyncSound's on-surface 4.5% gradient, stops 0/.24/.76/1. */
+window.nautilus-window {
+    --zzz-ink: #171819;
+    --zzz-panel: #202124;
+    --zzz-tile: #292a2d;
+    --zzz-control: #343539;
+    --zzz-hover: #404146;
+    --zzz-pressed: #4a4b50;
+    --zzz-line: #37383b;
+    --zzz-paper: #f0f0ef;
+    --zzz-muted: #b7b7ba;
+    --zzz-accent: #d3fb24;
+    --view-bg-color: #151617;
+    --sidebar-border-color: transparent;
+    font-family: "Inter Display", "Inter", sans-serif;
+    font-size: 15px;
+    font-weight: 400;
+}
+window.nautilus-window .sidebar-pane,
+window.nautilus-window .navigation-sidebar,
+window.nautilus-window headerbar,
+window.nautilus-window .top-bar {
+    background-color: var(--zzz-panel);
+    box-shadow: none;
+    border-color: transparent;
+}
+window.nautilus-window headerbar {
+    min-height: 55px;
+    padding: 5px 10px;
+}
+window.nautilus-window .sidebar-pane {
+    background-image: linear-gradient(to bottom, transparent 0%, alpha(var(--zzz-paper), .075) 24%, alpha(var(--zzz-paper), .075) 76%, transparent 100%);
+    background-size: 1px 100%;
+    background-position: right center;
+    background-repeat: no-repeat;
+}
+window.nautilus-window .top-bar {
+    background-image: linear-gradient(to right, transparent 0%, alpha(var(--zzz-paper), .075) 24%, alpha(var(--zzz-paper), .075) 76%, transparent 100%);
+    background-size: 100% 1px;
+    background-position: center bottom;
+    background-repeat: no-repeat;
+}
+window.nautilus-window windowtitle .title,
+window.nautilus-window headerbar .title {
+    font-family: "Inter Display", "Inter", sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    font-style: normal;
+    letter-spacing: 0;
+    color: var(--zzz-paper);
+    background-color: transparent;
+    border-radius: 0;
+    padding: 0;
+}
+window.nautilus-window headerbar .subtitle {
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--zzz-muted);
+}
+window.nautilus-window headerbar button,
+window.nautilus-window .top-bar button,
+window.nautilus-window actionbar button {
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 11px;
+    min-height: 31px;
+    min-width: 29px;
+    padding: 4px 8px;
+    color: var(--zzz-muted);
+    font-weight: 500;
+    box-shadow: none;
+}
+window.nautilus-window headerbar button image,
+window.nautilus-window .top-bar button image,
+window.nautilus-window .top-bar button arrow {
+    color: inherit;
+    filter: none;
+    animation: none;
+    -gtk-icon-size: 21px;
+}
+window.nautilus-window headerbar button:hover,
+window.nautilus-window .top-bar button:hover,
+window.nautilus-window actionbar button:hover {
+    background-color: var(--zzz-control);
+    border-color: transparent;
+    color: var(--zzz-paper);
+}
+window.nautilus-window headerbar button:active,
+window.nautilus-window .top-bar button:active,
+window.nautilus-window actionbar button:active {
+    background-color: var(--zzz-pressed);
+    color: var(--zzz-paper);
+}
+window.nautilus-window headerbar button:checked,
+window.nautilus-window .top-bar button:checked,
+window.nautilus-window actionbar button:checked {
+    background-color: var(--zzz-control);
+    border-color: transparent;
+    color: var(--zzz-accent);
+}
+window.nautilus-window headerbar button:checked image,
+window.nautilus-window .top-bar button:checked image {
+    color: var(--zzz-accent);
+}
+window.nautilus-window .content-pane .top-bar box.horizontal.end > widget .image-button {
+    background-color: var(--zzz-control);
+    border-radius: 12px;
+}
+window.nautilus-window .top-bar .image-button separator {
+    min-width: 1px;
+    background-color: transparent;
+    background-image: linear-gradient(to bottom, transparent 0%, alpha(var(--zzz-paper), .12) 24%, alpha(var(--zzz-paper), .12) 76%, transparent 100%);
+    margin: 7px 1px;
+}
+window.nautilus-window windowcontrols button {
+    background-color: transparent;
+    border: none;
+    border-radius: 100px;
+    padding: 7px;
+    min-width: 22px;
+    min-height: 22px;
+}
+window.nautilus-window windowcontrols button.close {
+    background-color: #48292d;
+    color: #ef8885;
+}
+window.nautilus-window windowcontrols button.close image {
+    color: #ef8885;
+}
+window.nautilus-window windowcontrols button.close:hover {
+    background-color: #713e43;
+    color: #fff0ef;
+}
+window.nautilus-window windowcontrols button.close:hover image {
+    color: #fff0ef;
+}
+window.nautilus-window .nautilus-pathbar,
+window.nautilus-window #NautilusPathBar {
+    background-color: #323335;
+    border: 2px solid var(--zzz-accent);
+    border-radius: 12px;
+    padding: 0 3px;
+    color: var(--zzz-paper);
+    box-shadow: none;
+}
+window.nautilus-window .nautilus-pathbar > scrolledwindow,
+window.nautilus-window #NautilusPathBar > scrolledwindow {
+    background-color: transparent;
+    border: 0;
+    padding: 0;
+}
+window.nautilus-window .nautilus-path-button,
+window.nautilus-window #NautilusPathButton {
+    background-color: transparent;
+    border: 0;
+    border-radius: 8px;
+    font-weight: 500;
+    font-size: 16px;
+    font-style: normal;
+    padding: 3px 8px;
+    color: var(--zzz-muted);
+    box-shadow: none;
+}
+window.nautilus-window .nautilus-path-button.current-dir,
+window.nautilus-window .nautilus-path-button.current-dir label,
+window.nautilus-window #NautilusPathButton.current-dir {
+    background-color: transparent;
+    color: var(--zzz-paper);
+    font-weight: 650;
+    font-style: normal;
+    box-shadow: none;
+    border: 0;
+}
+window.nautilus-window .nautilus-path-button:hover,
+window.nautilus-window #NautilusPathButton:hover {
+    background-color: alpha(white, .07);
+}
+window.nautilus-window .nautilus-pathbar > menubutton > button,
+window.nautilus-window #NautilusPathBar > menubutton > button {
+    color: var(--zzz-muted);
+    background-color: transparent;
+    border: 0;
+    box-shadow: none;
+    margin: 1px;
+}
+window.nautilus-window .nautilus-query-editor,
+window.nautilus-window entry {
+    background-color: #323335;
+    color: var(--zzz-paper);
+    border-radius: 11px;
+    border-color: var(--zzz-line);
+    box-shadow: none;
+}
+window.nautilus-window entry:focus-within {
+    border-color: var(--zzz-accent);
+}
+window.nautilus-window .navigation-sidebar {
+    border: 0;
+    padding: 6px 0;
+}
+window.nautilus-window .sidebar-row,
+window.nautilus-window .navigation-sidebar > row {
+    background-color: transparent;
+    color: var(--zzz-paper);
+    border: 0;
+    border-radius: 10px;
+    margin: 2px 8px;
+    padding: 8px 13px;
+    min-height: 29px;
+    font-family: "Inter Display", "Inter", sans-serif;
+    font-size: 16px;
+    font-weight: 400;
+    font-style: normal;
+    box-shadow: none;
+    transform: none;
+}
+window.nautilus-window .sidebar-row label,
+window.nautilus-window .navigation-sidebar > row label {
+    font-family: "Inter Display", "Inter", sans-serif;
+    font-size: 16px;
+    font-weight: 400;
+    font-style: normal;
+    color: inherit;
+}
+window.nautilus-window .sidebar-row image,
+window.nautilus-window .navigation-sidebar > row image {
+    background-color: transparent;
+    color: var(--zzz-muted);
+    border-radius: 0;
+    padding: 0;
+    margin-right: 10px;
+    -gtk-icon-size: 21px;
+}
+window.nautilus-window .sidebar-row:hover,
+window.nautilus-window .navigation-sidebar > row:hover {
+    background-color: var(--zzz-tile);
+    color: var(--zzz-paper);
+}
+window.nautilus-window .sidebar-row:selected,
+window.nautilus-window .navigation-sidebar > row:selected {
+    background-color: var(--zzz-accent);
+    color: var(--zzz-ink);
+    box-shadow: none;
+    border-radius: 10px;
+}
+window.nautilus-window .sidebar-row:selected label,
+window.nautilus-window .navigation-sidebar > row:selected label,
+window.nautilus-window .sidebar-row:selected image,
+window.nautilus-window .navigation-sidebar > row:selected image {
+    color: var(--zzz-ink);
+    font-weight: 500;
+}
+window.nautilus-window separator,
+window.nautilus-window .navigation-sidebar separator,
+window.nautilus-window popover separator {
+    background-color: transparent;
+    box-shadow: none;
+}
+window.nautilus-window separator.horizontal,
+window.nautilus-window .navigation-sidebar separator {
+    min-height: 1px;
+    background-image: linear-gradient(to right, transparent 0%, alpha(var(--zzz-paper), .045) 24%, alpha(var(--zzz-paper), .045) 76%, transparent 100%);
+}
+window.nautilus-window separator.vertical {
+    min-width: 1px;
+    background-image: linear-gradient(to bottom, transparent 0%, alpha(var(--zzz-paper), .045) 24%, alpha(var(--zzz-paper), .045) 76%, transparent 100%);
+}
+window.nautilus-window .navigation-sidebar separator {
+    margin: 8px 10px;
+}
+window.nautilus-window .content-pane,
+window.nautilus-window .nautilus-grid-view,
+window.nautilus-window .nautilus-network-view,
+window.nautilus-window .nautilus-list-view,
+window.nautilus-window .nautilus-grid-view overlay scrolledwindow,
+window.nautilus-window .nautilus-network-view overlay scrolledwindow {
+    background-color: var(--view-bg-color);
+}
+window.nautilus-window .nautilus-grid-view gridview > child {
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 11px;
+    margin: 4px;
+    padding: 7px 6px;
+    box-shadow: none;
+}
+window.nautilus-window .nautilus-grid-view gridview > child:hover {
+    background-color: alpha(var(--zzz-paper), .045);
+}
+window.nautilus-window .nautilus-grid-view gridview > child:selected,
+window.nautilus-window .nautilus-list-view columnview > listview > row:selected,
+window.nautilus-window .nautilus-network-view listview > row:selected {
+    background-color: alpha(var(--zzz-accent), .09);
+    box-shadow: inset 0 0 0 1px alpha(var(--zzz-accent), .65);
+}
+window.nautilus-window .nautilus-view-cell label,
+window.nautilus-window #NautilusViewCell label {
+    color: var(--zzz-paper);
+    font-family: "Inter Display", "Inter", sans-serif;
+    font-weight: 400;
+    font-style: normal;
+    font-size: 16px;
+}
+window.nautilus-window popover contents,
+window.nautilus-window popover arrow,
+window.nautilus-window .bottom.floating-bar {
+    background-color: var(--zzz-panel);
+    color: var(--zzz-paper);
+    border-radius: 12px;
+    box-shadow: none;
+}
+window.nautilus-window .bottom.floating-bar {
+    border-top: 1px solid alpha(var(--zzz-paper), .045);
+}
+window.nautilus-window columnview header button {
+    background: transparent;
+    box-shadow: none;
+    border: none;
+    font-weight: 500;
+    font-style: normal;
+}
+/* GtkHeaderBar may delegate its paint to titlebar/windowhandle and Adwaita
+ * toolbarview's .top child. Paint these layers as one continuous charcoal bar. */
+window.nautilus-window headerbar,
+window.nautilus-window headerbar.titlebar,
+window.nautilus-window .titlebar,
+window.nautilus-window windowhandle,
+window.nautilus-window toolbarview > .top,
+window.nautilus-window toolbarview > .top > headerbar,
+window.nautilus-window .top-bar {
+    background-color: var(--zzz-panel);
+    background-image: none;
+    box-shadow: none;
+    color: var(--zzz-paper);
+    border-color: transparent;
+}
+window.nautilus-window headerbar,
+window.nautilus-window .top-bar {
+    background-image: linear-gradient(to right, transparent 0%, alpha(var(--zzz-paper), .075) 24%, alpha(var(--zzz-paper), .075) 76%, transparent 100%);
+    background-size: 100% 1px;
+    background-repeat: no-repeat;
+    background-position: center bottom;
+}
+window.nautilus-window windowcontrols button {
+    margin-top: 15px;
+    margin-bottom: 15px;
+    margin-left: 3px;
+    margin-right: 3px;
+    min-width: 24px;
+    min-height: 24px;
+    padding: 5px;
+}
+/* Same baseline on both sides of the desktop header; sidebar spacing follows
+ * the reference but retains Nautilus's original adaptive collapse. */
+window.nautilus-window headerbar {
+    min-height: 72px;
+}
+window.nautilus-window .sidebar-row,
+window.nautilus-window .navigation-sidebar > row {
+    min-height: 38px;
+}
+window.nautilus-window .sidebar-row image,
+window.nautilus-window .navigation-sidebar > row image {
+    transform: scale(1.3);
+}
+window.nautilus-window .top-bar button image,
+window.nautilus-window headerbar button image {
+    transform: scale(1.18);
+}
+window.nautilus-window windowcontrols button.close {
+    border-radius: 100px;
+    min-width: 24px;
+    min-height: 24px;
+    padding: 5px;
+}
+window.nautilus-window .sidebar-pane headerbar {
+    min-height: 79px;
+}
+/* Compact density. Keep native controls and file-label behavior. */
+window.nautilus-window {
+    font-size: 13px;
+}
+window.nautilus-window headerbar,
+window.nautilus-window .sidebar-pane headerbar {
+    min-height: 48px;
+    padding: 3px 7px;
+}
+window.nautilus-window headerbar .title,
+window.nautilus-window windowtitle .title {
+    font-size: 15px;
+}
+window.nautilus-window headerbar button,
+window.nautilus-window .top-bar button,
+window.nautilus-window actionbar button {
+    min-height: 24px;
+    min-width: 24px;
+    padding: 3px 6px;
+    border-radius: 8px;
+    transition-duration: 85ms;
+}
+window.nautilus-window headerbar button image,
+window.nautilus-window .top-bar button image,
+window.nautilus-window .top-bar button arrow {
+    -gtk-icon-size: 17px;
+    transform: none;
+}
+window.nautilus-window windowcontrols button,
+window.nautilus-window windowcontrols button.close {
+    min-width: 20px;
+    min-height: 20px;
+    padding: 4px;
+    margin: 7px 2px;
+    border-radius: 100px;
+}
+window.nautilus-window .nautilus-pathbar,
+window.nautilus-window #NautilusPathBar {
+    padding: 0 2px;
+    border-radius: 9px;
+}
+window.nautilus-window .nautilus-path-button,
+window.nautilus-window #NautilusPathButton {
+    font-size: 13px;
+    padding: 2px 6px;
+    border-radius: 6px;
+}
+window.nautilus-window .sidebar-row,
+window.nautilus-window .navigation-sidebar > row {
+    margin: 1px 6px;
+    padding: 5px 10px;
+    min-height: 26px;
+    border-radius: 8px;
+    transition-duration: 85ms;
+}
+window.nautilus-window .sidebar-row label,
+window.nautilus-window .navigation-sidebar > row label {
+    font-size: 13px;
+}
+window.nautilus-window .sidebar-row image,
+window.nautilus-window .navigation-sidebar > row image {
+    -gtk-icon-size: 17px;
+    transform: scale(1.05);
+    margin-right: 7px;
+}
+window.nautilus-window .navigation-sidebar separator {
+    margin: 6px 9px;
+}
+window.nautilus-window .nautilus-grid-view gridview > child {
+    padding: 4px 2px;
+    margin: 2px;
+}
+window.nautilus-window .nautilus-view-cell label,
+window.nautilus-window #NautilusViewCell label {
+    font-size: 13px;
+    font-weight: 400;
+}
+window.nautilus-window .nautilus-grid-view .nautilus-view-cell image,
+window.nautilus-window .nautilus-grid-view #NautilusViewCell image {
+    transform: scale(.86);
+}
+/* GTK menus contain modelbutton nodes, ordinary buttons, and option rows.
+ * Scope to the file-manager window, including detached popover content. */
+window.nautilus-window popover,
+window.nautilus-window popover contents,
+window.nautilus-window popover menu,
+window.nautilus-window popover stack {
+    font-size: 13px;
+    transition-duration: 90ms;
+    animation-duration: 100ms;
+}
+window.nautilus-window popover contents {
+    padding: 5px;
+    border-radius: 10px;
+}
+window.nautilus-window popover modelbutton,
+window.nautilus-window popover button,
+window.nautilus-window popover row {
+    min-height: 24px;
+    padding: 4px 8px;
+    margin: 1px 0;
+    border: 0;
+    border-radius: 6px;
+    background-color: transparent;
+    color: var(--zzz-paper);
+    font-size: 13px;
+    font-weight: 400;
+    transition: background-color 85ms ease-out, color 85ms ease-out;
+}
+window.nautilus-window popover modelbutton:not(:disabled):hover,
+window.nautilus-window popover button:not(:disabled):hover,
+window.nautilus-window popover row:not(:disabled):hover,
+window.nautilus-window popover modelbutton:focus-visible,
+window.nautilus-window popover button:focus-visible,
+window.nautilus-window popover row:focus-visible {
+    background-color: var(--zzz-control);
+    color: var(--zzz-paper);
+}
+window.nautilus-window popover modelbutton:not(:disabled):active,
+window.nautilus-window popover button:not(:disabled):active,
+window.nautilus-window popover row:not(:disabled):active {
+    background-color: var(--zzz-pressed);
+    color: var(--zzz-paper);
+}
+window.nautilus-window popover modelbutton:disabled,
+window.nautilus-window popover button:disabled,
+window.nautilus-window popover row:disabled {
+    opacity: .48;
+}
+window.nautilus-window popover modelbutton image,
+window.nautilus-window popover button image,
+window.nautilus-window popover row image {
+    -gtk-icon-size: 16px;
+    transform: none;
+}
+/* Match the two compact header baselines without stretching the path entry. */
+window.nautilus-window .sidebar-pane headerbar {
+    min-height: 64px;
+}
+/* Gtk/Adwaita draws a circular decoration on the image inside the close
+ * button. Keep exactly that single surface instead of painting the parent. */
+window.nautilus-window windowcontrols > button.close,
+window.nautilus-window windowcontrols > button.close:hover,
+window.nautilus-window windowcontrols > button.close:active {
+    background-color: transparent;
+    background-image: none;
+    box-shadow: none;
+    border-color: transparent;
+}
+window.nautilus-window windowcontrols > button.close > image {
+    background-color: #48292d;
+    background-image: none;
+    box-shadow: none;
+    border: 0;
+    border-radius: 100%;
+    color: #ef8885;
+    transition: background-color 85ms ease-out, color 85ms ease-out;
+}
+window.nautilus-window windowcontrols > button.close:hover > image {
+    background-color: #713e43;
+    color: #fff0ef;
+}
+window.nautilus-window windowcontrols > button.close:active > image {
+    background-color: #87494d;
+    color: #fff0ef;
+}
+/* Location/search controls reserve their focus ring without painting it when
+ * idle. Keyboard focus and active text editing retain the accent. */
+window.nautilus-window .nautilus-pathbar,
+window.nautilus-window #NautilusPathBar,
+window.nautilus-window .nautilus-query-editor,
+window.nautilus-window #NautilusQueryEditor,
+window.nautilus-window .top-bar entry,
+window.nautilus-window headerbar entry {
+    border-color: transparent;
+    outline-color: transparent;
+    box-shadow: none;
+    transition: border-color 85ms ease-out;
+}
+window.nautilus-window .nautilus-pathbar:focus-within,
+window.nautilus-window #NautilusPathBar:focus-within,
+window.nautilus-window .nautilus-query-editor:focus-within,
+window.nautilus-window #NautilusQueryEditor:focus-within,
+window.nautilus-window .top-bar entry:focus-within,
+window.nautilus-window headerbar entry:focus-within {
+    border-color: var(--zzz-accent);
+}
+window.nautilus-window .nautilus-query-editor:focus-within,
+window.nautilus-window #NautilusQueryEditor:focus-within {
+    outline-color: var(--zzz-accent);
+}
+/* Native Nautilus swaps the breadcrumb for a separate query-editor widget
+ * when search is activated. Draw its ring on that visible editor itself,
+ * rather than depending on whether an internal child receives GTK focus. */
+window.nautilus-window .nautilus-query-editor,
+window.nautilus-window #NautilusQueryEditor {
+    border: 2px solid var(--zzz-accent);
+    border-radius: 9px;
+    background-clip: padding-box;
+    outline-color: transparent;
+    box-shadow: none;
+}
+window.nautilus-window .nautilus-query-editor entry,
+window.nautilus-window #NautilusQueryEditor entry,
+window.nautilus-window .nautilus-query-editor entry:focus-within,
+window.nautilus-window #NautilusQueryEditor entry:focus-within {
+    border-color: transparent;
+    box-shadow: none;
+    outline-color: transparent;
+}
+window.nautilus-window .top-bar entry:focus-within,
+window.nautilus-window headerbar entry:focus-within,
+window.nautilus-window #NautilusLocationEntry:focus-within,
+window.nautilus-window .nautilus-location-entry:focus-within {
+    border-color: var(--zzz-accent);
+    box-shadow: inset 0 0 0 1px var(--zzz-accent);
+}
+window.nautilus-window .nautilus-query-editor entry:focus-within,
+window.nautilus-window #NautilusQueryEditor entry:focus-within {
+    border-color: transparent;
+    box-shadow: none;
+    outline-color: transparent;
+}
+/* End ZZZ — Nautilus only */
