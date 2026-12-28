@@ -196,6 +196,8 @@ Rectangle {
 
             Loader {
                 id: tabStack
+                active: !root.collapsed || bottomWidgetGroupRow.opacity > 0
+                asynchronous: true
                 anchors.fill: parent
                 anchors.bottomMargin: -anchors.topMargin
 

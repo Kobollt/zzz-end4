@@ -4,6 +4,7 @@ import Quickshell.Io
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+import qs.services
 
 /**
  * Thumbnail image. It currently generates to the right place at the right size, but does not handle metadata/maintenance on modification.
@@ -13,6 +14,7 @@ StyledImage {
     id: root
 
     property bool generateThumbnail: true
+    property int generationPriority: 0
     required property string sourcePath
     property string thumbnailSizeName: Images.thumbnailSizeNameForDimensions(sourceSize.width, sourceSize.height)
     property string cacheVariant: ""
@@ -43,6 +45,11 @@ StyledImage {
     function ensureGeneration() {
         if (!generateThumbnail || status !== Image.Error || !sourcePath || !thumbnailPath
                 || attemptedPath === thumbnailPath || thumbnailGeneration.running) return
+        ThumbnailScheduler.request(root, startGeneration, () => root.generationPriority)
+    }
+    function startGeneration() {
+        if (!generateThumbnail || status !== Image.Error || !sourcePath || !thumbnailPath
+                || attemptedPath === thumbnailPath || thumbnailGeneration.running) return false
         attemptedPath = thumbnailPath
         thumbnailGeneration.destination = FileUtils.trimFileProtocol(thumbnailPath)
         // FolderListModel supplies a raw local path. Preserve literal spaces,
@@ -55,6 +62,7 @@ StyledImage {
         thumbnailGeneration.inputPath = input
         thumbnailGeneration.maxSize = Math.max(1, thumbnailMaxSize)
         thumbnailGeneration.running = true
+        return true
     }
     function reloadThumbnail() {
         source = ""
@@ -65,7 +73,11 @@ StyledImage {
         attemptedPath = ""
         Qt.callLater(ensureGeneration)
     }
-    onGenerateThumbnailChanged: Qt.callLater(ensureGeneration)
+    onGenerateThumbnailChanged: {
+        if (generateThumbnail) Qt.callLater(ensureGeneration)
+        else if (!thumbnailGeneration.running) ThumbnailScheduler.release(root)
+    }
+    Component.onDestruction: ThumbnailScheduler.release(root)
     Process {
         id: thumbnailGeneration
         property string inputPath
@@ -74,9 +86,10 @@ StyledImage {
         // Paths are positional argv, not interpolated into shell code.
         // Generate an atomic file only within the thumbnail cache.
         command: ["bash", "-c",
-            'mkdir -p -- "$(dirname -- "$2")" || exit 2; [ -s "$2" ] && exit 0; tmp=$(mktemp "$(dirname -- "$2")/.thumbnail.XXXXXX.png") || exit 2; trap \'rm -f -- "$tmp"\' EXIT; magick "$1[0]" -resize "${3}x${3}>" "$tmp" && mv -f -- "$tmp" "$2" && exit 1; exit 2',
+            'mkdir -p -- "$(dirname -- "$2")" || exit 2; [ -s "$2" ] && exit 0; tmp=$(mktemp "$(dirname -- "$2")/.thumbnail.XXXXXX.png") || exit 2; trap \'rm -f -- "$tmp"\' EXIT; magick -limit thread 2 "$1[0]" -resize "${3}x${3}>" "$tmp" && mv -f -- "$tmp" "$2" && exit 1; exit 2',
             "thumbnail", inputPath, destination, String(maxSize)]
         onExited: (exitCode, exitStatus) => {
+            ThumbnailScheduler.release(root)
             if (destination === FileUtils.trimFileProtocol(root.thumbnailPath)) {
                 if (exitCode === 0 || exitCode === 1) root.reloadThumbnail()
             } else Qt.callLater(root.ensureGeneration)

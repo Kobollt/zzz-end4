@@ -9,6 +9,10 @@ import Quickshell.Hyprland
 
 Scope {
     id: root
+    readonly property bool presented: panelWindow.visible
+    readonly property bool transitionMounted: panelWindow.reallyVisible
+    readonly property bool contentReady: sidebarContentLoader.status === Loader.Ready
+    readonly property bool animatedEntrance: panelWindow.animatedEntrance
     property int sidebarWidth: Appearance.sizes.sidebarWidth
     readonly property bool centerOnly: Config.options.bar.layouts.leftLayout.length === 0 && Config.options.bar.layouts.rightLayout.length === 0 && !Config.options.bar.vertical
 
@@ -17,7 +21,7 @@ Scope {
 
         readonly property bool animatedEntrance: WM.compositor !== "hyprland"
         property bool reallyVisible: false
-        visible: reallyVisible
+        visible: reallyVisible && (animatedEntrance || sidebarContentLoader.status === Loader.Ready)
 
         Component.onCompleted: reallyVisible = GlobalStates.sidebarRightOpen
 
@@ -37,7 +41,7 @@ Scope {
 
         Timer {
             id: closeAnimTimer
-            interval: 150
+            interval: Appearance.animation.sidebarSlideExit.duration + 1
             onTriggered: panelWindow.reallyVisible = false
         }
 
@@ -104,7 +108,7 @@ Scope {
                 width: sidebarWidth
                 clip: true
 
-                readonly property bool open: GlobalStates.sidebarRightOpen
+                readonly property bool open: GlobalStates.sidebarRightOpen && sidebarContentLoader.status === Loader.Ready
                 property real cachedParentWidth: sidebarWidth
                 readonly property real restX: cachedParentWidth - width
                 x: panelWindow.animatedEntrance ? (open ? restX : cachedParentWidth) : restX
@@ -141,6 +145,7 @@ Scope {
                 Loader {
                     id: sidebarContentLoader
                     active: panelWindow.reallyVisible || Config?.options.sidebar.keepRightSidebarLoaded
+                    asynchronous: true
                     anchors {
                         fill: parent
                         margins: Appearance.sizes.hyprlandGapsOut
@@ -156,7 +161,7 @@ Scope {
                         }
                     }
 
-                    sourceComponent: SidebarRightContent {}
+                    sourceComponent: SidebarRightContent { presentationActive: panelWindow.reallyVisible }
                 }
             }
         }

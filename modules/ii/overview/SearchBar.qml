@@ -101,7 +101,7 @@ RowLayout {
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Tab) {
                 if (LauncherSearch.results.length === 0) return;
-                const tabbedText = LauncherSearch.results[0].completion || LauncherSearch.results[0].name;
+                const tabbedText = LauncherSearch.resultDisplayName(LauncherSearch.results[0]);
                 LauncherSearch.query = tabbedText;
                 searchInput.text = tabbedText;
                 event.accepted = true;

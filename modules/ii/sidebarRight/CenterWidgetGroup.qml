@@ -9,10 +9,12 @@ import QtQuick.Layouts
 
 Rectangle {
     id: root
+    property bool presentationActive: true
     radius: Appearance.rounding.normal
     color: Appearance.colors.colLayer1
 
     NotificationList {
+        presentationActive: root.presentationActive
         anchors.fill: parent
         anchors.margins: 5
     }

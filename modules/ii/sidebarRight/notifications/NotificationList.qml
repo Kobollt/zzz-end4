@@ -8,6 +8,7 @@ import QtQuick.Layouts
 
 Item {
     id: root
+    property bool presentationActive: true
 
     NotificationListView { // Scrollable window
         id: listview
@@ -18,7 +19,7 @@ Item {
         anchors.bottomMargin: 5
 
         clip: true
-        layer.enabled: true
+        layer.enabled: root.presentationActive && Notifications.list.length > 0 && GraphicsInfo.api !== GraphicsInfo.Software
         layer.effect: OpacityMask {
             maskSource: Rectangle {
                 width: listview.width

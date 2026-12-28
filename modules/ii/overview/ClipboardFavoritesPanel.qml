@@ -68,7 +68,7 @@ FocusScope {
             width: parent.width
             spacing: 0
 
-            layer.enabled: true
+            layer.enabled: visible && GraphicsInfo.api !== GraphicsInfo.Software
             layer.effect: OpacityMask {
                 maskSource: Rectangle {
                     width: favoritesContent.width

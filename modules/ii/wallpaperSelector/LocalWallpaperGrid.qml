@@ -610,6 +610,10 @@ Item {
                     anchors.fill: parent
                     fileModelData: slotRoot.modelData ?? ({ fileName: "", filePath: "", fileIsDir: false })
                     itemIndex: slotRoot.modelIndex
+                    // One row of prefetch keeps fast scroll smooth without
+                    // loading thumbnails for the entire invisible ring.
+                    thumbnailInViewport: slotRoot.visible
+                    prefetchThumbnail: slotRoot.modelData !== null && slotRoot.y + slotRoot.height >= -root.rowStep && slotRoot.y <= root.height + root.rowStep
                     selected: slotRoot.modelIndex === root.selectedIndex
                     drawSelectionOutline: false
                     acceptedButtons: Qt.NoButton // all actions belong to the guarded outer card

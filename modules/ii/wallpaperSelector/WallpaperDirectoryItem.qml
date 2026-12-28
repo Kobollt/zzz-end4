@@ -43,6 +43,8 @@ MouseArea {
     property bool drawSelectionOutline: true
     property int itemIndex: 0
     property bool showLabel: true
+    property bool prefetchThumbnail: true
+    property bool thumbnailInViewport: true
 
     property bool featured: false
 
@@ -129,13 +131,14 @@ MouseArea {
                 anchors.fill: parent
 
                 active:
-                    root.useThumbnail
+                    root.useThumbnail && root.prefetchThumbnail
 
                 sourceComponent:
                     ThumbnailImage {
                         id: thumbnailImage
                         visible: false
                         generateThumbnail: true
+                        generationPriority: root.thumbnailInViewport ? 1 : 0
 
                         sourcePath:
                             root.fileModelData.filePath
@@ -165,7 +168,7 @@ MouseArea {
             Loader {
                 id: gifLoader
                 visible: false
-                active: root.isGif
+                active: root.isGif && root.prefetchThumbnail
                 sourceComponent: Image {
                     source: Qt.resolvedUrl(root.fileModelData.filePath)
                     asynchronous: true

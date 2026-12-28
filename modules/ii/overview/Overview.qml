@@ -15,6 +15,9 @@ import Quickshell.Hyprland
 Scope {
     id: overviewScope
     property bool dontAutoCancelSearch: false
+    readonly property int resultCount: searchWidget.resultCount
+    readonly property bool favoritesLoaded: favoritesPanel.status === Loader.Ready
+    readonly property bool hasClipboardFavorites: favoritesPanel.item?.hasFavorites ?? false
 
     PanelWindow {
         id: panelWindow
@@ -98,9 +101,9 @@ Scope {
             SearchWidget {
                 id: searchWidget
                 anchors.horizontalCenter: parent.horizontalCenter
-                hasFavorites: favoritesPanel.hasFavorites
-                favoritesFocused: favoritesPanel.activeFocus
-                onFocusFavoritesRequested: favoritesPanel.focusFirstItem()
+                hasFavorites: favoritesPanel.item?.hasFavorites ?? false
+                favoritesFocused: favoritesPanel.item?.activeFocus ?? false
+                onFocusFavoritesRequested: favoritesPanel.item?.focusFirstItem()
                 Synchronizer on searchingText {
                     property alias source: panelWindow.searchingText
                 }
@@ -130,14 +133,17 @@ Scope {
             }
         }
 
-        ClipboardFavoritesPanel {
+        Loader {
             id: favoritesPanel
-            visible: GlobalStates.overviewOpen && panelWindow.isClipboardMode
-            searchQuery: StringUtils.cleanPrefix(panelWindow.searchingText, Config.options.search.prefix.clipboard)
-            onReturnFocusRequested: searchWidget.focusResults()
+            active: GlobalStates.overviewOpen && panelWindow.isClipboardMode
+            visible: active
             readonly property real searchRightVisualX: columnLayout.x + searchWidget.x + searchWidget.width - Appearance.sizes.elevationMargin
             readonly property real availableRightSpace: panelWindow.width - searchRightVisualX - 12 - Appearance.sizes.elevationMargin * 2
-            panelWidth: Math.max(240, Math.min(360, availableRightSpace))
+            sourceComponent: ClipboardFavoritesPanel {
+                searchQuery: StringUtils.cleanPrefix(panelWindow.searchingText, Config.options.search.prefix.clipboard)
+                onReturnFocusRequested: searchWidget.focusResults()
+                panelWidth: Math.max(240, Math.min(360, favoritesPanel.availableRightSpace))
+            }
             x: Math.max(0, Math.min(panelWindow.width - width, searchRightVisualX + 12 - Appearance.sizes.elevationMargin))
             y: columnLayout.y
         }

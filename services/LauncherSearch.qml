@@ -369,6 +369,38 @@ Singleton {
         }
     }
 
+    function resultDisplayName(result) {
+        return typeof result === "string" ? StringUtils.cleanCliphistEntry(result) : (result?.completion || result?.name || "")
+    }
+
+    function clipboardRecord(entry, index) {
+        const material = LauncherSearchResult.IconType.Material;
+        const mightBlurImage = Cliphist.entryIsImage(entry) && root.clipboardWorkSafetyActive;
+        // The visible rows may still represent the previous query during the
+        // debounce turn. Fail closed for a stale image, not with a false flag.
+        const currentIndex = root.results[index] === entry ? index : root.results.indexOf(entry);
+        const shouldBlurImage = mightBlurImage && (currentIndex < 0
+            || root.containsUnsafeLink(root.results[currentIndex - 1])
+            || root.containsUnsafeLink(root.results[currentIndex + 1]));
+        const type = `#${entry.match(/^\s*(\S+)/)?.[1] || ""}`;
+        return {
+            rawValue: entry,
+            name: StringUtils.cleanCliphistEntry(entry),
+            verb: "",
+            type: type,
+            fontType: LauncherSearchResult.FontType.Normal,
+            iconType: LauncherSearchResult.IconType.None,
+            shown: true,
+            execute: () => Cliphist.copy(entry),
+            actions: [
+                { name: Translation.tr("Favorite"), iconName: "star", iconType: material, isFavoriteToggle: true, execute: () => Cliphist.toggleFavorite(entry) },
+                { name: Translation.tr("Copy"), iconName: "content_copy", iconType: material, execute: () => Cliphist.copy(entry) },
+                { name: Translation.tr("Delete"), iconName: "delete", iconType: material, execute: () => Cliphist.deleteEntry(entry) }
+            ],
+            blurImage: shouldBlurImage
+        }
+    }
+
     property list<var> results: {
         // Search results are handled here
         ////////////////// Skip? //////////////////
@@ -393,47 +425,9 @@ Singleton {
         if (root.query.startsWith(Config.options.search.prefix.clipboard)) {
             // Clipboard
             const searchString = StringUtils.cleanPrefix(root.query, Config.options.search.prefix.clipboard);
-            return Cliphist.fuzzyQuery(searchString).map((entry, index, array) => {
-                const mightBlurImage = Cliphist.entryIsImage(entry) && root.clipboardWorkSafetyActive;
-                let shouldBlurImage = mightBlurImage;
-                if (mightBlurImage) {
-                    shouldBlurImage = shouldBlurImage && (root.containsUnsafeLink(array[index - 1]) || root.containsUnsafeLink(array[index + 1]));
-                }
-                const type = `#${entry.match(/^\s*(\S+)/)?.[1] || ""}`;
-                return resultComp.createObject(null, {
-                    rawValue: entry,
-                    name: StringUtils.cleanCliphistEntry(entry),
-                    verb: "",
-                    type: type,
-                    execute: () => {
-                        Cliphist.copy(entry);
-                    },
-                    actions: [resultComp.createObject(null, {
-                            name: Translation.tr("Favorite"),
-                            iconName: "star",
-                            iconType: LauncherSearchResult.IconType.Material,
-                            isFavoriteToggle: true,
-                            execute: () => {
-                                Cliphist.toggleFavorite(entry);
-                            }
-                        }), resultComp.createObject(null, {
-                            name: Translation.tr("Copy"),
-                            iconName: "content_copy",
-                            iconType: LauncherSearchResult.IconType.Material,
-                            execute: () => {
-                                Cliphist.copy(entry);
-                            }
-                        }), resultComp.createObject(null, {
-                            name: Translation.tr("Delete"),
-                            iconName: "delete",
-                            iconType: LauncherSearchResult.IconType.Material,
-                            execute: () => {
-                                Cliphist.deleteEntry(entry);
-                            }
-                        })],
-                    blurImage: shouldBlurImage
-                });
-            }).filter(Boolean);
+            // Keep the full history as raw strings. Only the visible list
+            // delegates need action records, names and work-safety flags.
+            return Cliphist.fuzzyQuery(searchString);
         } else if (root.query.startsWith(Config.options.search.prefix.emojis)) {
             // Emojis
             const searchString = StringUtils.cleanPrefix(root.query, Config.options.search.prefix.emojis);

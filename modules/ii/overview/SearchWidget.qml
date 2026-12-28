@@ -19,10 +19,25 @@ Item { // Wrapper
     readonly property int typingDebounceInterval: 200
     readonly property int typingResultLimit: 15 // Should be enough to cover the whole view
 
+    readonly property int resultCount: appResults.count
     property string searchingText: LauncherSearch.query
     property bool showResults: searchingText != ""
     property bool hasFavorites: false
     property bool favoritesFocused: false
+    readonly property bool displayActive: GlobalStates.overviewOpen
+    readonly property bool clipboardMode: LauncherSearch.query.startsWith(Config.options.search.prefix.clipboard)
+    property var clipboardRows: []
+    onDisplayActiveChanged: {
+        if (displayActive) Qt.callLater(appResults.updateResults)
+        else Qt.callLater(() => {
+            if (!root.displayActive) {
+                debounceTimer.stop()
+                resultModel.values = []
+                root.clipboardRows = []
+                LauncherSearch.query = ""
+            }
+        })
+    }
     signal focusFavoritesRequested()
 
     implicitWidth: searchWidgetContent.implicitWidth + Appearance.sizes.elevationMargin * 2
@@ -156,11 +171,11 @@ Item { // Wrapper
             spacing: 0
 
             // clip: true
-            layer.enabled: true
+            layer.enabled: root.displayActive && GraphicsInfo.api !== GraphicsInfo.Software
             layer.effect: OpacityMask {
                 maskSource: Rectangle {
                     width: searchWidgetContent.width
-                    height: searchWidgetContent.width
+                    height: searchWidgetContent.height
                     radius: searchWidgetContent.radius
                 }
             }
@@ -231,35 +246,48 @@ Item { // Wrapper
                     }
                 }
 
+                function updateResults() {
+                    if (!root.displayActive) return
+                    const first = LauncherSearch.results.slice(0, root.typingResultLimit)
+                    if (LauncherSearch.query.startsWith(Config.options.search.prefix.clipboard)) root.clipboardRows = first
+                    else resultModel.values = first
+                    root.focusFirstItem()
+                    debounceTimer.restart()
+                }
                 Timer {
                     id: debounceTimer
                     interval: root.typingDebounceInterval
                     onTriggered: {
-                        resultModel.values = LauncherSearch.results ?? [];
+                        if (!root.displayActive) return
+                        const all = LauncherSearch.results ?? []
+                        if (root.clipboardMode) root.clipboardRows = all
+                        else resultModel.values = all
                     }
                 }
 
                 Connections {
                     target: LauncherSearch
                     function onResultsChanged() {
-                        resultModel.values = LauncherSearch.results.slice(0, root.typingResultLimit);
-                        root.focusFirstItem();
-                        debounceTimer.restart();
+                        appResults.updateResults();
                     }
                 }
 
-                model: ScriptModel {
+                ScriptModel {
                     id: resultModel
                     objectProp: "key"
                 }
+                model: root.clipboardMode ? root.clipboardRows : resultModel
+
+                Component.onCompleted: updateResults()
 
                 delegate: SearchItem {
                     id: searchItem
                     // The selectable item for each search result
                     required property var modelData
+                    required property int index
                     anchors.left: parent?.left
                     anchors.right: parent?.right
-                    entry: modelData
+                    entry: typeof modelData === "string" ? LauncherSearch.clipboardRecord(modelData, index) : modelData
                     onCompletionRequested: prefix => {
                         root.setSearchingText(prefix)
                         searchBar.searchInput.cursorPosition = prefix.length
@@ -272,7 +300,7 @@ Item { // Wrapper
                         if (event.key === Qt.Key_Tab) {
                             if (LauncherSearch.results.length === 0)
                                 return;
-                            const tabbedText = searchItem.modelData.completion || searchItem.modelData.name;
+                            const tabbedText = LauncherSearch.resultDisplayName(searchItem.modelData);
                             LauncherSearch.query = tabbedText;
                             searchBar.searchInput.text = tabbedText;
                             event.accepted = true;

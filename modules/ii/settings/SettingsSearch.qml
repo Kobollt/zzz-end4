@@ -34,6 +34,7 @@ TextField {
 
     // Cache translated names when Options opens, before the first keystroke.
     property int revision: 0
+    Timer { id: refreshCatalog; interval: 0; onTriggered: field.revision++ }
     function sourceFile(component) {
         const url = component.toString()
         const prefix = "qs:@/qs/"
@@ -52,17 +53,21 @@ TextField {
     Repeater {
         id: sources
         model: field.pages
-        onItemAdded: field.revision++
+        onItemAdded: refreshCatalog.restart()
+        onItemRemoved: refreshCatalog.restart()
         delegate: Item {
             id: source
             required property var modelData
-            readonly property var labels: Index.read(file.text(), modelData.key)
+            property bool loaded: false
+            readonly property var labels: loaded ? Index.read(file.text(), modelData.key) : []
             FileView {
                 id: file
                 // Quickshell resolves QML loads to qs:@/qs/... virtual URLs.
                 // FileView needs the real on-disk source for the index.
                 path: field.sourceFile(source.modelData.component)
-                blockLoading: true
+                blockLoading: false
+                onLoaded: { source.loaded = true; refreshCatalog.restart() }
+                onLoadFailed: { source.loaded = false; refreshCatalog.restart() }
             }
         }
     }

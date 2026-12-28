@@ -526,7 +526,19 @@ MouseArea {
             sourceItem: fullPreview
             sourceRect: Qt.rect(toolbarGlass.x,toolbarGlass.y,toolbarGlass.width,toolbarGlass.height)
             textureSize: Qt.size(Math.max(1,Math.ceil(toolbarGlass.width/2)),Math.max(1,Math.ceil(toolbarGlass.height/2)))
-            anchors.fill:parent; visible:false; live:toolbarGlass.visible
+            anchors.fill:parent; visible:false; live:false
+            onSourceRectChanged: if (toolbarGlass.visible) scheduleUpdate()
+            onTextureSizeChanged: if (toolbarGlass.visible) scheduleUpdate()
+            Connections {
+                target: toolbarGlass
+                function onVisibleChanged() { if (toolbarGlass.visible) toolbarCapture.scheduleUpdate() }
+            }
+            Connections {
+                target: fullPreview
+                function onStatusChanged() { if (fullPreview.status === Image.Ready) toolbarCapture.scheduleUpdate() }
+                function onSourceChanged() { if (toolbarGlass.visible) toolbarCapture.scheduleUpdate() }
+                function onOpacityChanged() { if (toolbarGlass.visible) toolbarCapture.scheduleUpdate() }
+            }
         }
         FastBlur { id:toolbarBlur; anchors.fill:parent;source:toolbarCapture;radius:28;visible:false;transparentBorder:false }
         Item {

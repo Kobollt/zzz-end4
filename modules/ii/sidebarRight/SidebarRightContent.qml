@@ -25,6 +25,7 @@ Item {
     id: root
     property int sidebarWidth: Appearance.sizes.sidebarWidth
     property int sidebarPadding: 10
+    property bool presentationActive: GlobalStates.sidebarRightOpen
     property bool showAudioOutputDialog: false
     property bool showAudioInputDialog: false
     property bool showBluetoothDialog: false
@@ -317,6 +318,7 @@ Item {
             }
 
             CenterWidgetGroup {
+                presentationActive: root.presentationActive
                 Layout.alignment: Qt.AlignHCenter
                 Layout.fillHeight: true
                 Layout.fillWidth: true

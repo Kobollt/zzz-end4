@@ -16,6 +16,9 @@ import Quickshell.Hyprland
 
 Scope {
     id: root
+    readonly property bool presented: overlayMotion.mounted
+    readonly property bool contentReady: overlayMotion.ready
+    readonly property real progress: overlayMotion.progress
 
     DockOverlayMotion {
         id: overlayMotion
@@ -30,6 +33,7 @@ Scope {
 
     Loader {
         id: wallpaperSelectorLoader
+        asynchronous: true
         active: overlayMotion.mounted
         sourceComponent: PanelWindow {
             id: panelWindow
