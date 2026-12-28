@@ -21,12 +21,15 @@ Scope {
 
         readonly property bool animatedEntrance: WM.compositor !== "hyprland"
         property bool reallyVisible: false
-        visible: reallyVisible && (animatedEntrance || sidebarContentLoader.status === Loader.Ready)
+        visible: !GlobalStates.screenLocked && reallyVisible && (animatedEntrance || sidebarContentLoader.status === Loader.Ready)
 
         Component.onCompleted: reallyVisible = GlobalStates.sidebarRightOpen
 
         Connections {
             target: GlobalStates
+            function onScreenLockedChanged() {
+                if (GlobalStates.screenLocked) GlobalStates.sidebarRightOpen = false
+            }
             function onSidebarRightOpenChanged() {
                 if (GlobalStates.sidebarRightOpen) {
                     closeAnimTimer.stop();
@@ -67,7 +70,9 @@ Scope {
         exclusiveZone: 0
         implicitWidth: sidebarWidth
         WlrLayershell.namespace: "quickshell:sidebarRight"
-        WlrLayershell.keyboardFocus: GlobalStates.sidebarRightOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: GlobalStates.sidebarRightOpen && !GlobalStates.screenLocked
+            ? (WM.compositor === "niri" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand)
+            : WlrKeyboardFocus.None
         color: "transparent"
 
         anchors {
@@ -158,6 +163,7 @@ Scope {
                     Keys.onPressed: event => {
                         if (event.key === Qt.Key_Escape) {
                             panelWindow.hide();
+                            event.accepted = true
                         }
                     }
 

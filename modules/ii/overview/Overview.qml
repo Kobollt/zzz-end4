@@ -98,7 +98,13 @@ Scope {
 
         WlrLayershell.namespace: "quickshell:overview"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: inputAllowed ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        // An already mapped warm OnDemand surface never acquires the
+        // Niri keyboard merely by calling forceActiveFocus on a Qt item.
+        // This is a keyboard-driven modal search, so claim the seat only
+        // during its interactive interval; the 1px idle surface stays inert.
+        WlrLayershell.keyboardFocus: inputAllowed
+            ? (WM.compositor === "niri" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand)
+            : WlrKeyboardFocus.None
         color: "transparent"
 
         mask: Region {

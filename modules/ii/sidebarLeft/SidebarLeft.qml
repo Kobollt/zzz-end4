@@ -91,16 +91,21 @@ Scope { // Scope
             readonly property bool animatedEntrance: WM.compositor !== "hyprland"
 
             property bool reallyVisible: false
-            visible: reallyVisible
+            visible: reallyVisible && !GlobalStates.screenLocked
 
             Component.onCompleted: reallyVisible = GlobalStates.sidebarLeftOpen
 
             Connections {
                 target: GlobalStates
+                function onScreenLockedChanged() {
+                    if (GlobalStates.screenLocked && !root.pin) GlobalStates.sidebarLeftOpen = false
+                }
                 function onSidebarLeftOpenChanged() {
                     if (GlobalStates.sidebarLeftOpen) {
                         closeAnimTimer.stop();
                         panelWindow.reallyVisible = true;
+                        if (WM.compositor === "niri" && !root.pin)
+                            Qt.callLater(() => { if (GlobalStates.sidebarLeftOpen && !GlobalStates.screenLocked) sidebarLeftBackground.forceActiveFocus() })
                     } else if (panelWindow.animatedEntrance) {
                         closeAnimTimer.restart();
                     } else {
@@ -128,7 +133,9 @@ Scope { // Scope
             implicitWidth: Appearance.sizes.sidebarWidthExtended + Appearance.sizes.elevationMargin
             WlrLayershell.namespace: "quickshell:sidebarLeft"
             // Hyprland 0.49: OnDemand is Exclusive, Exclusive just breaks click-outside-to-close
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+            WlrLayershell.keyboardFocus: GlobalStates.sidebarLeftOpen && !GlobalStates.screenLocked
+                ? (WM.compositor === "niri" && !root.pin ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand)
+                : WlrKeyboardFocus.None
             color: "transparent"
 
             anchors {
@@ -228,6 +235,7 @@ Scope { // Scope
                 Keys.onPressed: (event) => {
                     if (event.key === Qt.Key_Escape) {
                         panelWindow.hide();
+                        event.accepted = true
                     }
                     if (event.modifiers === Qt.ControlModifier) {
                         if (event.key === Qt.Key_O) {

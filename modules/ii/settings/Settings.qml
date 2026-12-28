@@ -110,7 +110,9 @@ Scope {
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.namespace: "quickshell:settings"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: overlayMotion.interactive && !GlobalStates.screenLocked ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: overlayMotion.interactive && !GlobalStates.screenLocked
+            ? (WM.compositor === "niri" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand)
+            : WlrKeyboardFocus.None
         color: "transparent"
         // Keep the visual exit alive, but don't leave a full-screen invisible
         // input blocker or a grab after the user closes Options.

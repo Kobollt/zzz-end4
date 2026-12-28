@@ -43,7 +43,9 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: "quickshell:wallpaperSelector"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: overlayMotion.interactive && !GlobalStates.screenLocked ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: overlayMotion.interactive && !GlobalStates.screenLocked
+                ? (WM.compositor === "niri" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand)
+                : WlrKeyboardFocus.None
             mask: Region { item: overlayMotion.interactive && !GlobalStates.screenLocked ? hitRegion : null }
 
             function syncFocus() {

@@ -108,7 +108,15 @@ TextField {
         autoReveal.stop()
         text = ""
     }
-    Keys.onEscapePressed: clearSearch()
+    Keys.onEscapePressed: event => {
+        if (searching) {
+            clearSearch()
+            event.accepted = true
+        } else {
+            // An empty search has nothing to cancel. Let Options handle Esc.
+            event.accepted = false
+        }
+    }
     Keys.onDownPressed: if (searching) move(1)
     Keys.onUpPressed: if (searching) move(-1)
     onAccepted: if (searching) choose(Math.max(0, currentIndex))
