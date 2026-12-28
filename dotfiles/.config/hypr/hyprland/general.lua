@@ -1,7 +1,8 @@
 hl.config({
     general = {
+        layout = "dwindle",
         -- Gaps and border
-        gaps_in = 4,
+        gaps_in = 2,
         gaps_out = 5,
         gaps_workspaces = 50,
 
@@ -24,14 +25,16 @@ hl.config({
     },
     decoration = {
         rounding_power = 2.4,
-        rounding = 16,
+        rounding = 22,
+        active_opacity = 1,
+        inactive_opacity = 0.95,
 
         blur = {
             enabled = true,
             special = false,
             new_optimizations = true,
-            size = 5,
-            passes = 5,
+            size = 1,
+            passes = 3,
             brightness = 1.5,
             noise = 0.01,
             contrast = 0.89,
@@ -206,8 +209,8 @@ hl.config({
         kb_layout = "us,ru",
         kb_options = "grp:alt_shift_toggle",
 
-        repeat_rate = 40,
-        repeat_delay = 200,
+        repeat_rate = 35,
+        repeat_delay = 250,
 
         numlock_by_default = true,
         left_handed = false,
@@ -217,6 +220,12 @@ hl.config({
         off_window_axis_events = 2,
 
         sensitivity = -0.3,
+        touchpad = {
+            natural_scroll = false,
+            disable_while_typing = true,
+            clickfinger_behavior = false,
+            scroll_factor = 0.7,
+        },
     },
 
     misc = {

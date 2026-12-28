@@ -1,8 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell.Io
-import Quickshell
-import qs.modules.common.functions
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
@@ -515,12 +512,7 @@ ContentPage {
                     currentValue: Config.options.hyprland.animations.animation
                     onSelected: newValue => {
                         Config.options.hyprland.animations.animation = newValue
-                        saveAnimProc.command = [
-                            "python3",
-                            HyprlandConfig.configuratorScriptPath,
-                            "--anim-preset", newValue
-                        ]
-                        saveAnimProc.running = true
+                        HyprlandConfig.setAnimPreset(newValue)
                     }
                     options: [
                         { displayName: Translation.tr("Elastic"),   icon: "move_selection_right", value: "fast"   },
@@ -528,45 +520,6 @@ ContentPage {
                         { displayName: Translation.tr("Niri Like"), icon: "swap_vert",    value: "niri"   },
                     ]
                 }
-            }
-
-            NoticeBox {
-                Layout.fillWidth: true
-                Layout.topMargin: 15
-                text: Translation.tr("Animation presets require a require line in your hyprland.lua. Add the following line to enable presets:") + '\n\nrequire("hyprland/shellOverrides/animations")'
-
-                Item { Layout.fillWidth: true }
-
-                RippleButtonWithIcon {
-                    id: copySourceButton
-                    property bool justCopied: false
-                    Layout.fillWidth: false
-                    buttonRadius: Appearance.rounding.small
-                    materialIcon: justCopied ? "check" : "content_copy"
-                    mainText: justCopied ? Translation.tr("Copied!") : Translation.tr("Copy line")
-                    onClicked: {
-                        copySourceButton.justCopied = true
-                        Quickshell.clipboardText = 'require("hyprland/shellOverrides/animations")'
-                        revertSourceTimer.restart()
-                    }
-                    colBackground: ColorUtils.transparentize(Appearance.colors.colPrimaryContainer)
-                    colBackgroundHover: Appearance.colors.colPrimaryContainerHover
-                    colRipple: Appearance.colors.colPrimaryContainerActive
-                    Timer {
-                        id: revertSourceTimer
-                        interval: 1500
-                        onTriggered: copySourceButton.justCopied = false
-                    }
-                }
-            }
-
-            Process {
-                id: saveAnimProc
-                onRunningChanged: if (!running) reloadAnimProc.running = true
-            }
-            Process {
-                id: reloadAnimProc
-                command: ["hyprctl", "reload"]
             }
         }
     }

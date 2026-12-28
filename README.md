@@ -10,6 +10,8 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/Kobollt/zzz-end4/main/bo
 
 Скрипт скачает zzz-end4 или обновит существующую копию в `~/.config/quickshell/zzz-end4`, затем запустит [полную установку](install.sh). Она обновляет пакеты Arch, сохраняет резервные копии заменяемых настроек и устанавливает профиль Hyprland, Kitty, Zsh, Matugen и тему SDDM.
 
+При обновлении установщик добавляет недостающие файлы и заменяет отличающиеся файлы профиля с резервной копией в `~/.local/state/zzz-end4/backups/`. Существующие обои, `~/.config/illogical-impulse/config.json` и пользовательский `~/.config/hypr/custom/general.lua` сохраняются. При переходе со старой версии установщик переносит настройки из отдельного файла Hyprland в `custom/general.lua` и сохраняет старые файлы в той же резервной копии.
+
 После установки перезагрузите компьютер и выберите **Hyprland**. [Подробности и список пакетов](requires/README.md) · [Скрипт запуска](bootstrap.sh)
 
 ## Preview

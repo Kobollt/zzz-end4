@@ -11,19 +11,18 @@ Singleton {
     signal reloaded()
 
     readonly property string configuratorScriptPath: Quickshell.shellPath("scripts/hyprland/hyprconfigurator.py")
-    readonly property string shellOverridesPath: FileUtils.trimFileProtocol(`${Directories.config}/hypr/hyprland/shellOverrides/main.lua`)
-    readonly property string animOverridesPath: FileUtils.trimFileProtocol(`${Directories.config}/hypr/hyprland/shellOverrides/animations.lua`)
+    readonly property string generalPath: FileUtils.trimFileProtocol(`${Directories.config}/hypr/custom/general.lua`)
 
     function set(key: string, value: var) {
         Quickshell.execDetached([
             "python3", root.configuratorScriptPath,
-            "--file", root.shellOverridesPath,
+            "--file", root.generalPath,
             "--set", key, String(value)
         ])
     }
 
     function setMany(entries: var) {
-        let args = ["python3", root.configuratorScriptPath, "--file", root.shellOverridesPath]
+        let args = ["python3", root.configuratorScriptPath, "--file", root.generalPath]
         for (let key in entries) {
             args.push("--set", key, String(entries[key]))
         }
@@ -33,13 +32,13 @@ Singleton {
     function reset(key: string) {
         Quickshell.execDetached([
             "python3", root.configuratorScriptPath,
-            "--file", root.shellOverridesPath,
+            "--file", root.generalPath,
             "--reset", key
         ])
     }
 
     function resetMany(keys: list<string>) {
-        let args = ["python3", root.configuratorScriptPath, "--file", root.shellOverridesPath]
+        let args = ["python3", root.configuratorScriptPath, "--file", root.generalPath]
         for (let i = 0; i < keys.length; i++) {
             args.push("--reset", keys[i])
         }
@@ -50,7 +49,7 @@ Singleton {
         Quickshell.execDetached([
             "python3", root.configuratorScriptPath,
             "--anim-preset", preset,
-            "--anim-file", root.animOverridesPath
+            "--file", root.generalPath
         ])
     }
 

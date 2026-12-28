@@ -1,7 +1,9 @@
 #!/usr/bin/env -S /bin/sh -c "source $(eval echo $ILLOGICAL_IMPULSE_VIRTUAL_ENV)/bin/activate&&exec python -E \"$0\" \"$@\""
 import argparse
+import json
 import os
 import re
+import subprocess
 import tempfile
 
 BOOL_KEYS = {
@@ -79,7 +81,7 @@ def to_lua_value(key, value):
         return str(float(value))
     except ValueError:
         pass
-    return f'"{value}"'
+    return json.dumps(value, ensure_ascii=False)
 
 
 def to_lua_line(key, value):
@@ -91,15 +93,9 @@ def to_lua_line(key, value):
     return f"hl.config({inner})\n"
 
 
-def make_marker(key):
-    parts = key.replace(":", ".").split(".")
-
-    fragment = " = { ".join(parts[:-1])
-    if fragment:
-        fragment += " = { " + parts[-1] + " ="
-    else:
-        fragment = parts[-1] + " ="
-    return fragment
+OPTION_COMMENT = " -- zzz-end4 option: "
+PRESET_START = "-- zzz-end4 animation preset begin"
+PRESET_END = "-- zzz-end4 animation preset end"
 
 
 def write_atomic(path, content):
@@ -129,32 +125,29 @@ def edit_lua(file_path, set_pairs, reset_keys):
     set_dict   = dict(set_pairs)
     reset_set  = set(reset_keys)
     all_keys   = list(set_dict) + list(reset_set)
-    markers    = {k: make_marker(k) for k in all_keys}
+    editable = set(all_keys)
 
-    new_lines  = []
+    new_lines = []
     found_keys = set()
 
     for line in lines:
-        matched = None
-        for k in all_keys:
-            if markers[k] in line:
-                matched = k
-                break
+        _, comment, key = line.rstrip().rpartition(OPTION_COMMENT)
+        matched = key if comment and key in editable else None
         if matched is None:
             new_lines.append(line)
         elif matched in reset_set:
             print(f"Removed: {matched}")
         else:
-            new_lines.append(to_lua_line(matched, set_dict[matched]))
+            new_lines.append(to_lua_line(matched, set_dict[matched]).rstrip() + OPTION_COMMENT + matched + "\n")
             found_keys.add(matched)
             print(f"Updated: {to_lua_line(matched, set_dict[matched]).strip()}")
 
     for k, v in set_dict.items():
         if k not in found_keys:
-            new_lines.append(to_lua_line(k, v))
+            new_lines.append(to_lua_line(k, v).rstrip() + OPTION_COMMENT + k + "\n")
             print(f"Added:   {to_lua_line(k, v).strip()}")
 
-    write_atomic(file_path, "".join(new_lines))
+    write_atomic(file_path, "".join(line if line.endswith("\n") else line + "\n" for line in new_lines))
 
 
 def save_preset(anim_file, preset_name):
@@ -162,21 +155,27 @@ def save_preset(anim_file, preset_name):
     if not content:
         print(f"Unknown preset '{preset_name}'")
         return
-    write_atomic(anim_file, content)
+    try:
+        with open(anim_file) as file:
+            current = file.read()
+    except FileNotFoundError:
+        current = ""
+    current = re.sub(rf"(?ms)^{PRESET_START}\n.*?^{PRESET_END}\n?", "", current)
+    write_atomic(anim_file, current.rstrip() + "\n\n" + PRESET_START + "\n" + content + PRESET_END + "\n")
     print(f"Wrote preset '{preset_name}' -> {anim_file}")
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--file", default="~/.config/hypr/hyprland/shellOverrides/main.lua")
+    p.add_argument("--file", default="~/.config/hypr/custom/general.lua")
     p.add_argument("--set", nargs=2, action="append", metavar=("KEY", "VALUE"))
     p.add_argument("--reset", action="append", metavar="KEY")
     p.add_argument("--anim-preset", metavar="PRESET")
-    p.add_argument("--anim-file", default="~/.config/hypr/hyprland/shellOverrides/animations.lua")
     args = p.parse_args()
 
     if args.anim_preset:
-        save_preset(os.path.expanduser(args.anim_file), args.anim_preset)
+        save_preset(os.path.expanduser(args.file), args.anim_preset)
+        subprocess.run(["hyprctl", "reload"], check=True)
 
     raw_sets   = args.set or []
     reset_keys = args.reset or []
