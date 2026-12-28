@@ -438,6 +438,12 @@ Singleton {
                     property int fetchInterval: 10 // minutes
                 }
                 property JsonObject indicators: JsonObject {
+                    property bool showVolume: true
+                    property bool showMutedMicrophone: true
+                    property bool showKeyboardLayout: true
+                    property bool showNetwork: true
+                    property bool showBluetooth: true
+                    property bool showNotifications: true
                     property JsonObject notifications: JsonObject {
                         property bool showUnreadCount: false
                     }

@@ -21,8 +21,10 @@ Item {
     readonly property bool trayHasItems: SystemTray.items.values.length > 0
 
     function filterLayout(layout) {
-        if (trayHasItems) return layout
-        return layout.filter(name => name !== "sysTray")
+        return layout.filter(name =>
+            (name !== "sysTray" || trayHasItems)
+            && (name !== "systemIcons" || BarSystemIcons.hasVisibleIcons))
+
     }
 
     readonly property var effectiveLeftLayout:   filterLayout(Config.options.bar.layouts.leftLayout)
@@ -32,6 +34,7 @@ Item {
     readonly property bool centerOnly: Config.options.bar.cornerStyle !== 4 && !root.isMaterial
         && root.effectiveLeftLayout.length === 0
         && root.effectiveRightLayout.length === 0
+        && root.effectiveMiddleLayout.length > 0
     readonly property real centerPillY: centerPill.y
     readonly property real centerPillHeight: centerPill.height
 
@@ -120,10 +123,10 @@ Item {
 
             Rectangle {
                 id: topMaterialPill
-                visible: root.isMaterial
+                visible: root.isMaterial && root.effectiveLeftLayout.length > 0
                 anchors.centerIn: parent
                 implicitWidth: topMaterialCol.implicitWidth
-                implicitHeight: topMaterialCol.implicitHeight + 10
+                implicitHeight: root.effectiveLeftLayout.length > 0 ? topMaterialCol.implicitHeight + 10 : 0
                 radius: Appearance.rounding.full
                 color: Appearance.colors.colLayer0
 
@@ -196,10 +199,10 @@ Item {
 
             Rectangle {
                 id: centerMaterialPill
-                visible: root.isMaterial
+                visible: root.isMaterial && root.effectiveMiddleLayout.length > 0
                 anchors.centerIn: parent
                 implicitWidth: centerMaterialCol.implicitWidth 
-                implicitHeight: centerMaterialCol.implicitHeight + 10
+                implicitHeight: root.effectiveMiddleLayout.length > 0 ? centerMaterialCol.implicitHeight + 10 : 0
                 radius: Appearance.rounding.full
                 color: Appearance.colors.colLayer0
 
@@ -273,10 +276,10 @@ Item {
 
             Rectangle {
                 id: bottomMaterialPill
-                visible: root.isMaterial
+                visible: root.isMaterial && root.effectiveRightLayout.length > 0
                 anchors.centerIn: parent
                 implicitWidth: bottomMaterialCol.implicitWidth
-                implicitHeight: bottomMaterialCol.implicitHeight + 10 
+                implicitHeight: root.effectiveRightLayout.length > 0 ? bottomMaterialCol.implicitHeight + 10 : 0
                 radius: Appearance.rounding.full
                 color: Appearance.colors.colLayer0
 

@@ -367,6 +367,70 @@ ContentPage {
         }
 
         ContentSection {
+            icon: "info"
+            shape: MaterialShape.Shape.Square
+            title: Translation.tr("System Icons")
+
+            GroupedList {
+                optionsStyle: true
+                ConfigSwitch {
+                    optionsStyle: true
+                    buttonIcon: "volume_up"
+                    text: Translation.tr("Volume")
+                    readonly property bool configured: Config.options.bar.indicators.showVolume
+                    checked: configured
+                    onConfiguredChanged: if (checked !== configured) checked = configured
+                    onCheckedChanged: Config.options.bar.indicators.showVolume = checked
+                }
+                ConfigSwitch {
+                    optionsStyle: true
+                    buttonIcon: "mic_off"
+                    text: Translation.tr("Muted microphone")
+                    readonly property bool configured: Config.options.bar.indicators.showMutedMicrophone
+                    checked: configured
+                    onConfiguredChanged: if (checked !== configured) checked = configured
+                    onCheckedChanged: Config.options.bar.indicators.showMutedMicrophone = checked
+                }
+                ConfigSwitch {
+                    optionsStyle: true
+                    buttonIcon: "keyboard"
+                    text: Translation.tr("Keyboard Layout")
+                    readonly property bool configured: Config.options.bar.indicators.showKeyboardLayout
+                    checked: configured
+                    onConfiguredChanged: if (checked !== configured) checked = configured
+                    onCheckedChanged: Config.options.bar.indicators.showKeyboardLayout = checked
+                }
+                ConfigSwitch {
+                    optionsStyle: true
+                    buttonIcon: "wifi"
+                    text: Translation.tr("Network")
+                    readonly property bool configured: Config.options.bar.indicators.showNetwork
+                    checked: configured
+                    onConfiguredChanged: if (checked !== configured) checked = configured
+                    onCheckedChanged: Config.options.bar.indicators.showNetwork = checked
+                }
+                ConfigSwitch {
+                    optionsStyle: true
+                    buttonIcon: "bluetooth"
+                    text: Translation.tr("Bluetooth")
+                    readonly property bool configured: Config.options.bar.indicators.showBluetooth
+                    checked: configured
+                    onConfiguredChanged: if (checked !== configured) checked = configured
+                    onCheckedChanged: Config.options.bar.indicators.showBluetooth = checked
+                }
+                ConfigSwitch {
+                    optionsStyle: true
+                    buttonIcon: "notifications"
+                    text: Translation.tr("Notifications")
+                    readonly property bool configured: Config.options.bar.indicators.showNotifications
+                    checked: configured
+                    onConfiguredChanged: if (checked !== configured) checked = configured
+                    onCheckedChanged: Config.options.bar.indicators.showNotifications = checked
+                }
+            }
+        }
+
+        ContentSection {
             icon: "notifications"
             shape: MaterialShape.Shape.Bun
             title: Translation.tr("Notifications")

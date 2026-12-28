@@ -818,5 +818,8 @@
   "Preview: Ctrl+Q to close.": "Закрыть предпросмотр: Ctrl+Q.",
   "Login and lock": "Вход и блокировка",
   "Show media player": "Показывать медиаплеер",
-  "Show player on lock": "Проигрыватель на экране блокировки"
+  "Show player on lock": "Проигрыватель на экране блокировки",
+  "System Icons": "Системные значки",
+  "Muted microphone": "Выключенный микрофон",
+  "Keyboard Layout": "Раскладка клавиатуры"
 }

@@ -70,6 +70,19 @@ class EditorTest(unittest.TestCase):
                 create(path, "WIN + F10", label, command)
         self.assertEqual(initial, path.read_text())
 
+    def test_conflict_identifies_multiline_app_binding(self):
+        self.path.write_text(self.original + '''hl.bind("SUPER + D", function()
+    dofile(os.getenv("HOME") .. "/.config/hypr/hyprland/scripts/apps/discord.lua")
+end)
+''')
+        path = self.path.parent.parent / "custom/keybinds.lua"
+        before = path.read_bytes()
+        rows = parse_keys(str(self.path))["keybinds"]
+        self.assertEqual(rows[-1]["comment"], "Launch Discord")
+        with self.assertRaisesRegex(ValueError, r"Shortcut already used: Launch Discord \(SUPER \+ D\)"):
+            create(path, "WIN + D", "Scratchpad", "pypr toggle term")
+        self.assertEqual(path.read_bytes(), before)
+
     def test_drag_preserves_mouse_option(self):
         self.path.write_text('hl.bind("SUPER + mouse:272", hl.dsp.window.drag(), { mouse = true })\n')
         with self.assertRaises(ValueError):

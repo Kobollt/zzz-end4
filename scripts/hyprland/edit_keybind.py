@@ -137,10 +137,20 @@ def check_available(path, index, chord):
     for sibling in {path, path.parent.parent / "custom/keybinds.lua", path.parent.parent / "hyprland/keybinds.lua"}:
         if not sibling.exists():
             continue
-        for i, line in enumerate(sibling.read_text().splitlines()):
+        lines = sibling.read_text().splitlines()
+        for i, line in enumerate(lines):
             other = BIND.match(line)
             if other and (sibling.resolve() != path or i != index) and canonical(other[1]) == canonical(chord):
-                raise ValueError("Shortcut already used")
+                # Use the same label as the shortcuts list, even if a search
+                # or category filter currently hides that row. Import lazily
+                # because the reader also uses our binding-span helpers.
+                from get_keybinds import parse_lua_bind
+
+                span = binding_span(lines, i)
+                block = "\n".join(lines[i:span[0]]) if span else line
+                row = parse_lua_bind(block)
+                label = row["comment"] if row else f"Hidden binding in {sibling.parent.name}/{sibling.name}:{i + 1}"
+                raise ValueError(f"Shortcut already used: {label} ({other[1]})")
 
 
 def commit(path, source, content):

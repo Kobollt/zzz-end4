@@ -21,8 +21,10 @@ Item {
     readonly property bool trayHasItems: SystemTray.items.values.length > 0
 
     function filterLayout(layout) {
-        if (trayHasItems) return layout
-        return layout.filter(name => name !== "sysTray")
+        return layout.filter(name =>
+            (name !== "sysTray" || trayHasItems)
+            && (name !== "systemIcons" || BarSystemIcons.hasVisibleIcons))
+
     }
 
     readonly property var effectiveLeftLayout:   filterLayout(Config.options.bar.layouts.leftLayout)
@@ -84,6 +86,7 @@ Item {
     readonly property bool centerOnly: Config.options.bar.cornerStyle !== 4 && !root.isMaterial
         && root.effectiveLeftLayout.length === 0
         && root.effectiveRightLayout.length === 0
+        && root.effectiveMiddleLayout.length > 0
 
     Rectangle {
         id: centerPill
@@ -119,9 +122,9 @@ Item {
             // Material pill wrapper
             Rectangle {
                 id: leftMaterialPill
-                visible: root.isMaterial
+                visible: root.isMaterial && root.effectiveLeftLayout.length > 0
                 anchors.centerIn: parent
-                implicitWidth: leftMaterialRow.implicitWidth + 10
+                implicitWidth: root.effectiveLeftLayout.length > 0 ? leftMaterialRow.implicitWidth + 10 : 0
                 implicitHeight: leftMaterialRow.implicitHeight
                 radius: Appearance.rounding.full
                 color: Appearance.colors.colLayer0
@@ -213,9 +216,9 @@ Item {
             // Material pill wrapper
             Rectangle {
                 id: centerMaterialPill
-                visible: root.isMaterial
+                visible: root.isMaterial && root.effectiveMiddleLayout.length > 0
                 anchors.centerIn: parent
-                implicitWidth: centerMaterialRow.implicitWidth + 10
+                implicitWidth: root.effectiveMiddleLayout.length > 0 ? centerMaterialRow.implicitWidth + 10 : 0
                 implicitHeight: centerMaterialRow.implicitHeight 
                 radius: Appearance.rounding.full
                 color: Appearance.colors.colLayer0
@@ -306,9 +309,9 @@ Item {
             // Material pill wrapper
             Rectangle {
                 id: rightMaterialPill
-                visible: root.isMaterial
+                visible: root.isMaterial && root.effectiveRightLayout.length > 0
                 anchors.centerIn: parent
-                implicitWidth: rightMaterialRow.implicitWidth + 10
+                implicitWidth: root.effectiveRightLayout.length > 0 ? rightMaterialRow.implicitWidth + 10 : 0
                 implicitHeight: rightMaterialRow.implicitHeight 
                 radius: Appearance.rounding.full
                 color: Appearance.colors.colLayer0
