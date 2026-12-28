@@ -8,6 +8,8 @@ mkdir -p "$work"/{config/illogical-impulse,state,cache,data,home,run,fixture,pro
 chmod 700 "$work/run"
 printf '{}\n' > "$work/config/illogical-impulse/config.json"
 printf '210\n' > "$work/state/brightness"
+use_palette=0
+if [[ $# -ge 2 ]]; then cp -- "$2" "$work/palette.json"; use_palette=1; fi
 for entry in modules assets defaults scripts translations panelFamilies Wallpapers; do
     ln -s "/tmp/qa/project/$entry" "$work/fixture/$entry"
 done
@@ -31,6 +33,7 @@ bwrap --unshare-all --die-with-parent --ro-bind / / --proc /proc --dev /dev \
     --setenv HOME /tmp/qa/home --setenv USER qa --setenv LANG C.UTF-8 \
     --setenv XDG_CONFIG_HOME /tmp/qa/config --setenv XDG_STATE_HOME /tmp/qa/state \
     --setenv XDG_CACHE_HOME /tmp/qa/cache --setenv XDG_DATA_HOME /tmp/qa/data \
+    --setenv ZZZ_OSD_TEST_PALETTE "$use_palette" \
     --setenv XDG_RUNTIME_DIR /tmp/qa/run --setenv QT_QPA_PLATFORM wayland \
     --setenv QT_QUICK_BACKEND software --setenv WAYLAND_DISPLAY qa-wayland \
     --unsetenv DBUS_SESSION_BUS_ADDRESS --unsetenv HYPRLAND_INSTANCE_SIGNATURE --unsetenv DISPLAY \
@@ -51,6 +54,10 @@ bwrap --unshare-all --die-with-parent --ro-bind / / --proc /proc --dev /dev \
         for i in $(seq 1 100); do grep -q "QA_READY" /tmp/qa/qs.log && break; kill -0 "$qp" || { cat /tmp/qa/qs.log; exit 1; }; sleep .1; done
         grep -q "QA_READY 0.42 normal false" /tmp/qa/qs.log || { cat /tmp/qa/qs.log; exit 1; }
         ipc() { qs -p /tmp/qa/fixture/shell.qml ipc call "$@"; }
+        if [[ "$ZZZ_OSD_TEST_PALETTE" = 1 ]]; then
+            grep -q "QA_PALETTE" /tmp/qa/qs.log; ipc qaOsd captureDate; sleep .25
+            grep -q "QA_DATE_IMAGE true" /tmp/qa/qs.log
+        fi
         check() {
             sleep .25; state=$(ipc qaOsd state); echo "$state";
             python3 -c "import json,sys,math;s=json.loads(sys.argv[1]);assert s[\"open\"] and s[\"type\"]==sys.argv[2] and s[\"style\"]==sys.argv[3] and math.isclose(s[\"value\"],float(sys.argv[4]),abs_tol=.001) and s[\"width\"]>200 and s[\"height\"]>20 and s[\"screen\"],s" "$state" "$1" "$2" "$3"
@@ -71,4 +78,7 @@ bwrap --unshare-all --die-with-parent --ro-bind / / --proc /proc --dev /dev \
         ipc qaOsd quit || true; wait "$qp" || true; qp=""
         echo QA_PASS_OSD_BRIGHTNESS_AND_VOLUME_BOTH_STYLES
     ' || { cat "$work/qs.log" 2>/dev/null || true; exit 1; }
-if [[ $# -gt 0 ]]; then mkdir -p -- "$1"; cp -- "$work"/{brightness,volume}-{normal,sticker}.png "$1/"; fi
+if [[ $# -gt 0 ]]; then
+    mkdir -p -- "$1"; cp -- "$work"/{brightness,volume}-{normal,sticker}.png "$1/"
+    if [[ "$use_palette" = 1 ]]; then cp -- "$work/date-sticker.png" "$1/"; fi
+fi

@@ -1,122 +1,90 @@
 import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
-import QtQuick.Layouts
-import Quickshell
 
-// A compact die-cut vinyl label in the shell's own paper/ink/accent palette.
-// Localized text uses the regular UI font; the big number reuses bundled Bangers.
+// ClockPlate's sticker construction: opaque pastel plate, thick ink outline,
+// -3° slant and a counter-rotated dark label strip. Fixed Matugen roles keep
+// its paper/ink contrast consistent in both light and dark themes.
 Item {
     id: root
     required property real value
     required property real fraction
     required property string icon
     required property string name
+    readonly property color ink: Appearance.m3colors.m3onPrimaryFixed
+    readonly property color paper: Appearance.m3colors.m3primaryFixed
+    readonly property color sticker: Appearance.m3colors.m3primaryFixedDim
     implicitWidth: 306
-    implicitHeight: 76
+    implicitHeight: 82
 
-    FontLoader { id: displayFont; source: Quickshell.shellPath("assets/fonts/Bangers-Regular.ttf") }
-
-    Rectangle {
-        anchors.fill: card
-        anchors.topMargin: 3
-        anchors.leftMargin: 3
-        anchors.rightMargin: -3
-        anchors.bottomMargin: -3
-        color: ZzzStyle.ink
-        radius: 13
+    component StickerLabel: Text {
+        font { family: "Inter Display"; weight: Font.Black }
+        fontSizeMode: Text.HorizontalFit
+        minimumPixelSize: 8
+        maximumLineCount: 1
+        verticalAlignment: Text.AlignVCenter
+        horizontalAlignment: Text.AlignHCenter
+        textFormat: Text.PlainText
     }
 
     Rectangle {
-        id: card
-        anchors.fill: parent
-        anchors.margins: 7
-        radius: 12
-        color: ZzzStyle.ink
-        border.width: 2
-        border.color: ZzzStyle.paper
+        id: plate
+        x: 7; y: 9
+        width: root.width - 18; height: 52
+        radius: 13
+        rotation: -3
+        color: root.sticker
+        border.width: 4; border.color: root.ink
 
-        RowLayout {
-            anchors.fill: parent
-            anchors.margins: 7
-            spacing: 9
+        MaterialSymbol {
+            x: 12; y: 7
+            width: 35; height: 35
+            text: root.icon
+            iconSize: 27
+            color: root.ink
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
 
+        Rectangle {
+            id: meter
+            x: 55; y: 20
+            width: parent.width - 137; height: 11
+            radius: height / 2
+            color: Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.19)
+            clip: true
             Rectangle {
-                Layout.preferredWidth: 44
-                Layout.preferredHeight: 44
-                Layout.alignment: Qt.AlignVCenter
-                radius: 12
-                color: ZzzStyle.accent
-                border.width: 2
-                border.color: ZzzStyle.paper
-                rotation: -7
-                MaterialSymbol {
-                    anchors.centerIn: parent
-                    text: root.icon
-                    color: ZzzStyle.ink
-                    iconSize: 26
-                    rotation: 7
-                }
+                width: meter.width * root.fraction
+                height: meter.height
+                radius: meter.radius
+                color: root.ink
+                Behavior on width { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
             }
+        }
 
-            ColumnLayout {
-                Layout.fillWidth: true
-                Layout.alignment: Qt.AlignVCenter
-                spacing: 4
-                StyledText {
-                    Layout.fillWidth: true
-                    color: ZzzStyle.paper
-                    font.family: ZzzStyle.body
-                    font.pixelSize: 12
-                    font.weight: Font.Bold
-                    font.letterSpacing: 0.6
-                    text: root.name.toUpperCase()
-                    elide: Text.ElideRight
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 12
-                    spacing: 3
-                    Repeater {
-                        model: 12
-                        Rectangle {
-                            id: segment
-                            required property int index
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 12
-                            radius: 2
-                            color: ZzzStyle.tile
-                            clip: true
-                            Rectangle {
-                                anchors.left: parent.left
-                                anchors.top: parent.top
-                                anchors.bottom: parent.bottom
-                                width: parent.width * Math.max(0, Math.min(1, root.fraction * 12 - segment.index))
-                                color: ZzzStyle.accent
-                                radius: 2
-                                Behavior on width { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
-                            }
-                        }
-                    }
-                }
-            }
+        StickerLabel {
+            x: parent.width - 77; y: 4
+            width: 70; height: 42
+            text: Math.round(root.value * 100) + "%"
+            color: root.ink
+            font.pixelSize: 27
+            font.italic: true
+            font.letterSpacing: -0.5
+        }
 
-            Rectangle {
-                Layout.preferredWidth: 64
-                Layout.preferredHeight: 40
-                Layout.alignment: Qt.AlignVCenter
-                radius: 8
-                color: ZzzStyle.paper
-                rotation: 3
-                Text {
-                    anchors.centerIn: parent
-                    color: ZzzStyle.ink
-                    font.family: displayFont.status === FontLoader.Ready ? displayFont.name : ZzzStyle.body
-                    font.pixelSize: 24
-                    font.weight: Font.Bold
-                    text: Math.round(root.value * 100) + "%"
-                    horizontalAlignment: Text.AlignHCenter
-                }
+        Rectangle {
+            x: 40; y: 43
+            width: parent.width - 36; height: 26
+            radius: 8
+            rotation: 3
+            color: root.ink
+            StickerLabel {
+                anchors.fill: parent
+                anchors.margins: 3
+                text: root.name
+                color: root.paper
+                font.capitalization: Font.AllUppercase
+                font.pixelSize: 13
             }
         }
     }
