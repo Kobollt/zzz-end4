@@ -16,6 +16,8 @@ FocusScope {
 
     property string searchQuery: ""
     property real panelWidth: 360
+    property bool openingPresentation: false
+    property bool decorationsReady: true
     readonly property var filteredFavorites: Cliphist.filteredFavorites(root.searchQuery)
     readonly property bool hasFavorites: root.filteredFavorites.length > 0
 
@@ -59,7 +61,7 @@ FocusScope {
         color: Appearance.colors.colBackgroundSurfaceContainer
 
         Behavior on implicitHeight {
-            enabled: GlobalStates.overviewOpen
+            enabled: GlobalStates.overviewOpen && !root.openingPresentation
             animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
         }
 
@@ -159,6 +161,7 @@ FocusScope {
                 Layout.fillWidth: true
                 implicitHeight: Math.min(600, favoritesListView.contentHeight + topMargin + bottomMargin)
                 clip: true
+                cacheBuffer: 80
                 topMargin: 10
                 bottomMargin: 10
                 spacing: 2
@@ -304,7 +307,7 @@ FocusScope {
                                     implicitHeight: imgH > 0 ? imgH * imgScale : 90
                                     clip: true
 
-                                    layer.enabled: true
+                                    layer.enabled: favImage.status === Image.Ready
                                     layer.effect: OpacityMask {
                                         maskSource: Rectangle {
                                             width: imgWrapper.width
@@ -314,8 +317,9 @@ FocusScope {
                                     }
 
                                     StyledImage {
+                                        id: favImage
                                         anchors.fill: parent
-                                        source: favItem.modelData?.imagePath ? Qt.resolvedUrl("file://" + favItem.modelData.imagePath) : ""
+                                        source: root.decorationsReady && favItem.modelData?.imagePath ? Qt.resolvedUrl("file://" + favItem.modelData.imagePath) : ""
                                         fillMode: Image.PreserveAspectFit
                                         antialiasing: true
                                         sourceSize.width: imgWrapper.implicitWidth

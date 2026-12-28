@@ -146,7 +146,9 @@ Button {
             animation: Appearance?.animation.elementMoveFast.colorAnimation.createObject(this)
         }
 
-        layer.enabled: root.rippleEnabled
+        // A rounded Rectangle is already correct without an active ripple.
+        // Allocate its mask/texture only while the ripple actually paints.
+        layer.enabled: root.rippleEnabled && ripple.opacity > 0 && ripple.visible
         layer.effect: OpacityMask {
             maskSource: Rectangle {
                 width: buttonBackground.width

@@ -12,6 +12,7 @@ import Quickshell.Widgets
 
 RippleButton {
     id: root
+    property bool decorationsReady: true
     property var entry
     property string query
     property string itemTags: entry?.comment ?? ""
@@ -221,6 +222,7 @@ RippleButton {
                     model: root.query == root.itemName ? [] : root.urls
                     Favicon {
                         required property var modelData
+                        loadEnabled: root.decorationsReady
                         size: parent.height
                         url: modelData
                     }
@@ -252,6 +254,7 @@ RippleButton {
                     entry: root.cliphistRawString
                     maxWidth: contentColumn.width
                     maxHeight: 140
+                    loadEnabled: root.decorationsReady
                     blur: root.blurImage
                 }
             }

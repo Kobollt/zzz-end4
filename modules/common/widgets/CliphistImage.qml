@@ -19,6 +19,8 @@ Rectangle {
     property string imageDecodeFileName: `${entryNumber}`
     property string imageDecodeFilePath: `${imageDecodePath}/${imageDecodeFileName}`
     property string source
+    property bool loadEnabled: true
+    onLoadEnabledChanged: if (loadEnabled && !source) decodeImageProcess.running = true
 
     property int entryNumber: {
         if (!root.entry)
@@ -48,7 +50,7 @@ Rectangle {
     implicitWidth: imageWidth * scale
 
     Component.onCompleted: {
-        decodeImageProcess.running = true;
+        if (root.loadEnabled) decodeImageProcess.running = true;
     }
 
     Process {
@@ -65,10 +67,11 @@ Rectangle {
     }
 
     Component.onDestruction: {
+        if (!root.source && !decodeImageProcess.running) return
         Quickshell.execDetached(["bash", "-c", `[ -f '${imageDecodeFilePath}' ] && rm -f '${imageDecodeFilePath}'`]);
     }
 
-    layer.enabled: true
+    layer.enabled: root.source !== ""
     layer.effect: OpacityMask {
         maskSource: Rectangle {
             width: image.width

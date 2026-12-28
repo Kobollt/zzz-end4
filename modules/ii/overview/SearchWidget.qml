@@ -27,7 +27,13 @@ Item { // Wrapper
     readonly property bool displayActive: GlobalStates.overviewOpen
     readonly property bool clipboardMode: LauncherSearch.query.startsWith(Config.options.search.prefix.clipboard)
     property var clipboardRows: []
+    property bool resultsPrepared: false
+    property bool openingPresentation: false
+    property bool decorationsReady: true
+    onOpeningPresentationChanged: if (openingPresentation) searchBar.animateWidth = false
+    onClipboardModeChanged: if (displayActive) Qt.callLater(appResults.updateResults)
     onDisplayActiveChanged: {
+        resultsPrepared = false
         if (displayActive) Qt.callLater(appResults.updateResults)
         else Qt.callLater(() => {
             if (!root.displayActive) {
@@ -77,6 +83,7 @@ Item { // Wrapper
     }
 
     function setSearchingText(text) {
+        if (text.startsWith(Config.options.search.prefix.clipboard)) searchBar.animateWidth = false
         searchBar.searchInput.text = text;
         LauncherSearch.query = text;
     }
@@ -158,7 +165,7 @@ Item { // Wrapper
 
         Behavior on implicitHeight {
             id: searchHeightBehavior
-            enabled: GlobalStates.overviewOpen && root.showResults
+            enabled: GlobalStates.overviewOpen && root.showResults && !root.openingPresentation
             animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
         }
 
@@ -216,6 +223,7 @@ Item { // Wrapper
                 Layout.fillWidth: true
                 implicitHeight: Math.min(600, appResults.contentHeight + topMargin + bottomMargin)
                 clip: true
+                cacheBuffer: root.clipboardMode ? 80 : 320
                 topMargin: 10
                 bottomMargin: 10
                 spacing: 2
@@ -248,11 +256,23 @@ Item { // Wrapper
 
                 function updateResults() {
                     if (!root.displayActive) return
-                    const first = LauncherSearch.results.slice(0, root.typingResultLimit)
-                    if (LauncherSearch.query.startsWith(Config.options.search.prefix.clipboard)) root.clipboardRows = first
-                    else resultModel.values = first
-                    root.focusFirstItem()
-                    debounceTimer.restart()
+                    const results = LauncherSearch.results ?? []
+                    if (LauncherSearch.query.startsWith(Config.options.search.prefix.clipboard)) {
+                        // Clipboard results are raw strings, not eager QML
+                        // objects. Give the virtualized list its full snapshot
+                        // once; do not rebuild all visible delegates mid-slide.
+                        debounceTimer.stop()
+                        if (root.clipboardRows.length !== results.length
+                            || root.clipboardRows.some((entry, i) => entry !== results[i])) {
+                            root.clipboardRows = results.slice()
+                            root.focusFirstItem()
+                        }
+                    } else {
+                        resultModel.values = results.slice(0, root.typingResultLimit)
+                        root.focusFirstItem()
+                        debounceTimer.restart()
+                    }
+                    root.resultsPrepared = true
                 }
                 Timer {
                     id: debounceTimer
@@ -260,8 +280,7 @@ Item { // Wrapper
                     onTriggered: {
                         if (!root.displayActive) return
                         const all = LauncherSearch.results ?? []
-                        if (root.clipboardMode) root.clipboardRows = all
-                        else resultModel.values = all
+                        if (!root.clipboardMode) resultModel.values = all
                     }
                 }
 
@@ -285,6 +304,7 @@ Item { // Wrapper
                     // The selectable item for each search result
                     required property var modelData
                     required property int index
+                    decorationsReady: root.decorationsReady
                     anchors.left: parent?.left
                     anchors.right: parent?.right
                     entry: typeof modelData === "string" ? LauncherSearch.clipboardRecord(modelData, index) : modelData

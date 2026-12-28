@@ -19,6 +19,61 @@ Scope {
     readonly property bool hasClipboardFavorites: favoritesPanel.item?.hasFavorites ?? false
     readonly property bool workspacePreviewLoaded: overviewLoader.status === Loader.Ready
     readonly property var workspacePreview: overviewLoader.item
+    readonly property var warmSurface: panelWindow
+    readonly property bool clipboardMotionRequested: GlobalStates.overviewOpen && panelWindow.isClipboardMode && !GlobalStates.screenLocked
+    readonly property bool clipboardReady: searchWidget.resultsPrepared && favoritesPanel.status === Loader.Ready
+    readonly property bool reducedMotion: Quickshell.env("ZZZ_REDUCE_MOTION") === "1"
+        || (WM.compositor === "niri" ? NiriConfig.options.animations?.enable === false : Config.options.hyprland.animations.enable === false)
+    property bool clipboardPresented: false
+    property bool clipboardWaitingFrame: false
+    property real clipboardProgress: 1
+    readonly property bool clipboardOpening: clipboardMotionRequested && clipboardProgress < 0.999
+
+    function updateClipboardPresentation() {
+        if (!clipboardMotionRequested) {
+            clipboardWaitingFrame = false
+            clipboardFallback.stop()
+            clipboardEntrance.stop()
+            clipboardPresented = false
+            clipboardProgress = 1
+            return
+        }
+        if (clipboardPresented) return
+        clipboardProgress = reducedMotion ? 1 : 0
+        if (!clipboardReady) return
+        clipboardPresented = true
+        if (!reducedMotion) {
+            clipboardWaitingFrame = true
+            clipboardFallback.restart()
+        }
+    }
+    function beginClipboardMotion() {
+        if (!clipboardWaitingFrame) return
+        clipboardWaitingFrame = false
+        clipboardFallback.stop()
+        if (!clipboardMotionRequested) return
+        clipboardEntrance.start()
+    }
+    onClipboardMotionRequestedChanged: updateClipboardPresentation()
+    onClipboardReadyChanged: updateClipboardPresentation()
+    onReducedMotionChanged: if (clipboardMotionRequested && reducedMotion) {
+        clipboardWaitingFrame = false
+        clipboardFallback.stop()
+        clipboardEntrance.stop()
+        clipboardProgress = 1
+        updateClipboardPresentation()
+    }
+    NumberAnimation {
+        id: clipboardEntrance
+        target: overviewScope; property: "clipboardProgress"
+        from: 0; to: 1; duration: 205
+        easing.type: Easing.OutCubic
+    }
+    Timer {
+        id: clipboardFallback
+        interval: 100; repeat: false
+        onTriggered: overviewScope.beginClipboardMotion()
+    }
 
     PanelWindow {
         id: panelWindow
@@ -31,25 +86,33 @@ Scope {
             value: Quickshell.screens.find(s => s.name === WM.activeWorkspace?.output) ?? Quickshell.screens[0]
             restoreMode: Binding.RestoreBindingOrValue
         }
-        visible: GlobalStates.overviewOpen
+        readonly property bool requested: GlobalStates.overviewOpen && !GlobalStates.screenLocked
+        readonly property bool presentationOpen: requested && (!isClipboardMode || overviewScope.clipboardPresented)
+        readonly property bool inputAllowed: presentationOpen && (!isClipboardMode || overviewScope.clipboardProgress > 0.001)
+        readonly property bool warmRenderer: WM.compositor === "niri" && Config.ready
+        readonly property real layoutWidth: screen?.width ?? Math.max(1, width)
+        // Keep only a tiny transparent, non-input Niri surface when closed.
+        // Reopening then reuses the actual QRhi rather than rebuilding it.
+        visible: !GlobalStates.screenLocked && (presentationOpen || warmRenderer)
+        exclusiveZone: 0
 
         WlrLayershell.namespace: "quickshell:overview"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: GlobalStates.overviewOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: inputAllowed ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         color: "transparent"
 
         mask: Region {
-            item: GlobalStates.overviewOpen ? columnLayout : null
+            item: panelWindow.inputAllowed ? columnLayout : null
             Region {
-                item: (GlobalStates.overviewOpen && favoritesPanel.visible) ? favoritesPanel : null
+                item: (panelWindow.inputAllowed && favoritesPanel.visible) ? favoritesPanel : null
             }
         }
 
         anchors {
             top: true
-            bottom: true
+            bottom: panelWindow.requested
             left: true
-            right: true
+            right: panelWindow.requested
         }
 
         Connections {
@@ -63,10 +126,24 @@ Scope {
                     if (!overviewScope.dontAutoCancelSearch) {
                         searchWidget.cancelSearch();
                     }
-                    searchWidget.focusSearchInput();
-                    GlobalFocusGrab.addDismissable(panelWindow);
+                    if (panelWindow.inputAllowed) searchWidget.focusSearchInput();
                 }
             }
+            function onScreenLockedChanged() {
+                if (GlobalStates.screenLocked) GlobalStates.overviewOpen = false
+            }
+        }
+        onInputAllowedChanged: {
+            if (inputAllowed) {
+                GlobalFocusGrab.addDismissable(panelWindow)
+                Qt.callLater(() => { if (panelWindow.inputAllowed) searchWidget.focusSearchInput() })
+            } else GlobalFocusGrab.removeDismissable(panelWindow)
+        }
+        FrameAnimation {
+            running: overviewScope.clipboardWaitingFrame && panelWindow.presentationOpen
+            property int readyFrames: 0
+            onRunningChanged: if (running) readyFrames = 0
+            onTriggered: if (++readyFrames >= 2) overviewScope.beginClipboardMotion()
         }
 
         Connections {
@@ -75,8 +152,8 @@ Scope {
                 GlobalStates.overviewOpen = false;
             }
         }
-        implicitWidth: columnLayout.implicitWidth
-        implicitHeight: columnLayout.implicitHeight
+        implicitWidth: requested ? (screen?.width ?? 1) : 1
+        implicitHeight: requested ? (screen?.height ?? 1) : 1
 
         function setSearchingText(text) {
             searchWidget.setSearchingText(text);
@@ -85,7 +162,10 @@ Scope {
 
         Column {
             id: columnLayout
-            visible: GlobalStates.overviewOpen
+            visible: panelWindow.presentationOpen
+            enabled: panelWindow.inputAllowed
+            opacity: panelWindow.isClipboardMode ? Math.max(0.02, Math.min(1, overviewScope.clipboardProgress * 3)) : 1
+            transform: Translate { y: panelWindow.isClipboardMode ? -12 * (1 - overviewScope.clipboardProgress) : 0 }
             anchors {
                 horizontalCenter: parent.horizontalCenter
                 top: parent.top
@@ -108,6 +188,8 @@ Scope {
                 id: searchWidget
                 anchors.horizontalCenter: parent.horizontalCenter
                 hasFavorites: favoritesPanel.item?.hasFavorites ?? false
+                openingPresentation: overviewScope.clipboardOpening
+                decorationsReady: !overviewScope.clipboardOpening
                 favoritesFocused: favoritesPanel.item?.activeFocus ?? false
                 onFocusFavoritesRequested: favoritesPanel.item?.focusFirstItem()
                 Synchronizer on searchingText {
@@ -150,21 +232,28 @@ Scope {
 
         Loader {
             id: favoritesPanel
-            active: GlobalStates.overviewOpen && panelWindow.isClipboardMode
-            visible: active
-            readonly property real searchRightVisualX: columnLayout.x + searchWidget.x + searchWidget.width - Appearance.sizes.elevationMargin
-            readonly property real availableRightSpace: panelWindow.width - searchRightVisualX - 12 - Appearance.sizes.elevationMargin * 2
+            active: GlobalStates.overviewOpen && panelWindow.isClipboardMode && !GlobalStates.screenLocked
+            asynchronous: true
+            visible: active && panelWindow.presentationOpen
+            enabled: panelWindow.inputAllowed
+            opacity: Math.max(0.02, Math.min(1, overviewScope.clipboardProgress * 3))
+            transform: Translate { y: -12 * (1 - overviewScope.clipboardProgress) }
+            readonly property real searchRightVisualX: (panelWindow.layoutWidth + searchWidget.width) / 2 - Appearance.sizes.elevationMargin
+            readonly property real availableRightSpace: panelWindow.layoutWidth - searchRightVisualX - 12 - Appearance.sizes.elevationMargin * 2
             sourceComponent: ClipboardFavoritesPanel {
                 searchQuery: StringUtils.cleanPrefix(panelWindow.searchingText, Config.options.search.prefix.clipboard)
+                openingPresentation: overviewScope.clipboardOpening
+                decorationsReady: !overviewScope.clipboardOpening
                 onReturnFocusRequested: searchWidget.focusResults()
                 panelWidth: Math.max(240, Math.min(360, favoritesPanel.availableRightSpace))
             }
-            x: Math.max(0, Math.min(panelWindow.width - width, searchRightVisualX + 12 - Appearance.sizes.elevationMargin))
+            x: Math.max(0, Math.min(panelWindow.layoutWidth - width, searchRightVisualX + 12 - Appearance.sizes.elevationMargin))
             y: columnLayout.y
         }
     }
 
     function toggleClipboard() {
+        if (GlobalStates.screenLocked) return
         if (GlobalStates.overviewOpen && overviewScope.dontAutoCancelSearch) {
             GlobalStates.overviewOpen = false;
             return;

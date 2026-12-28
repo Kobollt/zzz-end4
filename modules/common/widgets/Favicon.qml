@@ -20,6 +20,8 @@ IconImage {
     property string fileName: `${domainName}.ico`
     property string faviconFilePath: `${faviconDownloadPath}/${fileName}`
     property string urlToLoad
+    property bool loadEnabled: true
+    onLoadEnabledChanged: if (loadEnabled && !urlToLoad) faviconDownloadProcess.running = true
 
     Process {
         id: faviconDownloadProcess
@@ -31,13 +33,13 @@ IconImage {
     }
 
     Component.onCompleted: {
-        faviconDownloadProcess.running = true
+        if (root.loadEnabled) faviconDownloadProcess.running = true
     }
 
     source: Qt.resolvedUrl(root.urlToLoad)
     implicitSize: root.size
 
-    layer.enabled: true
+    layer.enabled: root.urlToLoad !== ""
     layer.effect: OpacityMask {
         maskSource: Rectangle {
             width: root.implicitSize
