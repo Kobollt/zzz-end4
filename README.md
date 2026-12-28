@@ -1,6 +1,16 @@
 # Zenless Zone Zero Shell for Hyprland
 
-[Установка на новое устройство, пакеты и обновление →](requires/README.md)
+## Установка и обновление на Arch Linux
+
+Запустите команду в терминале от обычного пользователя.
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/Kobollt/zzz-end4/main/bootstrap.sh)"
+```
+
+Скрипт скачает zzz-end4 или обновит существующую копию в `~/.config/quickshell/zzz-end4`, затем запустит [полную установку](install.sh). Она обновляет пакеты Arch, сохраняет резервные копии заменяемых настроек и устанавливает профиль Hyprland, Kitty, Zsh, Matugen и тему SDDM.
+
+После установки перезагрузите компьютер и выберите **Hyprland**. [Подробности и список пакетов](requires/README.md) · [Скрипт запуска](bootstrap.sh)
 
 ## Preview
 
@@ -33,14 +43,6 @@ These previews use the shell’s QML components with a sample profile. The deskt
 ## Installation
 
 For the complete Arch desktop, follow the [installation and requirements guide](requires/README.md). It includes Hyprland Lua, key bindings, Firefox, Kitty, Zsh, Matugen, the Python color tools and wallpapers. Run `bash install.sh` from the clone as your desktop user. The installer upgrades Arch packages, backs up matching profile files, installs and selects the ZZZ SDDM theme and enables SDDM on the next boot. It asks before switching from another display manager.
-
-To update an existing full profile, including local key bindings, Kitty and Zsh, run
-
-```bash
-cd ~/.config/quickshell/zzz-end4 && git pull --ff-only origin main && bash install.sh
-```
-
-Reboot when finished and select Hyprland.
 
 The steps below are for a **shell-only** installation on an existing end4 desktop. Skip them if you installed the complete profile.
 
@@ -103,7 +105,7 @@ For weather, set `OPENWEATHER_API_KEY` or store your key in `~/.config/illogical
 > [!WARNING]
 > AI tools assisted with the interface design, code, documentation, and tests. Review the scripts and back up your configuration before installing, especially before changing lock-screen or login settings.
 
-## Updating an existing installation
+## Updating only the shell
 
 Run these commands from your desktop session. Close Options first. If Git reports a conflict or a divergent branch, stop and preserve local changes before updating.
 
