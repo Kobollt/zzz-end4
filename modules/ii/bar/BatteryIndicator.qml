@@ -1,8 +1,9 @@
+pragma ComponentBehavior: Bound
+
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
 import QtQuick
-import QtQuick.Layouts
 
 MouseArea {
     id: root
@@ -13,81 +14,98 @@ MouseArea {
     readonly property bool isCharging: Battery.isCharging
     readonly property bool isPluggedIn: Battery.isPluggedIn
     readonly property real percentage: Battery.percentage
-    readonly property bool isLow: percentage <= Config.options.battery.low / 100
-    readonly property string displayText: (root.vertical && root.percentage > 99) ? "" : batteryProgress.text
+    readonly property real level: Number.isFinite(percentage) ? Math.max(0, Math.min(1, percentage)) : 0
+    readonly property bool isLow: level <= Config.options.battery.low / 100
+    readonly property string displayText: String(Math.round(level * 100))
+    readonly property bool showCharging: isCharging && level < 1
+    readonly property color foreground: isLow && !isCharging ? Appearance.m3colors.m3error
+        : isMaterial ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnLayer1
 
-    implicitWidth:  vertical ? Appearance.sizes.verticalBarWidth : batteryProgress.valueBarWidth + 8
-    implicitHeight: vertical ? batteryProgress.valueBarWidth + 8 : Appearance.sizes.barHeight
+    implicitWidth: vertical ? Appearance.sizes.verticalBarWidth : batteryVisual.width
+    implicitHeight: vertical ? batteryVisual.height + 2 : Appearance.sizes.barHeight
 
     hoverEnabled: !Config.options.bar.tooltips.clickToShow
+    Accessible.name: Translation.tr("Battery") + " " + displayText + "%"
 
-    ClippedProgressBar {
-        id: batteryProgress
+    // A compact upright battery with a separate, fixed-width number.
+    // Keep the icon upright on either bar orientation, including at 100%.
+    Item {
+        id: batteryVisual
+        objectName: "batteryVisual"
         anchors.centerIn: parent
-        value: percentage
-        rotation: root.vertical ? -90 : 0
-        highlightColor: (isLow && !isCharging) ? Appearance.m3colors.m3error : Appearance.colors.colOnSecondaryContainer
-        Item {
-            anchors.centerIn: parent
-            width: batteryProgress.valueBarWidth
-            height: batteryProgress.valueBarHeight
-            // Horizontal
-            Loader {
-                id: rowLoader
-                active: !root.vertical
-                visible: active
-                anchors.centerIn: parent
-                sourceComponent: RowLayout {
-                    spacing: 0
-                    MaterialSymbol {
-                        Layout.alignment: Qt.AlignVCenter
-                        Layout.topMargin: 2
-                        Layout.leftMargin: -2
-                        Layout.rightMargin: -2
-                        fill: 1
-                        text: "bolt"
-                        iconSize: Appearance.font.pixelSize.smaller
-                        visible: root.isCharging && root.percentage < 1
-                    }
-                    StyledText {
-                        Layout.alignment: Qt.AlignVCenter
-                        Layout.topMargin: 2
-                        font: batteryProgress.font
-                        text: batteryProgress.text
-                    }
+        anchors.alignWhenCentered: false
+        width: 24
+        height: 30
+        scale: Math.max(0, Math.min(1, root.width / width, root.height / height))
+
+        Rectangle {
+            id: batteryTip
+            objectName: "batteryTip"
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 4
+            height: 2
+            radius: 1
+            color: root.foreground
+        }
+
+        Rectangle {
+            id: batteryBody
+            objectName: "batteryBody"
+            anchors.top: batteryTip.bottom
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 12
+            height: 15
+            radius: 2
+            color: "transparent"
+            border.width: 1
+            border.color: root.foreground
+
+            Rectangle {
+                objectName: "batteryFill"
+                anchors {
+                    left: parent.left
+                    right: parent.right
+                    bottom: parent.bottom
+                    margins: 2
                 }
+                height: root.level > 0 ? Math.max(1, Math.round((batteryBody.height - 4) * root.level)) : 0
+                radius: 1
+                color: root.foreground
+                visible: !root.showCharging && height > 0
             }
-            // Vertical
-            Loader {
-                id: colLoader
-                active: root.vertical
-                visible: active
+
+            MaterialSymbol {
+                objectName: "batteryCharging"
                 anchors.centerIn: parent
-                sourceComponent: ColumnLayout {
-                    rotation: 90
-                    spacing: -7
-                    MaterialSymbol {
-                        Layout.alignment: Qt.AlignHCenter
-                        fill: 1
-                        text: "bolt"
-                        Layout.topMargin: 4
-                        iconSize: Appearance.font.pixelSize.smaller
-                        visible: root.isCharging && root.percentage < 1
-                    }
-                    StyledText {
-                        Layout.alignment: Qt.AlignHCenter
-                        Layout.topMargin: root.isCharging ? 2 : 4
-                        font: batteryProgress.font
-                        text: root.percentage * 100 
-                        visible: root.percentage < 1
-                    }
-                }
+                width: batteryBody.width - 2
+                height: batteryBody.height - 2
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                iconSize: 10
+                text: "bolt"
+                fill: 1
+                color: root.foreground
+                visible: root.showCharging
             }
+        }
+
+        StyledText {
+            objectName: "batteryLabel"
+            anchors.top: batteryBody.bottom
+            anchors.topMargin: 1
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: parent.width
+            height: 12
+            text: root.displayText
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            font.pixelSize: 10
+            font.weight: Font.Medium
+            color: root.foreground
         }
     }
 
     BatteryPopup {
-        id: batteryPopup
         hoverTarget: root
     }
 }
