@@ -360,7 +360,7 @@ Scope {
                                 if (!delta || tabs.contentWidth <= tabs.width) return
                                 tabs.cancelFlick()
                                 tabs.contentX = Math.max(tabs.originX, Math.min(
-                                    tabs.originX + tabs.contentWidth - tabs.width, tabs.contentX - delta))
+                                    tabs.originX + tabs.contentWidth - tabs.width, tabs.contentX - delta * (event.phase === Qt.NoScrollPhase ? 1 : 2.5)))
                                 event.accepted = true
                             }
                         }
@@ -417,6 +417,7 @@ Scope {
                         Layout.fillHeight: true
                         GridView {
                             id: list
+                            TouchpadScroll { view: list }
                             // Keep whole rows when the editor changes the available height.
                             readonly property int visibleRows: Math.max(1, Math.min(
                                 Math.round(parent.height / 56), Math.floor(parent.height / 46)))

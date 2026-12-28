@@ -41,6 +41,8 @@ RowLayout {
         }
         StyledText {
             id: labelWidget
+            wrapMode: Text.Wrap
+            Layout.minimumWidth: 0
             Layout.fillWidth: true
             text: root.text
             color: root.optionsStyle ? ZzzStyle.paper : Appearance.colors.colOnSecondaryContainer
@@ -78,6 +80,8 @@ RowLayout {
             onItemRemoved: buttonsFlow.itemRevision++
             delegate: SelectionGroupButton {
                 id: paletteButton
+                width: Math.min(implicitWidth, buttonsFlow.width)
+                horizontalPadding: root.optionsStyle && root.width < 540 ? 7 : 12
                 colBackground: root.optionsStyle ? "#101012" : Appearance.colors.colSecondaryContainer
                 colBackgroundHover: root.optionsStyle ? ZzzStyle.controlHover : Appearance.colors.colSecondaryContainerHover
                 colBackgroundActive: root.optionsStyle ? ZzzStyle.controlPressed : Appearance.colors.colSecondaryContainerActive

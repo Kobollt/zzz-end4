@@ -79,8 +79,11 @@ Item {
         const term = root.pendingTerm
         root.pendingPage = -1
         root.pendingTerm = ""
-        if (term !== "" && typeof loader.item.goTo === "function")
-            Qt.callLater(() => { if (loader.item && loader.isActive) loader.item.goTo(term) })
+        if (term !== "") Qt.callLater(() => {
+            if (!loader.item || !loader.isActive) return
+            if (loader.item.revealSetting?.(term)) return
+            loader.item.goTo?.(term)
+        })
     }
 
     Connections {
@@ -250,6 +253,7 @@ Item {
                     spacing: 6
                     Flickable {
                         id: navScroll
+                        TouchpadScroll { view: navScroll }
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         clip: true
@@ -320,9 +324,26 @@ Item {
             Layout.fillHeight: true
             clip: true
 
+            SettingsSearch {
+                z: 10
+                x: 12
+                y: 6
+                width: parent.width - 40
+                height: 36
+                pages: root.pages
+                onChosen: (pageIndex, term, lockTab) => {
+                    root.pendingPage = pageIndex
+                    root.pendingTerm = term
+                    root.pendingLockTab = lockTab
+                    root.showingProfile = false
+                    root.currentPage = pageIndex
+                    root.applyPending(pagesRepeater.itemAt(pageIndex))
+                }
+            }
             Item {
                 anchors.fill: parent
                 anchors.margins: 12
+                anchors.topMargin: 50
                 clip: true
                 Repeater {
                     id: pagesRepeater

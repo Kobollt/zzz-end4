@@ -24,6 +24,10 @@ ContentPage {
     property string accent: "#ff8457"
     property string message: ""
     property bool ready: false
+    property bool installed: false
+    property bool greeter: false
+    property bool terminal: false
+    property bool hasVideo: false
 
     property bool lockTab: false
     property int loginClockPlate: 2
@@ -35,7 +39,7 @@ ContentPage {
     property alias autoAccent: autoSwitch.checked
     readonly property string desktop: Config.options.background.wallpaperPath || Wallpapers.confirmedPath
     readonly property string wall: lockTab ? Config.options.background.lockWall || desktop
-        : follow ? desktop : useWall ? wallPath || theme + "Backgrounds/login-wall.png" : theme + "Backgrounds/laying.png"
+        : follow ? desktop : useWall ? wallPath || theme + "Backgrounds/login-wall.png" : installed ? theme + "Backgrounds/laying.png" : Quickshell.shellPath("Wallpapers/laying.png")
     readonly property string still: /\.(mp4|mov|webm|mkv|avi)$/i.test(wall) ? Config.options.background.thumbnailPath : wall
     readonly property string photo: (lockTab ? Config.options.lock.avatarPath : avatarPath) || theme + "Assets/icons/avatar.png"
     readonly property bool previewRetained: page.visible || (GlobalStates.screenLocked && GlobalStates.settingsOpen)
@@ -99,8 +103,8 @@ ContentPage {
         if (externalJobActive) return
         picker.isLock = lockTab
         picker.isPhoto = avatar
-        picker.command = ["kdialog", "--getopenfilename", Quickshell.env("HOME") + (avatar ? "/Pictures/avatars/" : "/Pictures/"),
-                          "Images (*.jpg *.jpeg *.png *.webp *.JPG *.JPEG *.PNG *.WEBP)"]
+        message = ""
+        picker.command = ["bash", Quickshell.shellPath("scripts/pick-image.sh"), avatar ? "avatar" : "wall"]
         beginExternal("picker")
     }
     function run(mode) {
@@ -120,12 +124,16 @@ ContentPage {
         command: ["python3", page.helper, "read"]
         stdout: StdioCollector {
             onStreamFinished: {
-                if (!text.trim()) { page.message = Translation.tr("Could not read login settings"); return }
+                if (!text.trim()) { page.message = Translation.tr("Could not read login settings. Install python-pillow."); return }
                 const data = JSON.parse(text)
                 page.usePhoto = !!data.photo
                 page.useWall = !!data.background
                 page.accent = data.accent
-                intro.checked = !!data.video
+                page.installed = data.installed
+                page.greeter = data.greeter
+                page.terminal = data.terminal
+                page.hasVideo = data.hasVideo
+                intro.checked = data.hasVideo && !!data.video
                 rotationTime.value = data.spin
                 page.loginClockPlate = data.clockPlate
                 page.loginBlurEnabled = !!data.blurEnabled
@@ -161,7 +169,11 @@ ContentPage {
                 page.message = ""
             }
         }
-        onExited: page.finishExternal()
+        onExited: code => {
+            if (code === 127) page.message = Translation.tr("Install kdialog or zenity to choose an image.")
+            else if (code > 1) page.message = Translation.tr("Could not open image picker")
+            page.finishExternal()
+        }
     }
     Process {
         id: task
@@ -215,6 +227,17 @@ ContentPage {
 
     ColumnLayout {
         id: body
+        StyledText {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            color: ZzzStyle.accent
+            visible: text !== ""
+            text: page.message || (page.lockTab || !page.ready ? ""
+                : !page.greeter ? Translation.tr("Install SDDM with sddm-greeter-qt6 for Preview.")
+                : !page.installed ? Translation.tr("Before Apply, run ~/.config/quickshell/zzz-end4/scripts/sddm-presentation/bootstrap.sh and reopen Options.")
+                : !page.terminal ? Translation.tr("Install kitty for sudo confirmation.") : "")
+            onTextChanged: if (text) page.contentY = 0
+        }
         Layout.fillWidth: true
         spacing: 12
         RowLayout {
@@ -294,7 +317,7 @@ ContentPage {
                     anchors.fill: parent
                     accent: page.lockTab || page.autoAccent ? palette.accent : page.accent
                     avatarPath: Qt.resolvedUrl(page.photo)
-                    equipmentPath: Qt.resolvedUrl(page.theme + "Assets/icons/equipment.png")
+                    equipmentPath: Qt.resolvedUrl(Quickshell.shellPath("assets/icons/equipment.png"))
                     usePhoto: page.lockTab ? Config.options.lock.showPhoto : page.usePhoto
                     heading: page.lockTab ? "" : "‹   ESC"
                     languageCode: Translation.languageCode
@@ -406,6 +429,7 @@ ContentPage {
                 ConfigSwitch {
                     optionsStyle: true
                     id: intro
+                    visible: page.hasVideo
                     text: Translation.tr("Intro video")
                     buttonIcon: "movie"
                 }
@@ -462,25 +486,18 @@ ContentPage {
             Action {
                 materialIcon: "play_arrow"
                 mainText: Translation.tr("Preview")
-                enabled: page.ready && !page.externalJobActive
+                enabled: page.ready && page.greeter && !page.externalJobActive
                 onClicked: page.run("preview")
             }
             Action {
                 materialIcon: "save"
                 mainText: Translation.tr("Apply")
-                enabled: page.ready && !page.externalJobActive
+                enabled: page.ready && page.installed && page.terminal && !page.externalJobActive
                 selected: true
                 onClicked: page.run("apply")
             }
         }
-        StyledText {
-            visible: page.message !== ""
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: page.message
-            color: Appearance.colors.colSubtext
-            font.pixelSize: 13
-        }
+
     }
 
         ColumnLayout {

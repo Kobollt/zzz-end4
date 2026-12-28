@@ -82,6 +82,7 @@ Item {
 
     GridView {
         id: appGrid
+        TouchpadScroll { view: appGrid }
         anchors.fill: parent
         clip: true
         boundsBehavior: Flickable.StopAtBounds

@@ -275,6 +275,7 @@ Item {
 
         ListView {
             id: places
+            TouchpadScroll { view: places }
             objectName: "storagePlaces"
             anchors.fill: parent
             anchors.margins: 18
@@ -401,6 +402,7 @@ Item {
         readonly property bool sideDetails: width >= 420
         ListView {
             id: previewList
+            TouchpadScroll { view: previewList }
             objectName: "storagePreviewList"
             anchors.left: parent.left; anchors.leftMargin: 18
             anchors.top: parent.top; anchors.topMargin: 84
@@ -558,6 +560,7 @@ Item {
                 }
                 Flickable {
                     id: textFlick
+                    TouchpadScroll { view: textFlick }
                     objectName: "storageTextFlick"
                     anchors.left: parent.left; anchors.right: parent.right
                     anchors.top: textFileTitle.bottom; anchors.topMargin: 8

@@ -196,6 +196,7 @@ Item { // Wrapper
 
             ListView { // App results
                 id: appResults
+                TouchpadScroll { view: appResults }
                 visible: root.showResults && !(root.searchingText.startsWith(Config.options.search.prefix.clipboard) && appResults.count === 0)
                 Layout.fillWidth: true
                 implicitHeight: Math.min(600, appResults.contentHeight + topMargin + bottomMargin)

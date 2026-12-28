@@ -306,7 +306,7 @@ Item {
         }
         MediaPlayer {
             id: lockVideoPlayer
-            source: Qt.resolvedUrl(root.introVideoPath)
+            source: root.playIntro ? Qt.resolvedUrl(root.introVideoPath) : ""
             videoOutput: lockVideoOutput
             loops: MediaPlayer.Infinite
             autoPlay: root.playIntro && root.showIntro
@@ -641,7 +641,7 @@ Item {
             username: root.getCurrentUserName()
             currentTime: root.currentTime
             languageCode: root.languageCode
-            avatarPath: Qt.resolvedUrl("Assets/icons/avatar.png")
+            avatarPath: root.usePhoto ? Qt.resolvedUrl("Assets/icons/avatar.png") : ""
             equipmentPath: Qt.resolvedUrl(root.equipmentPath)
             onBack: root.exitTvScreen()
             onSubmit: {

@@ -26,6 +26,8 @@ WindowDialog {
         Layout.rightMargin: -Appearance.rounding.large
     }
     ListView {
+        id: networksView
+        TouchpadScroll { view: networksView }
         Layout.fillHeight: true
         Layout.fillWidth: true
         Layout.topMargin: -15

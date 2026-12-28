@@ -536,14 +536,14 @@ Item {
             if(!phased && angle !== 0) {
                 requestScroll(scrollTarget-sign(angle)*Math.max(.14,Math.abs(angle)/120*2.7),false)
             } else if(type === PointerDevice.TouchPad || (type === PointerDevice.Unknown && phased && pixel !== 0)) {
-                if(pixel !== 0) requestScroll(scrollTarget-pixel/Math.max(1,rowStep),true)
-                else if(angle !== 0) requestScroll(scrollTarget-angle/120,true)
+                if(pixel !== 0) requestScroll(scrollTarget-2.5*pixel/Math.max(1,rowStep),true)
+                else if(angle !== 0) requestScroll(scrollTarget-2.5*angle/120,true)
             } else if(angle !== 0) {
                 requestScroll(scrollTarget-sign(angle)*Math.max(.14,Math.abs(angle)/120*2.7),false)
             } else if(pixel !== 0) {
                 if(type === PointerDevice.Mouse)
                     requestScroll(scrollTarget-sign(pixel)*Math.min(3.4,Math.max(.20,Math.abs(pixel)/40*2.7)),false)
-                else requestScroll(scrollTarget-pixel/Math.max(1,rowStep),true)
+                else requestScroll(scrollTarget-2.5*pixel/Math.max(1,rowStep),true)
             }
             if (pixel !== 0 || angle !== 0) event.accepted = true
         }

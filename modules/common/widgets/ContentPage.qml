@@ -18,6 +18,24 @@ Item {
     default property alias data: contentColumn.data
     implicitWidth: contentColumn.implicitWidth + scrollbarClearance
 
+    function revealSetting(term) {
+        function find(item) {
+            if (!item.visible) return null
+            if (item.title === term || item.text === term || item.mainText === term || item.label === term)
+                return item
+            for (const child of item.children) {
+                const match = find(child)
+                if (match) return match
+            }
+            return null
+        }
+        const target = find(contentColumn)
+        if (!target) return false
+        const y = target.mapToItem(contentColumn, 0, 0).y
+        view.contentY = Math.max(0, Math.min(y - 36, view.contentHeight - view.height))
+        return true
+    }
+
     StyledFlickable {
         id: view
         anchors { top: parent.top; bottom: parent.bottom; left: parent.left; right: parent.right; rightMargin: root.scrollbarClearance }

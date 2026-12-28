@@ -13,6 +13,9 @@ from PIL import Image, ImageOps
 
 THEME = Path('/usr/share/sddm/themes/zzz-sddm-theme')
 PRESENTATION = Path(__file__).resolve().parent / 'sddm-presentation'
+ROOT = PRESENTATION.parents[1]
+FALLBACK = ROOT / "Wallpapers/laying.png"
+VIDEO = Path("Assets/videos/Lock Screen ZZZ.mp4")
 AVATAR = Path('Assets/icons/avatar.png')
 WALL = Path('Backgrounds/login-wall.png')
 INI = Path('Login.ini')
@@ -167,7 +170,8 @@ def prepare(folder, values, preview_mode):
             data.update(follow=0, background=1)
     else:
         selected = WALL if data['background'] else Path('Backgrounds/laying.png')
-        image = wallpaper(str((folder if (folder / selected).exists() else THEME) / selected))
+        path = (folder if (folder / selected).exists() else THEME) / selected
+        image = wallpaper(str(FALLBACK if not path.exists() and not data['background'] else path))
     if data['autoAccent']:
         data['accent'] = sampled_accent(image, values.get('sampled', ''))
     (folder / INI).write_text('[General]\n' + ''.join(f'{k}={v}\n' for k, v in data.items()))
@@ -175,11 +179,36 @@ def prepare(folder, values, preview_mode):
         (folder / 'PreviewLocale.ini').write_text('[General]\nlanguage=' + data['language'] + '\n')
 
 
+def stage(folder):
+    """Assemble a minimal self-contained Qt6 theme without private account data."""
+    commons = folder / 'Components/Commons'
+    commons.mkdir(parents=True, exist_ok=True)
+    widgets = ROOT / 'modules/common/widgets'
+    shutil.copytree(widgets / 'shapes', commons / 'shapes', dirs_exist_ok=True)
+    shape = (widgets / 'MaterialShape.qml').read_text()
+    (commons / 'MaterialShape.qml').write_text(shape.replace('import qs.modules.common.widgets.shapes', 'import "shapes"'))
+    (folder / 'Components/Avatar.qml').write_text(
+        'import QtQuick\nText { text: "person"; font.family: "Material Symbols Rounded"; font.pixelSize: height; color: "white" }\n')
+    for source in [*PRESENTATION.glob('*.qml'), *PRESENTATION.glob('*.js')]:
+        (folder / source.name).write_text(source.read_text().replace('/1001/', f'/{os.getuid()}/').replace('ui-locale-1001/', f'ui-locale-{os.getuid()}/'))
+    (folder / 'Assets/icons').mkdir(parents=True, exist_ok=True)
+    (folder / 'Backgrounds').mkdir(exist_ok=True)
+    shutil.copyfile(ROOT / 'assets/icons/equipment.png', folder / 'Assets/icons/equipment.png')
+    shutil.copyfile(FALLBACK, folder / 'Backgrounds/laying.png')
+    (folder / 'metadata.desktop').write_text('[SddmGreeterTheme]\nName=ZZZ\nTheme-Id=zzz-sddm-theme\nMainScript=Main.qml\nConfigFile=theme.conf\nTheme-API=2.0\nQtVersion=6\n')
+    (folder / 'theme.conf').write_text('[General]\nBackground=Backgrounds/laying.png\n')
+    if not (folder / INI).exists():
+        (folder / INI).write_text('[General]\nphoto=0\nvideo=0\n')
+
+
 def preview(folder):
+    if not (THEME / 'Components').is_dir():
+        stage(folder)
     # Only the small draft is copied. Reuse videos, fonts and other theme assets.
     for rel in ['Assets', 'Assets/icons', 'Backgrounds']:
         (folder / rel).mkdir(exist_ok=True)
     for rel in ['.', 'Assets', 'Assets/icons', 'Backgrounds']:
+        if not (THEME / rel).is_dir(): continue
         for source in (THEME / rel).iterdir():
             dest = folder / rel / source.name
             if source.name != 'Main.qml' and not dest.exists():
@@ -238,6 +267,9 @@ def apply(folder):
 
 def main():
     mode = sys.argv[1]
+    if mode == 'stage':
+        stage(Path(sys.argv[2]))
+        return 0
     if mode == 'locale':
         save_locale(sys.argv[2])
         return 0
@@ -252,7 +284,9 @@ def main():
             sync(sys.argv[2], sys.argv[3] if len(sys.argv)>3 else "")
         return 0
     if mode == 'read':
-        print(json.dumps(read_config()))
+        print(json.dumps(dict(read_config(), installed=(THEME / 'Main.qml').is_file(),
+                              hasVideo=(THEME / VIDEO).is_file(), greeter=bool(shutil.which('sddm-greeter-qt6')),
+                              terminal=bool(shutil.which('kitty')))))
         return 0
     if mode == 'install-data':
         apply(Path(sys.argv[2]))
@@ -262,6 +296,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix='zzz-greeter-') as name:
         folder = Path(name)
         values = json.loads(sys.argv[2])
+        if not (THEME / VIDEO).is_file():
+            values['video'] = 0
         prepare(folder, values, mode == 'preview')
         if mode == 'preview':
             return preview(folder)

@@ -482,7 +482,7 @@ Singleton {
                 property bool monochromeIcons: true
                 property real height: 110
                 property real hoverRegionHeight: 2
-                property bool hoverToReveal: true
+                property bool hoverToReveal: false
                 property list<string> ignoredAppRegexes: []
                 property list<var> customItems: [
                     {

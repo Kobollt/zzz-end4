@@ -158,6 +158,17 @@ raise SystemExit(subprocess.call(['/usr/bin/install']+out))
                 values=helper.read_config()
             self.assertEqual([values[k] for k in ('blurEnabled','blurSamples','blurZoom','blurRadius')],[1,5,125,100])
 
+    def test_preview_without_system_theme(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            with patch.object(helper, "THEME", folder/"absent"), patch.object(helper.subprocess, "call", return_value=0):
+                helper.prepare(folder, {"photo": 0, "video": 0}, True)
+                self.assertEqual(helper.preview(folder), 0)
+            for asset in ("Components/Commons/MaterialShape.qml", "Backgrounds/laying.png",
+                          "Assets/icons/equipment.png", "metadata.desktop", "theme.conf"):
+                self.assertTrue((folder/asset).is_file())
+            self.assertNotIn("sddm.login(", (folder/"Main.qml").read_text())
+
     def test_preview_actual_entry_uses_staged_locale_and_no_auth(self):
         with tempfile.TemporaryDirectory() as name:
             p=Path(name)

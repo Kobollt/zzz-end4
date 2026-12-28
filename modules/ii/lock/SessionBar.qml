@@ -92,7 +92,8 @@ Rectangle {
         focusPolicy: Qt.NoFocus
         property bool iconOnly: bar.compact
         property int maxLabelWidth: 180
-        width: iconOnly ? 44 : Math.max(130, bar.showSession ? Math.min(maxLabelWidth, label.implicitWidth) + 60 : label.implicitWidth + 69)
+        TextMetrics { id: metrics; font: label.font; text: key.text }
+        width: iconOnly ? 44 : Math.max(130, bar.showSession ? Math.min(maxLabelWidth, metrics.advanceWidth) + 60 : metrics.advanceWidth + 69)
         height: 44
         hoverEnabled: true
         HoverHandler { enabled: key.enabled; cursorShape: Qt.PointingHandCursor }

@@ -160,7 +160,18 @@ MouseArea {
         clearFilter()
         root.showFeaturedOnly = false
         root.activeDirKey = "wallpapers"
-        Wallpapers.setDirectory(`${Directories.pictures}/Wallpapers`)
+        directoryCheck.running = true
+    }
+
+    Process {
+        id: directoryCheck
+        readonly property string directory: Directories.pictures.replace(/^file:\/\//, "") + "/Wallpapers"
+        command: ["test", "-d", directory]
+        onExited: code => {
+            if (root.activeDirKey !== "wallpapers") return
+            if (code === 0) Wallpapers.setDirectory(directory)
+            else root.openHome()
+        }
     }
 
     function openFeatures() {

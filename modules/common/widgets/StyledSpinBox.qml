@@ -18,6 +18,11 @@ SpinBox {
     property real radius: Appearance.rounding.small
     property real innerButtonRadius: Appearance.rounding.unsharpen
     editable: true
+    leftPadding: baseHeight
+    rightPadding: baseHeight
+    verticalPadding: 0
+    implicitWidth: leftPadding + contentItem.implicitWidth + rightPadding
+    implicitHeight: baseHeight
 
     opacity: root.enabled ? 1 : 0.4
 
@@ -32,7 +37,9 @@ SpinBox {
 
         StyledTextInput {
             id: labelText
-            anchors.centerIn: parent
+            anchors.fill: parent
+            horizontalAlignment: TextInput.AlignHCenter
+            verticalAlignment: TextInput.AlignVCenter
             text: root.value // displayText would make the numbers weird like 1,000 instead of 1000
             color: root.foreground
             font.family: Appearance.font.family.numbers

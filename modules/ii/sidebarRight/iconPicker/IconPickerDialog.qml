@@ -31,6 +31,7 @@ WindowDialog {
 
     GridView {
         id: grid
+        TouchpadScroll { view: grid }
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true

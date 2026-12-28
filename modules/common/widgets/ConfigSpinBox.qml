@@ -24,6 +24,8 @@ RowLayout {
         }
         StyledText {
             id: labelWidget
+            wrapMode: Text.Wrap
+            Layout.minimumWidth: 0
             Layout.fillWidth: true
             text: root.text
             font.weight: root.optionsStyle ? Font.Bold : Font.Normal
@@ -39,6 +41,8 @@ RowLayout {
         optionsStyle: root.optionsStyle
         radius: root.optionsStyle ? 20 : Appearance.rounding.small
         Layout.fillWidth: false
-        value: root.value
+        Layout.minimumWidth: implicitWidth
+        Layout.maximumWidth: implicitWidth
+        Layout.maximumHeight: implicitHeight
     }
 }

@@ -211,6 +211,28 @@ ContentPage {
             shape: MaterialShape.Shape.Cookie6Sided
             title: Translation.tr("Bar layout")
 
+            RowLayout {
+                visible: !Config.options.bar.vertical && Config.options.bar.layouts.middleLayout.length > 0
+                StyledText {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: Translation.tr("Move center widgets away from the camera")
+                    color: ZzzStyle.paper
+                }
+                ConfigSelectionArray {
+                    optionsStyle: true
+                    options: [{ displayName: Translation.tr("Left"), value: 0 },
+                              { displayName: Translation.tr("Right"), value: 1 }]
+                    onSelected: side => {
+                        const groups = Config.options.bar.layouts
+                        const middle = groups.middleLayout.slice()
+                        if (side === 0) groups.leftLayout = groups.leftLayout.slice().concat(middle)
+                        else groups.rightLayout = middle.concat(groups.rightLayout.slice())
+                        groups.middleLayout = []
+                    }
+                }
+            }
+
             GroupedList {
                 optionsStyle: true
                 LayoutSection {
