@@ -3,7 +3,6 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Wayland
 import Quickshell.Io
 import Quickshell.Widgets
@@ -16,6 +15,9 @@ Scope {
     id: root
     property string invokedOn: ""
     property bool opened: false
+    readonly property bool isNiri: WM.compositor === "niri"
+    readonly property var rows: isNiri ? NiriKeybinds.rows : HyprlandKeybinds.rows
+    readonly property bool supportsEditing: !isNiri
     readonly property bool creating: editing?.creating === true
     readonly property bool editableAction: !!editing?.revision
     readonly property var mouseKeys: ["mouse:272", "mouse:273", "mouse:274", "mouse:275", "mouse:276", "mouse_up", "mouse_down"]
@@ -35,7 +37,7 @@ Scope {
     property string error: ""
     function open() {
         if (opened || GlobalStates.screenLocked) return
-        invokedOn = Hyprland.focusedMonitor?.name ?? ""
+        invokedOn = (isNiri ? WM.activeWorkspace?.output : null) ?? WM.focusedMonitor?.name ?? ""
         opened = true
     }
     function togglePanel() {
@@ -45,15 +47,18 @@ Scope {
     onOpenedChanged: {
         editing = null
         error = ""
-        if (opened) HyprlandKeybinds.refresh()
+        if (opened) {
+            if (isNiri) NiriKeybinds.refresh()
+            else HyprlandKeybinds.refresh()
+        }
     }
     Connections {
         target: GlobalStates
         function onScreenLockedChanged() { root.opened = false }
     }
-    GlobalShortcut { name: "cheatsheetToggle"; onPressed: root.togglePanel() }
-    GlobalShortcut { name: "cheatsheetOpen"; onPressed: root.open() }
-    GlobalShortcut { name: "cheatsheetClose"; onPressed: root.opened = false }
+    CompositorGlobalShortcut { name: "cheatsheetToggle"; onPressed: root.togglePanel() }
+    CompositorGlobalShortcut { name: "cheatsheetOpen"; onPressed: root.open() }
+    CompositorGlobalShortcut { name: "cheatsheetClose"; onPressed: root.opened = false }
     IpcHandler {
         target: "cheatsheet"
         function toggle(): void { root.togglePanel() }
@@ -150,6 +155,7 @@ Scope {
                     input.forceActiveFocus()
                 }
                 function beginEdit(binding) {
+                    if (!root.supportsEditing) return
                     confirmDelete = false
                     recording = false
                     root.error = ""
@@ -214,16 +220,16 @@ Scope {
                 Rectangle { anchors.fill: parent; radius: card.radius; color: "transparent"; border.color: "#48ffffff" }
                 focus: true
                 property string category: "All"
-                readonly property var categories: ["All"].concat(Array.from(new Set(HyprlandKeybinds.rows.map(b => b.category || "Custom"))))
+                readonly property var categories: ["All"].concat(Array.from(new Set(root.rows.map(b => b.category || "Custom"))))
                 readonly property string query: search.text.trim().toLowerCase()
                 readonly property string keyQuery: root.normalizeKeys(query)
-                readonly property var matches: HyprlandKeybinds.rows.filter(b =>
+                readonly property var matches: root.rows.filter(b =>
                     (category === "All" || category === b.category)
                     && ((b.comment + " " + b.category).toLowerCase().includes(query)
                         || root.normalizeKeys(b.chord || b.key).includes(keyQuery)))
                 Shortcut {
                     sequence: "Ctrl+N"
-                    enabled: !save.running
+                    enabled: root.supportsEditing && !save.running
                     onActivated: card.beginEdit({creating: true})
                 }
                 Keys.onEscapePressed: {
@@ -285,7 +291,7 @@ Scope {
                                 color: ZzzStyle.paper
                             }
                             Text {
-                                text: "HYPRLAND   /   KEY BINDINGS"
+                                text: (root.isNiri ? "NIRI" : "HYPRLAND") + "   /   KEY BINDINGS"
                                 color: ZzzStyle.accent
                                 font { family: ZzzStyle.body; pixelSize: 11; letterSpacing: 1.6; weight: Font.Black }
                             }
@@ -304,6 +310,7 @@ Scope {
                         }
                         Button {
                             id: addButton
+                            visible: root.supportsEditing
                             PointingHandInteraction {}
                             enabled: !save.running
                             implicitHeight: 36
@@ -447,7 +454,7 @@ Scope {
                                 visible: !list.count
                                 anchors.centerIn: parent
                                 anchors.horizontalCenterOffset: -list.columnGap / 2
-                                text: "No matching shortcuts"
+                                text: root.isNiri && NiriKeybinds.error ? NiriKeybinds.error : "No matching shortcuts"
                                 color: ZzzStyle.muted
                             }
                             delegate: Rectangle {
@@ -457,7 +464,7 @@ Scope {
                                 height: list.cellHeight - 6
                                 radius: 14
                                 readonly property bool hot: hover.hovered || root.editing === modelData
-                                readonly property bool editable: !!modelData.chord
+                                readonly property bool editable: root.supportsEditing && !!modelData.chord
                                 color: hot ? "#ed263443" : "#c2101721"
                                 border.color: hot ? ZzzStyle.accent : "transparent"
                                 HoverHandler { id: hover }
@@ -504,7 +511,7 @@ Scope {
                                         PointingHandInteraction {}
                                         implicitWidth: 32; implicitHeight: 32
                                         padding: 0
-                                        visible: !!row.modelData.defaultChord && !!row.modelData.deleteRevision
+                                        visible: root.supportsEditing && !!row.modelData.defaultChord && !!row.modelData.deleteRevision
                                         enabled: !save.running
                                         Accessible.name: "Restore original name, action and keys  ·  " + (row.modelData.defaultChord ?? "")
                                         ToolTip.visible: hovered
@@ -537,7 +544,7 @@ Scope {
                                     }
                                     ShortcutDeleteButton {
                                         id: deleteButton
-                                        visible: !!row.modelData.deleteRevision
+                                        visible: root.supportsEditing && !!row.modelData.deleteRevision
                                         enabled: !save.running
                                         Accessible.name: "Delete " + row.modelData.comment
                                         onClicked: {
@@ -555,8 +562,8 @@ Scope {
                         Layout.preferredHeight: 26
                         Text { text: list.count + (list.count === 1 ? " SHORTCUT" : " SHORTCUTS"); color: ZzzStyle.accent; font { weight: Font.Black; italic: true; pixelSize: 14 } }
                         Item { Layout.fillWidth: true }
-                        MaterialSymbol { text: "edit"; iconSize: 16; color: ZzzStyle.muted }
-                        Text { text: "Edit shortcut      •      Esc   Close"; color: ZzzStyle.muted; font.bold: true }
+                        MaterialSymbol { visible: root.supportsEditing; text: "edit"; iconSize: 16; color: ZzzStyle.muted }
+                        Text { text: (root.supportsEditing ? "Edit shortcut" : "Read-only in Niri") + "      •      Esc   Close"; color: ZzzStyle.muted; font.bold: true }
                     }
                     Text {
                         visible: !!root.editing
