@@ -21,41 +21,31 @@ MouseArea {
     readonly property color foreground: isLow && !isCharging ? Appearance.m3colors.m3error
         : isMaterial ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnLayer1
 
-    implicitWidth: vertical ? Appearance.sizes.verticalBarWidth : batteryVisual.width
+    implicitWidth: vertical ? Appearance.sizes.verticalBarWidth : 28
     implicitHeight: vertical ? batteryVisual.height + 2 : Appearance.sizes.barHeight
 
     hoverEnabled: !Config.options.bar.tooltips.clickToShow
     Accessible.name: Translation.tr("Battery") + " " + displayText + "%"
 
-    // A compact upright battery with a separate, fixed-width number.
-    // Keep the icon upright on either bar orientation, including at 100%.
+    // A short battery silhouette with its percentage inside.
+    // The muted level fill keeps the number legible at every charge level.
     Item {
         id: batteryVisual
         objectName: "batteryVisual"
         anchors.centerIn: parent
         anchors.alignWhenCentered: false
-        width: 24
-        height: 30
+        width: Math.min(28, Math.max(20, root.width))
+        height: 15
         scale: Math.max(0, Math.min(1, root.width / width, root.height / height))
-
-        Rectangle {
-            id: batteryTip
-            objectName: "batteryTip"
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: 4
-            height: 2
-            radius: 1
-            color: root.foreground
-        }
 
         Rectangle {
             id: batteryBody
             objectName: "batteryBody"
-            anchors.top: batteryTip.bottom
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: 12
-            height: 15
-            radius: 2
+            anchors.left: parent.left
+            y: 0
+            width: parent.width - batteryTip.width
+            height: parent.height
+            radius: 3
             color: "transparent"
             border.width: 1
             border.color: root.foreground
@@ -64,43 +54,57 @@ MouseArea {
                 objectName: "batteryFill"
                 anchors {
                     left: parent.left
-                    right: parent.right
+                    top: parent.top
                     bottom: parent.bottom
                     margins: 2
                 }
-                height: root.level > 0 ? Math.max(1, Math.round((batteryBody.height - 4) * root.level)) : 0
+                width: root.level > 0 ? Math.max(1, Math.round((batteryBody.width - 4) * root.level)) : 0
                 radius: 1
-                color: root.foreground
-                visible: !root.showCharging && height > 0
+                color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.18)
+                visible: width > 0
             }
 
-            MaterialSymbol {
-                objectName: "batteryCharging"
+            Row {
+                objectName: "batteryReadout"
                 anchors.centerIn: parent
-                width: batteryBody.width - 2
-                height: batteryBody.height - 2
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                iconSize: 10
-                text: "bolt"
-                fill: 1
-                color: root.foreground
-                visible: root.showCharging
+                anchors.alignWhenCentered: false
+                spacing: 0
+
+                MaterialSymbol {
+                    objectName: "batteryCharging"
+                    width: visible ? (batteryVisual.width < 24 ? 4 : 7) : 0
+                    height: batteryBody.height - 3
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    iconSize: batteryVisual.width < 24 ? 6 : 8
+                    text: "bolt"
+                    fill: 1
+                    color: root.foreground
+                    visible: root.showCharging
+                }
+
+                StyledText {
+                    objectName: "batteryLabel"
+                    width: Math.ceil(implicitWidth)
+                    height: batteryBody.height - 3
+                    text: root.displayText
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    font.pixelSize: batteryVisual.width < 24 ? (root.showCharging ? 7 : 8) : 10
+                    font.weight: Font.Medium
+                    color: root.foreground
+                }
             }
         }
 
-        StyledText {
-            objectName: "batteryLabel"
-            anchors.top: batteryBody.bottom
-            anchors.topMargin: 1
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: parent.width
-            height: 12
-            text: root.displayText
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            font.pixelSize: 10
-            font.weight: Font.Medium
+        Rectangle {
+            id: batteryTip
+            objectName: "batteryTip"
+            anchors.left: batteryBody.right
+            y: (batteryBody.height - height) / 2
+            width: 2
+            height: 6
+            radius: 1
             color: root.foreground
         }
     }

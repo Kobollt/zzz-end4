@@ -19,11 +19,11 @@ ShellRoot {
             color: "#171b24"
 
             property var samples: [
-                { name: "Horizontal · 40", width: 24, height: 40, vertical: false, material: false },
-                { name: "Pill · 32", width: 24, height: 32, vertical: false, material: true },
+                { name: "Horizontal · 40", width: 28, height: 40, vertical: false, material: false },
+                { name: "Pill · 32", width: 28, height: 32, vertical: false, material: true },
                 { name: "Compact · 24", width: 20, height: 24, vertical: false, material: false },
-                { name: "Vertical · 46", width: 46, height: 32, vertical: true, material: false },
-                { name: "Vertical · 56", width: 56, height: 32, vertical: true, material: false }
+                { name: "Vertical · 46", width: 46, height: 17, vertical: true, material: false },
+                { name: "Vertical · 56", width: 56, height: 17, vertical: true, material: false }
             ]
 
             Text {
@@ -129,7 +129,8 @@ ShellRoot {
                 { percentage: 0.48, charging: true },
                 { percentage: 1, charging: true },
                 { percentage: -0.1, charging: false },
-                { percentage: 1.1, charging: false }
+                { percentage: 1.1, charging: false },
+                { percentage: 0.995, charging: true }
             ]
             function find(item, name) {
                 if (item.objectName === name)
@@ -152,22 +153,28 @@ ShellRoot {
                 const fill = find(indicator, "batteryFill");
                 const bolt = find(indicator, "batteryCharging");
                 const label = find(indicator, "batteryLabel");
+                const readout = find(indicator, "batteryReadout");
                 const expected = Math.max(0, Math.min(1, state.percentage));
                 const expectedText = String(Math.round(expected * 100));
-                check(visual && body && tip && fill && bolt && label, "missing indicator parts");
+                check(visual && body && tip && fill && bolt && label && readout, "missing indicator parts");
                 check(indicator.displayText === expectedText && label.text === expectedText, "incorrect percentage");
-                check(body.height > body.width && tip.y + tip.height === body.y, "battery not upright");
-                check(label.y > body.y + body.height, "number overlaps icon");
+                check(body.width > body.height && body.x + body.width === tip.x, "battery not horizontal");
+                check(visual.width === Math.min(28, Math.max(20, indicator.width)) && visual.height === 15, "battery geometry too large");
                 check(label.contentWidth <= label.width && label.contentHeight <= label.height + 2, "text clipped");
                 check(label.horizontalAlignment === Text.AlignHCenter, "label not centered");
-                check(label.x + label.width / 2 === body.x + body.width / 2, "label and icon misaligned");
-                check(body.x + body.width / 2 === tip.x + tip.width / 2, "tip not centered");
-                check(fill.height >= 0 && fill.height <= body.height - 4, "fill overflows");
-                check(fill.height === (expected > 0 ? Math.max(1, Math.round(11 * expected)) : 0), "fill wrong");
-                check(fill.y + fill.height <= body.height - 2 && fill.y >= 2, "fill outside battery");
+                check(readout.x >= 1 && readout.x + readout.width <= body.width - 1
+                    && readout.y >= 1 && readout.y + readout.height <= body.height - 1, "readout outside battery " + JSON.stringify([readout.x, readout.y, readout.width, readout.height, body.width, body.height, label.width]));
+                check(Math.abs(readout.x + readout.width / 2 - body.width / 2) <= 0.5
+                    && Math.abs(readout.y + readout.height / 2 - body.height / 2) <= 0.5, "readout not centered");
+                check(body.y + body.height / 2 === tip.y + tip.height / 2, "tip not centered");
+                check(fill.width >= 0 && fill.width <= body.width - 4, "fill overflows");
+                check(fill.width === (expected > 0 ? Math.max(1, Math.round((body.width - 4) * expected)) : 0), "fill wrong");
+                check(fill.x + fill.width <= body.width - 2 && fill.y >= 2 && fill.y + fill.height <= body.height - 2, "fill outside battery");
                 const charging = state.charging && expected < 1;
                 check(bolt.visible === charging, "charging mark state wrong");
-                check(fill.visible === (!charging && expected > 0), "fill visibility wrong");
+                check(fill.visible === (expected > 0), "fill visibility wrong");
+                if (!charging)
+                    check(label.x === 0 && label.width === readout.width, "number not centered");
                 check(label.color === indicator.foreground && body.border.color === indicator.foreground, "theme mismatch");
                 if (expected <= Config.options.battery.low / 100 && !state.charging)
                     check(indicator.foreground === Appearance.m3colors.m3error, "low-battery color wrong");
@@ -176,9 +183,9 @@ ShellRoot {
                 check(tl.x >= -0.01 && tl.y >= -0.01 && br.x <= indicator.width + 0.01 && br.y <= indicator.height + 0.01,
                     "visual protrudes " + JSON.stringify([tl, br]) + " in " + indicator.width + "x" + indicator.height);
                 if (!indicator.vertical)
-                    check(indicator.implicitWidth === 24, "horizontal width varies with percentage");
+                    check(indicator.implicitWidth === 28, "horizontal width varies with percentage");
                 else
-                    check(indicator.implicitHeight === 32, "vertical height varies with percentage");
+                    check(indicator.implicitHeight === 17, "vertical height varies with percentage");
             }
             function advance() {
                 index++;
@@ -208,7 +215,7 @@ ShellRoot {
                         for (let i = 0; i < examples.count; ++i)
                             assertGeometry(examples.itemAt(i).indicator, state);
                         assertGeometry(groupLoader.item, state);
-                        check(group.width === 34 && group.height === 40, "bar group sizing");
+                        check(group.width === 38 && group.height === 40, "bar group sizing");
                         console.log("QA_BATTERY_STATE", index, state.percentage, state.charging, group.width, group.height);
                         if (index === 0 || index === 3 || index === 5 || index === 6) {
                             const name = "battery-" + index + ".png";

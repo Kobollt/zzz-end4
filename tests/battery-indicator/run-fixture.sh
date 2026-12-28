@@ -28,7 +28,7 @@ bwrap --unshare-all --die-with-parent --ro-bind / / --proc /proc --dev /dev \
         for i in $(seq 1 50); do [ -S /tmp/qa/run/qa-wayland ] && break; sleep .1; done
         timeout 20s quickshell --no-color -p /tmp/qa/fixture/shell.qml > /tmp/qa/qs.log 2>&1 || true
         grep -E "QA_|ERROR:|TypeError:|ReferenceError:" /tmp/qa/qs.log | tail -80
-        grep -q "QA_PASS_BATTERY 60" /tmp/qa/qs.log
+        grep -q "QA_PASS_BATTERY 66" /tmp/qa/qs.log
         ! grep -q "QA_FAIL_BATTERY" /tmp/qa/qs.log
     '
 if [[ $# -gt 0 ]]; then
