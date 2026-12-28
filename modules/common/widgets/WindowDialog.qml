@@ -8,6 +8,7 @@ import qs.modules.common.widgets
 Rectangle {
     id: root
 
+    property color panelColor: Appearance.m3colors.m3surfaceContainerHigh
     property bool show: false
     default property alias data: contentColumn.data
     property real backgroundHeight: dialogBackground.implicitHeight
@@ -46,7 +47,7 @@ Rectangle {
         id: dialogBackground
         anchors.horizontalCenter: parent.horizontalCenter
         radius: Appearance.rounding.large
-        color: Appearance.m3colors.m3surfaceContainerHigh // Use opaque version of layer3
+        color: root.panelColor
         
         property real targetY: root.height / 2 - root.backgroundHeight / 2
         y: root.show ? targetY : (targetY - root.backgroundAnimationMovementDistance)

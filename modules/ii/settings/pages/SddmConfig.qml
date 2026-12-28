@@ -533,6 +533,7 @@ ContentPage {
                 }
                 ConfigSwitch {
                     optionsStyle: true
+                    visible: page.hasVideo
                     text: Translation.tr("Lock intro video"); buttonIcon: "movie"
                     checked: Config.options.lock.videoIntro
                     onCheckedChanged: Config.options.lock.videoIntro = checked
@@ -545,7 +546,7 @@ ContentPage {
                 }
                 ConfigSwitch {
                     optionsStyle: true
-                    visible: Config.options.lock.useHyprlock
+                    visible: Config.options.lock.useHyprlock && Config.options.background.centeredWallpaper
                     text: Translation.tr("Centered wallpaper on lock"); buttonIcon: "image"
                     checked: Config.options.background.centeredWallpaperOnlyWhenLocked
                     onCheckedChanged: Config.options.background.centeredWallpaperOnlyWhenLocked = checked

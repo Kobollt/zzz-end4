@@ -8,6 +8,7 @@ import qs.modules.common.widgets
 
 Item {
     id: root
+    property bool scanning: false
     readonly property bool usePasswordChars: !PolkitService.flow?.responseVisible ?? true
 
     Keys.onPressed: event => { // Esc to close
@@ -17,7 +18,9 @@ Item {
     }
 
     function submit() {
+        if (!PolkitService.flow?.isResponseRequired) return
         PolkitService.submit(inputField.text);
+        inputField.clear()
     }
     Connections {
         target: PolkitService
@@ -43,7 +46,8 @@ Item {
 
     WindowDialog {
         anchors.centerIn: parent
-        backgroundWidth: 450
+        backgroundWidth: Math.min(450, root.width - 32)
+        panelColor: "#19191c"
         show: false
         Component.onCompleted: {
             show = true
@@ -51,29 +55,44 @@ Item {
 
         MaterialSymbol {
             Layout.alignment: Qt.AlignHCenter
-            iconSize: 26
-            text: "security"
-            color: Appearance.colors.colSecondary
+            iconSize: 46
+            text: root.scanning ? "fingerprint" : "security"
+            color: ZzzStyle.accent
         }
 
         WindowDialogTitle {
             id: titleText
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
-            text: Translation.tr("Authentication")
+            font.family: ZzzStyle.body
+            font.weight: Font.Black
+            font.italic: true
+            color: ZzzStyle.paper
+            text: root.scanning ? Translation.tr("Fingerprint requested") : Translation.tr("Authentication")
         }
 
         WindowDialogParagraph {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignLeft
+            textFormat: Text.PlainText
+            color: ZzzStyle.paper
             text: PolkitService.cleanMessage
+        }
+        WindowDialogParagraph {
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            textFormat: Text.PlainText
+            color: PolkitService.flow?.supplementaryIsError ? "#ff8870" : ZzzStyle.accent
+            text: PolkitService.flow?.supplementaryMessage ?? ""
+            visible: text.length > 0
         }
 
         MaterialTextField {
             id: inputField
             Layout.fillWidth: true
             focus: true
-            enabled: PolkitService.interactionAvailable
+            enabled: PolkitService.interactionAvailable && !!PolkitService.flow?.isResponseRequired
+            onEnabledChanged: if (enabled) forceActiveFocus()
             placeholderText: PolkitService.cleanPrompt
             echoMode: root.usePasswordChars ? TextInput.Password : TextInput.Normal
             onAccepted: root.submit();
@@ -95,7 +114,7 @@ Item {
                 onClicked: PolkitService.cancel();
             }
             DialogButton {
-                enabled: PolkitService.interactionAvailable
+                enabled: PolkitService.interactionAvailable && !!PolkitService.flow?.isResponseRequired
                 buttonText: Translation.tr("OK")
                 onClicked: root.submit();
             }

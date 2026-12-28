@@ -21,7 +21,7 @@ Item {
     function revealSetting(term) {
         function find(item) {
             if (!item.visible) return null
-            if (item.title === term || item.text === term || item.mainText === term || item.label === term)
+            if (item.title === term || item.text === term || item.mainText === term || item.buttonText === term || item.label === term)
                 return item
             for (const child of item.children) {
                 const match = find(child)

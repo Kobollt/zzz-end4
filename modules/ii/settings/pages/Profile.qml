@@ -83,18 +83,12 @@ ContentPage {
                         }
                     }
 
-                    confirmButtonVisible: avatarField.value.trim() !== ""
-                    confirmButtonIcon: "add"
+                    description: SettingsExternalHandoff.avatarError
+                    confirmButtonVisible: true
+                    confirmButtonIcon: "add_photo_alternate"
                     onConfirmClicked: {
-                        // Use the current field rather than a not-yet-fired
-                        // debounce, and launch the manager after the overlay
-                        // has relinquished its focus and completed its exit.
-                        const path = avatarField.value.trim()
-                        if (path !== "") {
-                            avatarDebounceTimer.stop()
-                            Config.options.profile.avatarPath = path
-                            SettingsExternalHandoff.detached(["dolphin", path])
-                        }
+                        avatarDebounceTimer.stop()
+                        SettingsExternalHandoff.pickAvatar(avatarField.value.trim())
                     }
                 }
 

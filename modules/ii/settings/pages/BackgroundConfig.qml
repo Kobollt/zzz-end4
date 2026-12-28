@@ -190,9 +190,7 @@ ContentPage {
                         buttonIcon: "check"
                         text: Translation.tr("Enable")
                         checked: Config.options.background.centeredWallpaper
-                        onClicked: {
-                            Config.options.background.centeredWallpaper = !Config.options.background.centeredWallpaper;
-                        }
+                        onCheckedChanged: Config.options.background.centeredWallpaper = checked
                     }
                 }
 

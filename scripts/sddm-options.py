@@ -290,6 +290,7 @@ def main():
         return 0
     if mode == 'install-data':
         apply(Path(sys.argv[2]))
+        (Path(sys.argv[2]) / ".saved").touch()
         return 0
     if mode not in ('apply', 'preview'):
         raise ValueError('Invalid mode')
@@ -303,6 +304,7 @@ def main():
             return preview(folder)
         result = subprocess.call(['kitty', '--title', 'SDDM · Save', 'python3', str(Path(__file__).resolve()),
                                 'install-data', str(folder)])
+        if not (folder / '.saved').is_file(): return 1
         if not result and read_config()['follow']:
             sync(values['desktopPath'], values.get('sampled', ''))
         return result

@@ -20,6 +20,7 @@ Scope {
     property bool unlockInProgress: false
     property bool showFailure: false
     property bool fingerprintsConfigured: false
+    readonly property bool scanningFinger: fingerPam.active
     property var targetAction: LockContext.ActionEnum.Unlock
     property bool alsoInhibitIdle: false
 
@@ -80,11 +81,11 @@ Scope {
     Process {
         id: fingerprintCheckProc
         running: true
-        command: ["bash", "-c", "fprintd-list $(whoami)"]
+        command: ["sh", "-c", 'command -v fprintd-list >/dev/null && LC_ALL=C exec fprintd-list "$(id -un)"']
         stdout: StdioCollector {
             id: fingerprintOutputCollector
             onStreamFinished: {
-                root.fingerprintsConfigured = fingerprintOutputCollector.text.includes("Fingerprints for user");
+                root.fingerprintsConfigured = /\b(?:left|right)-(?:thumb|index-finger|middle-finger|ring-finger|little-finger)\b/.test(fingerprintOutputCollector.text);
             }
         }
         onExited: (exitCode, exitStatus) => {

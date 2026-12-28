@@ -9,7 +9,8 @@ import Quickshell.Wayland
 
 FullscreenPolkitWindow {
     id: root
+    FingerprintNotice { id: sensor }
     contentComponent: Component {
-        PolkitContent {}
+        PolkitContent { scanning: sensor.waiting }
     }
 }

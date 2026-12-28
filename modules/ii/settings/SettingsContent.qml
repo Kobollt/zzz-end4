@@ -330,8 +330,15 @@ Item {
                 y: 6
                 width: parent.width - 40
                 height: 36
-                pages: root.pages
+                pages: root.pages.concat([{key: "profile", name: Translation.tr("Profile"), component: Qt.resolvedUrl("pages/Profile.qml")}])
                 onChosen: (pageIndex, term, lockTab) => {
+                    if (pageIndex === root.pages.length) {
+                        root.showingProfile = true
+                        root.pendingPage = -1
+                        root.pendingTerm = term
+                        if (profileLoader.item) profileLoader.reveal()
+                        return
+                    }
                     root.pendingPage = pageIndex
                     root.pendingTerm = term
                     root.pendingLockTab = lockTab
@@ -389,6 +396,11 @@ Item {
                 }
                 Loader {
                     id: profileLoader
+                    function reveal() {
+                        const term = root.pendingTerm
+                        root.pendingTerm = ""
+                        if (term) Qt.callLater(() => { if (item) item.revealSetting(term) })
+                    }
                     active: root.presented && Config.ready && root.showingProfile
                     asynchronous: true
                     anchors.fill: parent
@@ -397,6 +409,7 @@ Item {
                     visible: root.presented && root.showingProfile && status === Loader.Ready
                     onLoaded: {
                         if (root.presented) GlobalStates.currentPageInstance = item
+                        reveal()
                         root.firstPageReady = true
                     }
                     onStatusChanged: if (root.showingProfile && (status === Loader.Ready || status === Loader.Error)) root.firstPageReady = true

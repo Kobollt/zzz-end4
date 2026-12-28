@@ -90,3 +90,48 @@ For weather, set `OPENWEATHER_API_KEY` or store your key in `~/.config/illogical
 
 > [!WARNING]
 > AI tools assisted with the interface design, code, documentation, and tests. Review the scripts and back up your configuration before installing, especially before changing lock-screen or login settings.
+
+## Updating an existing installation
+
+Run these commands from your desktop session. Close Options first. If Git reports a conflict or a divergent branch, stop and preserve local changes before updating.
+
+```sh
+cd ~/.config/quickshell/zzz-end4 && git pull --ff-only origin main
+```
+
+Quickshell watches its configuration. To restart just this shell after a successful pull, run the following while unlocked.
+
+```sh
+qs -c zzz-end4 kill
+qs -c zzz-end4 -d
+```
+
+To add the four backgrounds without overwriting existing files, use
+
+```sh
+pictures="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")"
+mkdir -p "$pictures/Wallpapers"
+cp -n ~/.config/quickshell/zzz-end4/Wallpapers/* "$pictures/Wallpapers/"
+```
+
+The wallpaper browser falls back to Home if Wallpapers is missing. **Ctrl+F** searches Options. For a camera cutout, open **Bar → Bar layout** and move the center group left or right. Dragging reorders items within a group. Dock hover reveal defaults to off for new profiles. Existing preferences remain under **Interface → Dock**.
+
+### Login screen on a second machine
+
+For Arch with SDDM already in use, install the optional dependencies. Zenity can replace kdialog. No particular file manager is required.
+
+```sh
+sudo pacman -S --needed sddm qt6-multimedia-ffmpeg qt6-5compat python-pillow kitty kdialog
+```
+
+Open **Login and lock → SDDM → Preview** to test the bundled theme. Close the preview with Ctrl+Q. For a machine without the ZZZ theme, run the installer as your regular user. It asks for sudo, creates the user cache and installs a static theme with no personal avatar. The optional intro requires a separate local video. Existing themes are left intact.
+
+```sh
+~/.config/quickshell/zzz-end4/scripts/sddm-presentation/bootstrap.sh
+```
+
+Reopen Options and use **Apply**. To select the newly installed theme, set `Current=zzz-sddm-theme` under `[Theme]` in the active SDDM configuration. Check for an overriding `/etc/sddm.conf`. The installer does not change your display manager or restart the current session.
+
+### Fingerprint prompts
+
+The lock screen uses its existing fprintd PAM service. Polkit displays the authentication service's instructions. For terminal sudo the centered notice is informational and appears when fprintd emits a sensor request. The shell never reads the terminal password. Check which application requested authentication before touching the reader. Register a finger with fprintd and configure sudo and Polkit through your distribution's PAM setup if needed. Installing or updating the shell does not change PAM.

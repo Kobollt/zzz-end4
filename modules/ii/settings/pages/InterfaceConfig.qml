@@ -477,49 +477,6 @@ ContentPage {
                     }
                 }
 
-                ConfigSwitch {
-                    optionsStyle: true
-                    buttonIcon: "home"
-                    text: Translation.tr('Show home directory in quick access')
-                    checked: Config.options.wallpaperSelector.showHomePath
-                    onCheckedChanged: {
-                        Config.options.wallpaperSelector.showHomePath = checked;
-                    }
-                }
-
-                ConfigSwitch {
-                    optionsStyle: true
-                    buttonIcon: "done"
-                    text: Translation.tr('Close after selection')
-                    checked: Config.options.wallpaperSelector.closeAfterSelection
-                    onCheckedChanged: {
-                        Config.options.wallpaperSelector.closeAfterSelection = checked;
-                    }
-                }
-
-                ConfigSwitch {
-                    optionsStyle: true
-                    buttonIcon: "blur_on"
-                    text: Translation.tr('Show blur background')
-                    checked: Config.options.wallpaperSelector.showBlurBackground
-                    onCheckedChanged: {
-                        Config.options.wallpaperSelector.showBlurBackground = checked;
-                    }
-                }
-
-                ConfigSpinBox {
-                    optionsStyle: true
-                    icon: "grid_on"
-                    text: Translation.tr("Columns in grid view")
-                    value: Config.options.wallpaperSelector.columns
-                    from: 3
-                    to: 10
-                    stepSize: 1
-                    onValueChanged: {
-                        Config.options.wallpaperSelector.columns = value;
-                    }
-                }
-
                 ConfigSpinBox {
                     optionsStyle: true
                     icon: "timer"
@@ -533,37 +490,6 @@ ContentPage {
                     }
                 }
 
-                ConfigSwitch {
-                    optionsStyle: true
-                    buttonIcon: "search"
-                    text: Translation.tr('Always show search bar')
-                    checked: Config.options.wallpaperSelector.showSearchbar
-                    onCheckedChanged: {
-                        Config.options.wallpaperSelector.showSearchbar = checked;
-                    }
-                }
-                ConfigTextArea {
-                    id: userPathField
-                    Layout.fillWidth: true
-                    buttonIcon: "folder"
-                    text: Translation.tr("Custom Wallpaper Folder")
-                    placeholderText: Translation.tr("e.g., /home/user/Pictures")
-                    fieldWidth: 300
-                    value: Config.options.wallpaperSelector.userPath ?? ""
-
-                    onValueChanged: {
-                        userPathDebounceTimer.restart()
-                    }
-
-                    Timer {
-                        id: userPathDebounceTimer
-                        interval: 1000
-                        running: false
-                        onTriggered: {
-                            Config.options.wallpaperSelector.userPath = userPathField.value
-                        }
-                    }
-                }
                 ConfigTextArea {
                     id: liveWallpapersPathField
                     Layout.fillWidth: true

@@ -95,7 +95,7 @@ Variants {
 
         //centered Wallpaper
         readonly property bool legacyLockVisuals: GlobalStates.screenLocked && Config.options.lock.useHyprlock
-        property bool centeredWallpaperEnabled: Config.options.background.centeredWallpaper && (!Config.options.background.centeredWallpaperOnlyWhenLocked || legacyLockVisuals)
+        property bool centeredWallpaperEnabled: Config.options.background.centeredWallpaper && (!Config.options.lock.useHyprlock || !Config.options.background.centeredWallpaperOnlyWhenLocked || legacyLockVisuals)
         property int centeredWallpaperShape: getShapeFromName(Config.options.background.centeredWallpaperShape)
         property int centeredWallpaperSize: Config.options.background.centeredWallpaperSize
         property color centeredWallpaperColor: root.getColorFromName(Config.options.background.centeredWallpaperColor)

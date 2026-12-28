@@ -139,6 +139,7 @@ Item {
                 ConfigSwitch {
                     Layout.fillWidth: true
                     buttonIcon: "lock"
+                    visible: Config.options.lock.useHyprlock
                     text: Translation.tr("Only when locked")
                     checked: Config.options.background.centeredWallpaperOnlyWhenLocked
                     enabled: Config.options.background.centeredWallpaper

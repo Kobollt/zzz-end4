@@ -47,8 +47,8 @@ TextField {
                     const entries = []
                     for (const line of lines) {
                         if (line.includes("visible: page.lockTab") && !line.includes("&&")) lock = true
-                        const match = /\b(?:title|text|mainText|displayName|label|sectionTitle):\s*Translation\.tr\("([^"]+)"\)/.exec(line)
-                        if (match && match[1].length < 75 && !match[1].includes("%"))
+                        const match = /\b(?:title|text|mainText|displayName|label|sectionTitle):\s*Translation\.tr\(["']([^"']+)["']\)/.exec(line)
+                        if (match && match[1].length < 75 && !/%[0-9]/.test(match[1]))
                             entries.push({name: match[1], lock: lock})
                     }
                     labels = entries

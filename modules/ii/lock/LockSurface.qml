@@ -333,7 +333,8 @@ MouseArea {
                                                    : root.sessionTheme + "Assets/icons/avatar.png"
         usePhoto: Config.options.lock.showPhoto
         prompt: root.context.targetAction === LockContext.ActionEnum.Poweroff ? root.accessLabels.confirmShutdown
-            : root.context.targetAction === LockContext.ActionEnum.Reboot ? root.accessLabels.confirmRestart : ""
+            : root.context.targetAction === LockContext.ActionEnum.Reboot ? root.accessLabels.confirmRestart
+            : root.context.scanningFinger && !root.showInputField ? Translation.tr("Fingerprint or password") : ""
         onBack: {
             root.context.resetTargetAction()
             root.forceFieldFocus()

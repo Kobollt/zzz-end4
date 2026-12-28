@@ -25,9 +25,9 @@ Item {
     Core.Settings {
         id: loginOptions
         location: Qt.resolvedUrl("Login.ini")
-        property int photo: 1
+        property int photo: 0
         property int background: 0
-        property int video: 1
+        property int video: 0
         property int spin: 285
         property int clockPlate: 2
         property int follow: 0
@@ -79,6 +79,7 @@ Item {
 
     Connections {
         target: userModel
+        ignoreUnknownSignals: true
         function onLastIndexChanged() {
             if (userModel.lastIndex >= 0)
                 root.currentUserIndex = userModel.lastIndex
@@ -86,6 +87,7 @@ Item {
     }
     Connections {
         target: sessionModel
+        ignoreUnknownSignals: true
         function onLastIndexChanged() {
             if (sessionModel.lastIndex >= 0)
                 root.currentSessionIndex = sessionModel.lastIndex

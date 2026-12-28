@@ -205,6 +205,7 @@ Item {
         // Center
         Item {
             id: absoluteCenter
+            visible: root.effectiveMiddleLayout.length > 0
             anchors.centerIn: parent
             width: root.isMaterial ? centerMaterialPill.implicitWidth : middleRow.implicitWidth
             height: parent.height
