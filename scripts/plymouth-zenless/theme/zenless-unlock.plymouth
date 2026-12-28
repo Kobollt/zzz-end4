@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Zenless disk unlock
+Description=Minimal Zenless system startup and native Plymouth encrypted disk prompt
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/zenless-unlock
+ScriptFile=/usr/share/plymouth/themes/zenless-unlock/zenless-unlock.script

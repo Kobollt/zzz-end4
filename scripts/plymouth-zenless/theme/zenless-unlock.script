@@ -1,0 +1,135 @@
+# Authentication stays in Plymouth/cryptsetup. No key handler, password contents,
+# external process, authentication decision or persistence in this theme.
+Window.SetBackgroundTopColor(0.025, 0.045, 0.055);
+Window.SetBackgroundBottomColor(0.025, 0.045, 0.055);
+
+width = Window.GetWidth();
+height = Window.GetHeight();
+wx = Window.GetX(); wy = Window.GetY();
+scale = Math.Min(width / 1280, height / 720);
+if (scale < 0.45) scale = 0.45;
+
+background.image = Image("setup.png");
+cover = Math.Max(width / background.image.GetWidth(), height / background.image.GetHeight());
+background.image = background.image.Scale(Math.Int(background.image.GetWidth()*cover), Math.Int(background.image.GetHeight()*cover));
+background.sprite = Sprite(background.image);
+background.sprite.SetPosition(wx + (width-background.image.GetWidth())/2, wy+(height-background.image.GetHeight())/2, 0);
+
+panel.image = Image("panel.png");
+# Keep panel inside even a small text framebuffer; keep brand separate on
+# ordinary 16:9 or Retina screens.
+panel.scale = Math.Min(scale, Math.Min((width-16)/600, (height-16)/212));
+panel.w = Math.Int(600*panel.scale); panel.h = Math.Int(212*panel.scale);
+panel.image = panel.image.Scale(panel.w, panel.h);
+panel.x = wx+(width-panel.w)/2;
+panel.y = wy+Math.Int(height*0.52);
+if (panel.y+panel.h > wy+height-12) panel.y = wy+height-panel.h-12;
+panel.sprite = Sprite(panel.image);
+panel.sprite.SetPosition(panel.x,panel.y,10);
+
+heading = Sprite(); prompt_sprite = Sprite(); hint = Sprite();
+message = Sprite(); normal = Sprite();
+question_entry = Sprite();
+brand = Sprite(); subtitle = Sprite();
+
+# Static wordmark rasterized from the same Inter and Japanese typography as
+# the shell; requires neither CJK fonts nor additional font packages in initramfs.
+fun brand_image(file,w,y) {
+  image=Image(file);
+  factor=Math.Min(w*scale,width-20)/image.GetWidth();
+  image=image.Scale(Math.Int(image.GetWidth()*factor),Math.Int(image.GetHeight()*factor));
+  sprite=Sprite(image);
+  sprite.SetPosition(wx+(width-image.GetWidth())/2,wy+height*y-image.GetHeight()/2,8);
+  return sprite;
+}
+brand=brand_image("brand.png",600,0.37);
+subtitle=brand_image("caption.png",180,0.45);
+
+# Image.Text uses Plymouth's label backend (already needed by built-in themes).
+# Fit the actual backend prompt inside the panel, including long volume names.
+fun text_center(sprite, value, size, r, g, b, y, z) {
+  font = "Sans " + Math.Max(8,Math.Int(size * panel.scale));
+  image = Image.Text(value, r, g, b, 1, font);
+  if (image.GetWidth() > panel.w - Math.Int(36*panel.scale)) {
+    ratio = (panel.w - Math.Int(36*panel.scale))/image.GetWidth();
+    image = image.Scale(Math.Int(image.GetWidth()*ratio), Math.Max(1,Math.Int(image.GetHeight()*ratio)));
+  }
+  sprite.SetImage(image);
+  sprite.SetPosition(panel.x+(panel.w-image.GetWidth())/2,panel.y+Math.Int(y*panel.scale)-image.GetHeight()/2,z);
+}
+
+text_center(heading,"Unlock encrypted disk",23,0.73,0.96,0.85,27,12);
+text_center(hint,"Enter to unlock  |  Esc: text console",15,0.73,0.81,0.82,180,12);
+text_center(normal,"STARTING SYSTEM",21,0.84,0.96,0.90,181,12);
+
+bullet.image = Image("bullet.png");
+bullet.image = bullet.image.Scale(Math.Max(1,Math.Int(12*panel.scale)),Math.Max(1,Math.Int(12*panel.scale)));
+# Bound sprite count even for exceptionally long passphrases.
+max_bullets = 24;
+for (i=0; i<max_bullets; i++) {
+  dots[i] = Sprite(bullet.image);
+  dots[i].SetOpacity(0);
+}
+
+fun clear_input() {
+  for (i=0;i<max_bullets;i++) dots[i].SetOpacity(0);
+  question_entry.SetOpacity(0);
+}
+
+fun show_dialog(title, prompt) {
+  clear_input();
+  text_center(heading,title,23,0.73,0.96,0.85,27,12);
+  text_center(prompt_sprite,prompt,15,0.92,0.94,0.95,69,12);
+  panel.sprite.SetOpacity(1); heading.SetOpacity(1); prompt_sprite.SetOpacity(1);
+  hint.SetOpacity(!global.message_active); normal.SetOpacity(0);
+}
+
+fun display_password(prompt,bullets) {
+  global.state = "password";
+  show_dialog("Unlock encrypted disk",prompt);
+  count = Math.Min(max_bullets,Math.Max(0,bullets));
+  spacing = Math.Int(18*panel.scale);
+  start = panel.x + panel.w/2 - (count*spacing)/2;
+  for (i=0;i<count;i++) {
+    dots[i].SetPosition(start+i*spacing, panel.y+Math.Int(120*panel.scale)-bullet.image.GetHeight()/2,13);
+    dots[i].SetOpacity(1);
+  }
+}
+
+fun display_question(prompt,entry) {
+  global.state = "question";
+  show_dialog("SYSTEM QUESTION",prompt);
+  # Plymouth uses this callback for non-password questions; showing entry is
+  # its standard behavior. Never use it in the password callback.
+  text_center(question_entry,entry,18,0.88,0.96,0.89,120,13);
+  question_entry.SetOpacity(1);
+}
+
+fun display_normal() {
+  global.state = "normal";
+  clear_input();
+  panel.sprite.SetOpacity(0); heading.SetOpacity(0); prompt_sprite.SetOpacity(0);
+  hint.SetOpacity(0); normal.SetOpacity(!global.message_active);
+}
+
+fun show_message(text) {
+  # Report backend errors/retries, not an invented authentication result.
+  text_center(message,text,16,1,0.76,0.54,180,15);
+  global.message_active = 1;
+  message.SetOpacity(1);
+  hint.SetOpacity(0); normal.SetOpacity(0);
+}
+fun hide_message(text) {
+  global.message_active = 0;
+  message.SetOpacity(0);
+  if (global.state != "normal") hint.SetOpacity(1);
+  else normal.SetOpacity(1);
+}
+
+Plymouth.SetDisplayPasswordFunction(display_password);
+Plymouth.SetDisplayQuestionFunction(display_question);
+Plymouth.SetDisplayNormalFunction(display_normal);
+Plymouth.SetDisplayMessageFunction(show_message);
+Plymouth.SetHideMessageFunction(hide_message);
+global.message_active = 0;
+display_normal();
