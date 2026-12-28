@@ -17,6 +17,7 @@ Item {
     height: parent.height
 
     readonly property real barPadding: 0
+    property real frameEndInset: 0
     readonly property bool isMaterial: Config.options.bar.cornerStyle === 3
     readonly property bool trayHasItems: SystemTray.items.values.length > 0
 
@@ -112,6 +113,8 @@ Item {
         id: contentContainer
         anchors.fill: barBackground
         anchors.margins: root.barPadding
+        anchors.topMargin: root.barPadding + root.frameEndInset
+        anchors.bottomMargin: root.barPadding + root.frameEndInset
 
         // Top
         Item {

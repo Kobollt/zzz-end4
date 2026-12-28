@@ -122,9 +122,18 @@ Scope {
                     right: true
                 }
 
+                FrameBarInsets {
+                    id: frameInsets
+                    framed: Config.options.bar.cornerStyle === 4
+                    thickness: Config.options.bar.frameThickness
+                    panelSpan: barRoot.width - ((Config.options.interactions.deadPixelWorkaround.enable && barRoot.anchors.right) ? 1 : 0)
+                    screenSpan: barRoot.screen?.width ?? 0
+                }
+
                 margins {
                     top: Config.options.bar.cornerStyle === 3 ? 5 : 0
-                    right: (Config.options.interactions.deadPixelWorkaround.enable && barRoot.anchors.right) * -1
+                    left: -frameInsets.expansion
+                    right: -frameInsets.expansion - (Config.options.interactions.deadPixelWorkaround.enable && barRoot.anchors.right) * 1
                     bottom: (Config.options.interactions.deadPixelWorkaround.enable && barRoot.anchors.bottom) * -1 || Config.options.bar.cornerStyle === 3 ? 5 : 0
                 }
 
@@ -152,6 +161,9 @@ Scope {
                         id: hoverMaskRegion
                         anchors {
                             fill: barContent
+                            // Reclaimed ends are backdrop only, not bar hitboxes.
+                            leftMargin: frameInsets.contentEndInset
+                            rightMargin: frameInsets.contentEndInset
                             topMargin: -Config.options.bar.autoHide.hoverRegionWidth
                             bottomMargin: -Config.options.bar.autoHide.hoverRegionWidth
                         }
@@ -187,6 +199,7 @@ Scope {
 
                     BarContent {
                         id: barContent
+                        frameEndInset: frameInsets.contentEndInset
                         Component.onCompleted: GlobalStates.registerBar(barContent, barLoader.modelData, false)
                         Component.onDestruction: GlobalStates.unregisterBar(barContent)
                         

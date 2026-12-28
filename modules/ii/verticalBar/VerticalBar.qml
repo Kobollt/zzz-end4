@@ -93,6 +93,19 @@ Scope {
                     bottom: true
                 }
 
+                FrameBarInsets {
+                    id: frameInsets
+                    framed: Config.options.bar.cornerStyle === 4
+                    thickness: Config.options.bar.frameThickness
+                    panelSpan: barRoot.height
+                    screenSpan: barRoot.screen?.height ?? 0
+                }
+
+                margins {
+                    top: -frameInsets.expansion
+                    bottom: -frameInsets.expansion
+                }
+
                 function syncPersistentFocus() {
                     if (visible && !GlobalStates.screenLocked) GlobalFocusGrab.addPersistent(barRoot)
                     else GlobalFocusGrab.removePersistent(barRoot)
@@ -112,6 +125,9 @@ Scope {
                         id: hoverMaskRegion
                         anchors {
                             fill: barContent
+                            // Reclaimed ends are backdrop only, not bar hitboxes.
+                            topMargin: frameInsets.contentEndInset
+                            bottomMargin: frameInsets.contentEndInset
                             leftMargin: -Config.options.bar.autoHide.hoverRegionWidth
                             rightMargin: -Config.options.bar.autoHide.hoverRegionWidth
                         }
@@ -175,6 +191,7 @@ Scope {
 
                     VerticalBarContent {
                         id: barContent
+                        frameEndInset: frameInsets.contentEndInset
                         Component.onCompleted: GlobalStates.registerBar(barContent, barLoader.modelData, true)
                         Component.onDestruction: GlobalStates.unregisterBar(barContent)
                         

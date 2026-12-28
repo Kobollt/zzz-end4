@@ -21,6 +21,10 @@ Item {
     width: 1920
     height: 1080
     focus: true
+    // Scale by the greeter's actual logical viewport, not by an assumed
+    // 1920x1080 framebuffer. Qt takes care of the device-pixel ratio.
+    readonly property real controlScale: Math.min(1.8, Math.max(0.85, Math.min(width / 1920, height / 1080)))
+    function dp(value) { return Math.max(1, Math.round(value * controlScale)) }
 
     Core.Settings {
         id: loginOptions
@@ -74,6 +78,22 @@ Item {
 
     property int currentUserIndex: (typeof userModel !== "undefined" && userModel.lastIndex >= 0) ? userModel.lastIndex : 0
     property int currentSessionIndex: (typeof sessionModel !== "undefined" && sessionModel.lastIndex >= 0) ? sessionModel.lastIndex : 0
+    property int sessionRevision: 0
+
+    function sessionCount() {
+        // Reading the revision keeps bindings fresh when SDDM resets its
+        // QAbstractListModel after a .desktop file changes.
+        const revision = root.sessionRevision
+        return typeof sessionModel !== "undefined" ? sessionModel.rowCount() : 0
+    }
+
+    function refreshSessions() {
+        root.sessionRevision += 1
+        const count = root.sessionCount()
+        if (count === 0) root.currentSessionIndex = 0
+        else if (root.currentSessionIndex >= count || root.currentSessionIndex < 0)
+            root.currentSessionIndex = Math.max(0, Math.min(count - 1, sessionModel.lastIndex))
+    }
     property date currentTime: new Date()
     property alias password: passwordBox
 
@@ -92,6 +112,10 @@ Item {
             if (sessionModel.lastIndex >= 0)
                 root.currentSessionIndex = sessionModel.lastIndex
         }
+        function onModelReset() { root.refreshSessions() }
+        function onDataChanged() { root.refreshSessions() }
+        function onRowsInserted() { root.refreshSessions() }
+        function onRowsRemoved() { root.refreshSessions() }
     }
 
     function getCurrentUserName() {
@@ -110,10 +134,13 @@ Item {
     }
 
     function getCurrentSessionName() {
-        if (typeof sessionModel !== "undefined" && root.currentSessionIndex >= 0
-            && root.currentSessionIndex < sessionModel.rowCount()) {
-            var idx = sessionModel.index(root.currentSessionIndex, 0)
-            return sessionModel.data(idx, Qt.UserRole + 1) || sessionModel.data(idx, Qt.DisplayRole) || root.accessLabels.session
+        if (root.currentSessionIndex >= 0 && root.currentSessionIndex < root.sessionCount()) {
+            const idx = sessionModel.index(root.currentSessionIndex, 0)
+            // SDDM SessionModel::DirectoryRole is UserRole+1. NameRole
+            // (the localized .desktop display name) is UserRole+4.
+            const name = sessionModel.data(idx, Qt.UserRole + 4)
+            if (typeof name === "string" && name.trim() !== "")
+                return name
         }
         return root.accessLabels.session
     }
@@ -262,11 +289,12 @@ Item {
         accent: root.accent
         languageCode: root.languageCode
         intro: root.showIntro
+        uiScale: root.controlScale
         showLanguage: !intro
         showSession: true
         sessionName: root.getCurrentSessionName()
         sessionOpen: root.wmMenuOpen
-        sessionEnabled: !root.tvTransition && typeof sessionModel !== "undefined" && sessionModel.rowCount() > 0
+        sessionEnabled: !root.tvTransition && root.sessionCount() > 0
         onChooseSession: {
             inactivityTimer.restart()
             root.wmMenuOpen = !root.wmMenuOpen
@@ -351,15 +379,19 @@ Item {
 
 
         Text {
+            objectName: "sddmTapToPlay"
             anchors {
                 horizontalCenter: parent.horizontalCenter
                 bottom: usernameContainer.top
-                bottomMargin: 34
+                bottomMargin: root.dp(34)
             }
+            width: Math.min(implicitWidth, Math.max(0, parent.width - root.dp(24)))
+            horizontalAlignment: Text.AlignHCenter
+            elide: Text.ElideRight
             visible: !root.userMenuOpen
             text: root.accessLabels.tap
             color: "#EEEEEE"
-            font { family: "Sans"; pixelSize: 31; weight: Font.Black; italic: true }
+            font { family: "Sans"; pixelSize: root.dp(34); weight: Font.Black; italic: true }
             style: Text.Outline
             styleColor: "#B0000000"
             SequentialAnimation on opacity {
@@ -375,10 +407,10 @@ Item {
             anchors {
                 horizontalCenter: parent.horizontalCenter
                 bottom: parent.bottom
-                bottomMargin: sessionBar.height + 22
+                bottomMargin: sessionBar.height + root.dp(22)
             }
-            width: Math.min(parent.width - 24, usernameLabel.implicitWidth + 82)
-            height: usernameRow.implicitHeight + 18
+            width: Math.min(parent.width - root.dp(24), Math.max(root.dp(144), usernameLabel.implicitWidth + root.dp(96)))
+            height: Math.max(root.dp(48), usernameRow.implicitHeight + root.dp(20))
 
             MouseArea {
                 anchors.fill: parent
@@ -399,25 +431,26 @@ Item {
             Row {
                 id: usernameRow
                 anchors.centerIn: parent
-                spacing: 9
-                Avatar {
-                    width: 18
-                    height: 18
+                spacing: root.dp(10)
+                Text {
                     anchors.verticalCenter: parent.verticalCenter
+                    text: "account_circle"
+                    font { family: "Material Symbols Rounded"; pixelSize: root.dp(24) }
+                    color: "#E8E8E8"
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     id: usernameLabel
                     text: root.getCurrentUserName()
-                    width: Math.min(implicitWidth, Math.max(20, usernameContainer.width - 82))
+                    width: Math.min(implicitWidth, Math.max(root.dp(20), usernameContainer.width - root.dp(96)))
                     elide: Text.ElideRight
                     color: "#E8E8E8"
-                    font { family: "Sans"; pixelSize: 18; weight: Font.Medium }
+                    font { family: "Sans"; pixelSize: root.dp(20); weight: Font.Medium }
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.userMenuOpen ? "▲" : "▼"
-                    font.pixelSize: 12
+                    font.pixelSize: root.dp(13)
                     color: "#BFC4C8"
                 }
             }
@@ -427,12 +460,12 @@ Item {
             id: userMenu
             objectName: "sddmUserMenu"
             visible: root.userMenuOpen
-            width: Math.min(250, parent.width - 24)
-            height: Math.max(0, Math.min(300, 50 * userModel.rowCount() + 16, usernameContainer.y - 22))
+            width: Math.min(root.dp(300), parent.width - root.dp(24))
+            height: Math.max(0, Math.min(root.dp(300), root.dp(50) * userModel.rowCount() + root.dp(16), usernameContainer.y - root.dp(22)))
             anchors {
                 horizontalCenter: usernameContainer.horizontalCenter
                 bottom: usernameContainer.top
-                bottomMargin: 10
+                bottomMargin: root.dp(10)
             }
             z: 50
             opacity: root.userMenuOpen ? 1 : 0
@@ -443,24 +476,24 @@ Item {
             }
             Rectangle {
                 anchors.fill: parent
-                radius: 14
+                radius: root.dp(14)
                 color: "#E61A1C20"
                 border { width: 1; color: "#45FFFFFF" }
                 ListView {
                     id: userList
                     anchors.fill: parent
-                    anchors.margins: 8
+                    anchors.margins: root.dp(8)
                     clip: true
-                    spacing: 2
+                    spacing: root.dp(2)
                     model: userModel
                     currentIndex: root.currentUserIndex
                     delegate: Item {
                             objectName: "sddmUserChoice" + index
                             width: userList.width
-                            height: 48
+                            height: root.dp(48)
                             Rectangle {
                                 anchors.fill: parent
-                                radius: 9
+                                radius: root.dp(9)
                                 color: userMa.containsMouse ? "#30FFFFFF" : index === root.currentUserIndex ? "#16ffffff" : "transparent"
                                 MouseArea {
                                     id: userMa
@@ -476,14 +509,15 @@ Item {
                                 Row {
                                     anchors {
                                         left: parent.left
-                                        leftMargin: 12
+                                        leftMargin: root.dp(12)
                                         verticalCenter: parent.verticalCenter
                                     }
-                                    spacing: 10
-                                    Avatar {
-                                        width: 16
-                                        height: 16
+                                    spacing: root.dp(10)
+                                    Text {
                                         anchors.verticalCenter: parent.verticalCenter
+                                        text: "account_circle"
+                                        font { family: "Material Symbols Rounded"; pixelSize: root.dp(20) }
+                                        color: "#E8E8E8"
                                     }
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
@@ -491,8 +525,8 @@ Item {
                                             ? model.realName
                                             : model.name
                                         color: "#E5E5E5"
-                                        font.pixelSize: 15
-                                        width: Math.max(20, userList.width - 50)
+                                        font.pixelSize: root.dp(15)
+                                        width: Math.max(root.dp(20), userList.width - root.dp(56))
                                         elide: Text.ElideRight
                                     }
                                 }
@@ -510,32 +544,32 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: sessionBar.edgeMargin
         anchors.bottom: sessionBar.top
-        anchors.bottomMargin: 10
-        width: Math.min(260, parent.width - 2 * sessionBar.edgeMargin)
-        height: Math.max(0, Math.min(280, 46 * sessionModel.rowCount() + 16, sessionBar.y - 22))
+        anchors.bottomMargin: root.dp(10)
+        width: Math.min(root.dp(350), parent.width - 2 * sessionBar.edgeMargin)
+        height: Math.max(0, Math.min(root.dp(280), root.dp(46) * root.sessionCount() + root.dp(16), sessionBar.y - root.dp(22)))
         z: 110
         Rectangle {
             anchors.fill: parent
-            radius: 14
+            radius: root.dp(14)
             color: "#f21a1c20"
             border { width: 1; color: "#45ffffff" }
         }
         ListView {
             id: sessionList
             anchors.fill: parent
-            anchors.margins: 8
+            anchors.margins: root.dp(8)
             clip: true
-            spacing: 2
+            spacing: root.dp(2)
             model: sessionModel
             currentIndex: root.currentSessionIndex
             delegate: Item {
                 objectName: "sddmSessionChoice" + index
                 width: sessionList.width
-                height: 44
+                height: root.dp(44)
                 Rectangle {
                     anchors.fill: parent
-                    radius: 9
-                    color: sessionMa.containsMouse ? "#30ffffff" : "transparent"
+                    radius: root.dp(9)
+                    color: sessionMa.containsMouse ? "#30ffffff" : index === root.currentSessionIndex ? "#16ffffff" : "transparent"
                 }
                 MouseArea {
                     id: sessionMa
@@ -551,21 +585,29 @@ Item {
                 }
                 Row {
                     anchors.left: parent.left
-                    anchors.leftMargin: 12
+                    anchors.leftMargin: root.dp(12)
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: 10
+                    spacing: root.dp(10)
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         text: index === root.currentSessionIndex ? "●" : "○"
+                        font.pixelSize: root.dp(15)
                         color: index === root.currentSessionIndex ? root.accent : "#e5e5e5"
                     }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
+                        id: sessionNameLabel
+                        objectName: "sddmSessionChoiceLabel" + index
                         text: model.name
                         color: "#e5e5e5"
-                        font.pixelSize: 14
-                        width: Math.max(20, sessionList.width - 48)
+                        font.pixelSize: root.dp(15)
+                        width: Math.max(root.dp(20), sessionList.width - root.dp(48))
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
                         elide: Text.ElideRight
+                        ToolTip.visible: sessionMa.containsMouse && truncated
+                        ToolTip.text: text
+                        ToolTip.delay: 450
                     }
                 }
             }

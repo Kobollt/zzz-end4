@@ -14,6 +14,7 @@ Item {
     implicitHeight: Appearance.sizes.barHeight
     width: parent.width
     readonly property real barPadding: 0
+    property real frameEndInset: 0
     readonly property bool isMaterial: Config.options.bar.cornerStyle === 3
     readonly property real centerPillX: centerPill.x
     readonly property real centerPillWidth: centerPill.width
@@ -110,6 +111,8 @@ Item {
         id: contentContainer
         anchors.fill: barBackground
         anchors.margins: root.barPadding
+        anchors.leftMargin: root.barPadding + root.frameEndInset
+        anchors.rightMargin: root.barPadding + root.frameEndInset
 
         // Left
         Item {

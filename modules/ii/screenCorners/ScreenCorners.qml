@@ -24,7 +24,10 @@ Scope {
         property var screen: QsWindow.window?.screen
         property var brightnessMonitor: Brightness.getMonitorForScreen(screen)
         property bool fullscreen
-        visible: (Config.options.appearance.fakeScreenRounding === 1 || (Config.options.appearance.fakeScreenRounding === 2 && !fullscreen))
+        readonly property bool roundingVisible: Config.options.appearance.fakeScreenRounding === 1 || (Config.options.appearance.fakeScreenRounding === 2 && !fullscreen)
+        // Screen rounding and corner gestures are independent settings. Keep
+        // the input surface mounted even with the decorative contour disabled.
+        visible: roundingVisible || sidebarCornerOpenInteractionLoader.active
         property var corner
 
         exclusionMode: ExclusionMode.Ignore
@@ -53,8 +56,8 @@ Scope {
             id: cornerWidget
             anchors.fill: parent
             // Keep the corner gestures while the frame owns the visible contour.
-            color: Config.options.bar.cornerStyle === 4 && GlobalStates.effectiveBarOpen
-                && (!Config.options.bar.screenList?.length || Config.options.bar.screenList.includes(cornerPanelWindow.screen?.name))
+            color: !cornerPanelWindow.roundingVisible || (Config.options.bar.cornerStyle === 4 && GlobalStates.effectiveBarOpen
+                && (!Config.options.bar.screenList?.length || Config.options.bar.screenList.includes(cornerPanelWindow.screen?.name)))
                 ? "transparent" : "#000000"
             corner: cornerPanelWindow.corner
             rightVisualMargin: (Config.options.interactions.deadPixelWorkaround.enable && cornerPanelWindow.anchors.right) * 1
@@ -78,26 +81,15 @@ Scope {
                     right: (cornerWidget.isTopRight || cornerWidget.isBottomRight) ? parent.right : undefined
                 }
 
-                sourceComponent: FocusedScrollMouseArea {
-                    id: mouseArea
+                sourceComponent: ScreenCornerTrigger {
                     implicitWidth: Config.options.sidebar.cornerOpen.cornerRegionWidth
                     implicitHeight: Config.options.sidebar.cornerOpen.cornerRegionHeight
-                    hoverEnabled: true
-                    onPositionChanged: {
-                        if (!Config.options.sidebar.cornerOpen.clicklessCornerEnd) return;
-                        const verticalOffset = Config.options.sidebar.cornerOpen.clicklessCornerVerticalOffset;
-                        const correctX = (cornerWidget.isRight && mouseArea.mouseX >= mouseArea.width - 2) || (cornerWidget.isLeft && mouseArea.mouseX <= 2);
-                        const correctY = (cornerWidget.isTop && mouseArea.mouseY > verticalOffset || cornerWidget.isBottom && mouseArea.mouseY < mouseArea.height - verticalOffset);
-                        if (correctX && correctY)
-                            screenCorners.actionForCorner[cornerPanelWindow.corner]();
-                    }
-                    onEntered: {
-                        if (Config.options.sidebar.cornerOpen.clickless)
-                            screenCorners.actionForCorner[cornerPanelWindow.corner]();
-                    }
-                    onPressed: {
-                        screenCorners.actionForCorner[cornerPanelWindow.corner]();
-                    }
+                    hoverToTrigger: Config.options.sidebar.cornerOpen.clickless
+                    absoluteCornerOnly: Config.options.sidebar.cornerOpen.clicklessCornerEnd
+                    verticalOffset: Config.options.sidebar.cornerOpen.clicklessCornerVerticalOffset
+                    topEdge: cornerWidget.isTop
+                    leftEdge: cornerWidget.isLeft
+                    onCornerActivated: screenCorners.actionForCorner[cornerPanelWindow.corner]()
                     onScrollDown: {
                         if (!Config.options.sidebar.cornerOpen.valueScroll)
                             return;

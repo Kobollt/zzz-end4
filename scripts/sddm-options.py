@@ -191,11 +191,21 @@ def for_user(text):
 
 def upgrade_intro():
     """Only replace known stock presentation code, never a custom Main.qml."""
-    main = THEME / 'Main.qml'
     uid = os.getuid()
-    normalized = main.read_text().replace(f'/{uid}/', '/1001/').replace(f'ui-locale-{uid}/', 'ui-locale-1001/')
-    stock = {(PRESENTATION / "before.sha256").read_text().split()[0],
-             "3a4b850501c807a86a278f9b6cb7cc74019ca871401e339e027eb220adef0010"}
+    stock = {}
+    for line in (PRESENTATION / "before.sha256").read_text().splitlines():
+        digest, rel = line.split()
+        stock.setdefault(rel, set()).add(digest)
+    # Reviewed previously shipped revisions, including the portable source at
+    # fbc3471. Main.qml is stored with a device-specific UID in installed themes.
+    stock.setdefault("Main.qml", set()).update({
+        "3a4b850501c807a86a278f9b6cb7cc74019ca871401e339e027eb220adef0010",
+        "186d6e0b7089ebdd7183b1947f03dc7ad3a3b0836c81600fcc4f57e1f234e5d6",
+    })
+    stock.setdefault("SessionBar.qml", set()).add(
+        "3de06ab6e7bda0cf67335b6ddbd39aa3d77ffacfd5445ba99946df9cb7aa8ef6")
+    stock.setdefault("AccessStrings.js", set()).add(
+        "4affbf1abedc9fd93141340f71486ed9a2550a0aec950e4003e134c232ca9d22")
     with tempfile.TemporaryDirectory() as name:
         def update(rel, text):
             draft = Path(name) / rel
@@ -206,8 +216,19 @@ def upgrade_intro():
         if not (THEME / SOFTWARE_INTRO).is_file():
             subprocess.run(['sudo', '/usr/bin/install', '-m', '0644', '--',
                             str(INTRO.with_suffix('.webp')), str(THEME / SOFTWARE_INTRO)], check=True)
-        if hashlib.sha256(normalized.encode()).hexdigest() in stock:
-            update(Path('Main.qml'), for_user((PRESENTATION / 'Main.qml').read_text()))
+        for rel in ("Main.qml", "SessionBar.qml", "AccessStrings.js"):
+            target = THEME / rel
+            if target.is_symlink() or not target.is_file():
+                continue
+            original = target.read_text()
+            normalized = original.replace(f'/{uid}/', '/1001/').replace(f'ui-locale-{uid}/', 'ui-locale-1001/') if rel == "Main.qml" else original
+            revised = for_user((PRESENTATION / rel).read_text())
+            if original == revised:
+                continue
+            if hashlib.sha256(normalized.encode()).hexdigest() in stock[rel]:
+                update(Path(rel), revised)
+            else:
+                print(f"Preserved customized SDDM presentation: {rel}")
         if not (THEME / VIDEO).is_file():
             ini = THEME / INI
             if ini.is_file():

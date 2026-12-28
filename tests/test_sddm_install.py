@@ -1,5 +1,6 @@
 """Run theme installation and Apply in an isolated tree with no real sudo."""
 import json
+import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -94,6 +95,41 @@ class SddmInstall(unittest.TestCase):
         install()
         self.assertEqual(video.read_bytes(), b"custom intro")
         self.assertIn("video=0", ini.read_text())
+
+    def test_upgrade_all_reviewed_presentation_files_and_preserve_custom(self):
+        subprocess.run(["bash", self.bootstrap], env=self.env, check=True)
+        changed = ("Main.qml", "SessionBar.qml", "AccessStrings.js")
+        normalized = "fixture /1001/ ui-locale-1001/"
+        known = {"Main.qml": normalized, "SessionBar.qml": "old session bar", "AccessStrings.js": "old labels"}
+        expected = {}
+        for rel in changed:
+            (self.theme / rel).write_text(
+                known[rel].replace("/1001/", f"/{os.getuid()}/").replace("ui-locale-1001/", f"ui-locale-{os.getuid()}/"))
+            expected[rel] = hashlib.sha256(known[rel].encode()).hexdigest()
+        # Emulate an older reviewed install of all three files. The updater
+        # must compare normalized Main hashes but exact non-user files.
+        (self.bootstrap.parent / "before.sha256").write_text("".join(
+            f"{digest}  {rel}\n" for rel, digest in expected.items()))
+        current_ini = self.theme / "Login.ini"
+        current_ini.write_text("[General]\nvideo=0\nspin=333\n")
+        subprocess.run(["bash", self.bootstrap, "--preserve-selection"], env=self.env, check=True)
+        for rel in changed:
+            self.assertEqual((self.theme / rel).read_text(),
+                             (self.bootstrap.parent / rel).read_text().replace("/1001/", f"/{os.getuid()}/").replace("ui-locale-1001/", f"ui-locale-{os.getuid()}/"))
+            self.assertTrue((self.theme / (rel + ".~1~")).exists())
+        self.assertEqual(current_ini.read_text(), "[General]\nvideo=0\nspin=333\n")
+        # Never overwrite an unexpected local customization or follow a link.
+        custom = self.theme / "SessionBar.qml"
+        custom.write_text("custom dock")
+        labels = self.theme / "AccessStrings.js"
+        labels.unlink()
+        sentinel = self.base / "untouched.js"
+        sentinel.write_text("external sentinel")
+        labels.symlink_to(sentinel)
+        subprocess.run(["bash", self.bootstrap, "--preserve-selection"], env=self.env, check=True)
+        self.assertEqual(custom.read_text(), "custom dock")
+        self.assertEqual(sentinel.read_text(), "external sentinel")
+        self.assertTrue(labels.is_symlink())
 
     def test_update_keeps_selected_sddm_theme(self):
         original = "[Theme]\nCurrent = my-theme\n"
