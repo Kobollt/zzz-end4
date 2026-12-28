@@ -11,7 +11,10 @@ Singleton {
     readonly property string compositor: detectCompositor()
     property QtObject backend: null
 
-    function switchWorkspaceRelative(direction) { backend?.switchWorkspaceRelative(direction) }
+    function switchWorkspaceRelative(direction, output) {
+        if (compositor === "niri") backend?.switchWorkspaceRelative(direction, output)
+        else backend?.switchWorkspaceRelative(direction)
+    }
 
     function detectCompositor() {
         const desktop = (Quickshell.env("XDG_CURRENT_DESKTOP") ?? "").toLowerCase();
@@ -45,6 +48,7 @@ Singleton {
     // Proxies
     readonly property var windowList: backend?.windowList ?? []
     readonly property var workspaces: backend?.workspaces ?? []
+    readonly property var ordinaryWorkspaces: compositor === "niri" ? backend?.ordinaryWorkspaces ?? [] : workspaces
     readonly property var workspaceById: backend?.workspaceById ?? ({})
     readonly property var activeWorkspace: backend?.activeWorkspace ?? null
     readonly property var monitors: backend?.monitors ?? []
@@ -53,6 +57,15 @@ Singleton {
     function focusWindow(id) { backend?.focusWindow(id) }
     function closeWindow(id) { backend?.closeWindow(id) }
     function switchWorkspace(id) { backend?.switchWorkspace(id) }
+    function isInternalNiriWorkspace(ws) { return compositor === "niri" && (backend?.isInternalWorkspace(ws) ?? false) }
+    function focusOrdinaryWorkspace(id) {
+        return compositor === "niri" ? backend?.focusOrdinaryWorkspace(id) ?? false : false
+    }
+    function switchOrdinaryWorkspace(number, output) {
+        if (compositor === "niri") return backend?.switchOrdinaryWorkspace(number, output) ?? false
+        backend?.switchWorkspace(number)
+        return true
+    }
     function moveWindowToWorkspace(id, wsId) { backend?.moveWindowToWorkspace(id, wsId) }
     function monitorFor(screen) { return backend?.monitorFor(screen) ?? null }
     function activeWorkspaceForMonitor(monitorName) { return backend?.activeWorkspaceForMonitor(monitorName) ?? null }

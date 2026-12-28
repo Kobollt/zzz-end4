@@ -4,11 +4,14 @@ import Quickshell.Io
 import qs
 import qs.services
 import qs.modules.common
+import qs.modules.common.models
 import qs.modules.ii.overview as Overview
 import qs.modules.ii.settings as Settings
 
 ShellRoot {
     Overview.Overview { id: overview }
+    WorkspaceModel { id: workspaceModel; screen: ({name: "headless"}) }
+    FileView { id: activeFixture; path: "/tmp/qa/state/active-workspace"; blockLoading: false }
     FloatingWindow {
         id: optionsWindow
         visible: qa.stage >= 6
@@ -44,14 +47,24 @@ ShellRoot {
             try {
                 if (stage===-1) {
                     check(WM.compositor==="niri", "wrong compositor")
+                    check(WM.workspaces.length===6 && WM.ordinaryWorkspaces.length===4, "ordinary projection discarded raw state")
+                    check(WM.workspaceById[900].name==="zzz-term-scratchpad", "raw stash identity lost")
+                    check(workspaceModel._niriRealId(2)===102, "bar visual #2 maps to stash")
+                    check(workspaceModel.biggestWindowForNumber(2)?.class==="firefox", "bar #2 missing ordinary Firefox")
+                    check(workspaceModel._niriRealId(3)===104, "named ordinary workspace misnumbered")
+                    check(!workspaceModel.activateWorkspaceNumber(4), "nonexistent ordinary slot selected an internal workspace")
+                    check(!WM.focusOrdinaryWorkspace(900) && !WM.focusOrdinaryWorkspace(901), "stash focus available from ordinary UI")
                     Config.options.overview.enable=true; Config.options.overview.scale=.18; Config.options.overview.centerIcons=true
                     invoke("workspacesToggle"); next()
                 } else if (stage===0 && elapsed>=600) {
                     check(GlobalStates.overviewOpen && overview.workspacePreviewLoaded, "preview not loaded")
                     const preview=overview.workspacePreview
-                    check(preview.workspaces.length===2, "wrong workspaces: "+JSON.stringify(preview.workspaces))
+                    check(preview.workspaces.length===3, "wrong workspaces: "+JSON.stringify(preview.workspaces))
+                    check(preview.workspaces.map(ws => ws.id).join(",")==="101,102,104", "internal stashes leaked into preview")
+                    check(preview.ordinaryNumber(102)===2 && preview.ordinaryNumber(104)===3, "overview numbers not compacted")
                     check(preview.windowsForWorkspace(101).length===2, "real IPC windows not displayed")
-                    check(preview.windowsForWorkspace(102).length===1, "inactive workspace not displayed")
+                    check(preview.windowsForWorkspace(102).length===1 && preview.windowsForWorkspace(102)[0].appId==="firefox", "inactive ordinary Firefox not displayed")
+                    check(!preview.windowsForWorkspace(900).length && !preview.windowsForWorkspace(901).length, "internal windows exposed")
                     oldWidth=preview.cardWidth
                     Config.options.overview.scale=.30; Config.options.overview.centerIcons=false; next()
                 } else if (stage===1 && elapsed>=350) {
@@ -62,7 +75,7 @@ ShellRoot {
                     check(!GlobalStates.overviewOpen, "workspace activation did not close")
                     actions.reload(); next()
                 } else if (stage===3 && elapsed>=300) {
-                    check(actions.text().includes('focus-workspace 2'), 'internal ID sent instead of index: '+actions.text())
+                    check(actions.text().includes('focus-workspace 3'), 'actual index not used: '+actions.text())
                     invoke("workspacesToggle"); next()
                 } else if (stage===4 && elapsed>=600) {
                     check(overview.workspacePreviewLoaded, "preview failed to reopen")
@@ -94,7 +107,25 @@ ShellRoot {
                     actions.reload(); next()
                 } else if (stage===9 && elapsed>=300) {
                     check(actions.text().includes('focus-window --id 10'), "wrong window IPC ID")
-                    console.log("QA_PASS_NIRI_OVERVIEW",10); Qt.quit()
+                    check(workspaceModel.activateWorkspaceNumber(2), "bar #2 cannot focus ordinary workspace"); next()
+                } else if (stage===10 && elapsed>=300) {
+                    WM.switchWorkspaceRelative("next", "headless"); next()
+                } else if (stage===11 && elapsed>=300) {
+                    check(workspaceModel.activateWorkspaceNumber(3), "named ordinary slot cannot be activated"); next()
+                } else if (stage===12 && elapsed>=300) {
+                    check(WM.switchOrdinaryWorkspace(1,"other-output"), "secondary output workspace unavailable"); next()
+                } else if (stage===13 && elapsed>=350) {
+                    actions.reload(); activeFixture.setText("901"); next()
+                } else if (stage===14 && elapsed>=500) {
+                    if (WM.activeWorkspace?.id!==901) return
+                    check(workspaceModel.specialWorkspaceActive && workspaceModel.specialWorkspaceName==="Minimized", "active stash presented as regular workspace")
+                    check(workspaceModel.activeNumber===2 && workspaceModel._niriRealId(2)===102, "stash hijacked normal #2")
+                    const lines=actions.text().trim().split("\n")
+                    check(lines.filter(a => a==="focus-workspace 3").length===3, "preview, bar, or scroll routed incorrectly: "+lines.join("; "))
+                    check(lines.includes("focus-workspace reading"), "ordinary name not used")
+                    check(lines.includes("focus-monitor other-output") && lines.includes("focus-workspace 1"), "secondary monitor not focused")
+                    check(!lines.some(a => ["focus-workspace 2","focus-workspace 102","focus-workspace 900","focus-workspace 901","focus-workspace zzz-minimized","focus-workspace zzz-term-scratchpad"].includes(a)), "stash or native ID selected via regular UI")
+                    console.log("QA_PASS_NIRI_OVERVIEW",15); Qt.quit()
                 }
             } catch(e) { console.log("QA_FAIL_NIRI_OVERVIEW",stage,e.message); Qt.quit() }
         }

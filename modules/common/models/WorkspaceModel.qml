@@ -19,11 +19,19 @@ NestableObject {
     readonly property Toplevel activeWindow: ToplevelManager.activeToplevel
     readonly property int shownCount: C.Config.options.bar.workspaces.shown
 
+    readonly property var niriOrdinaryWorkspaces: WM.compositor === "niri"
+        ? WM.ordinaryWorkspaces.filter(ws => ws.output === root.monitorName).sort((a,b) => a.idx - b.idx) : []
+    readonly property var activeNiriWorkspace: WM.compositor === "niri"
+        ? WM.workspaces.find(ws => ws.output === root.monitorName && ws.is_active) ?? null : null
+
     readonly property int activeNumber: {
         if (WM.compositor === "hyprland")
             return hyprMonitor?.activeWorkspace?.id ?? 1
-        const ws = WM.workspaces.find(w => w.output === root.monitorName && w.is_active)
-        return ws?.idx ?? 1
+        const index = root.niriOrdinaryWorkspaces.findIndex(ws => ws.id === root.activeNiriWorkspace?.id)
+        if (index >= 0) return index + 1
+        // The active stash has no normal number. Keep the nearest ordinary
+        // group visible without treating the stash as a numbered workspace.
+        return Math.max(1, root.niriOrdinaryWorkspaces.filter(ws => ws.idx < (root.activeNiriWorkspace?.idx ?? 1)).length)
     }
 
     readonly property bool currentWorkspaceNotFake: WM.compositor === "hyprland"
@@ -33,9 +41,12 @@ NestableObject {
 
     readonly property int group: Math.floor((activeNumber - 1) / shownCount)
 
-    readonly property var specialWorkspace: WM.compositor === "hyprland" ? liveMonitorData?.specialWorkspace : null
-    readonly property string specialWorkspaceName: specialWorkspace?.name.replace("special:", "") ?? "special"
-    readonly property bool specialWorkspaceActive: WM.compositor === "hyprland" && specialWorkspaceName !== ""
+    readonly property var specialWorkspace: WM.compositor === "hyprland" ? liveMonitorData?.specialWorkspace
+        : (WM.isInternalNiriWorkspace(root.activeNiriWorkspace) ? root.activeNiriWorkspace : null)
+    readonly property string specialWorkspaceName: WM.compositor === "niri"
+        ? (specialWorkspace?.name === "zzz-minimized" ? "Minimized" : "Scratchpad")
+        : (specialWorkspace?.name.replace("special:", "") ?? "special")
+    readonly property bool specialWorkspaceActive: WM.compositor === "hyprland" ? specialWorkspaceName !== "" : !!specialWorkspace
 
     property list<bool> occupied: []
     property list<var> biggestWindow: occupied.map((_, index) => {
@@ -51,8 +62,11 @@ NestableObject {
     }
 
     function _niriRealId(number) {
-        const ws = WM.workspaces.find(w => w.output === root.monitorName && w.idx === number)
-        return ws?.id ?? null
+        return root.niriOrdinaryWorkspaces[number - 1]?.id ?? null
+    }
+
+    function activateWorkspaceNumber(number) {
+        return WM.switchOrdinaryWorkspace(number, root.monitorName)
     }
 
     function biggestWindowForNumber(number) {
@@ -119,6 +133,7 @@ NestableObject {
         }
     }
 
+    onNiriOrdinaryWorkspacesChanged: updateWorkspaceOccupied()
     onGroupChanged: {
         updateWorkspaceOccupied()
     }

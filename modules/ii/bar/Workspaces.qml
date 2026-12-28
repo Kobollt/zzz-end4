@@ -52,7 +52,7 @@ ButtonMouseArea {
     }
 
     function switchWorkspaceToHovered() {
-        WM.switchWorkspace(wsModel.getWorkspaceIdAt(hoverIndex));
+        wsModel.activateWorkspaceNumber(wsModel.getWorkspaceIdAt(hoverIndex));
     }
     onPressed: mouse => {
         if (mouse.button == Qt.LeftButton)
@@ -62,9 +62,9 @@ ButtonMouseArea {
     }
     onWheel: event => {
         if (event.angleDelta.y < 0)
-            WM.switchWorkspaceRelative("next");
+            WM.switchWorkspaceRelative("next", wsModel.monitorName);
         else if (event.angleDelta.y > 0)
-            WM.switchWorkspaceRelative("prev");
+            WM.switchWorkspaceRelative("prev", wsModel.monitorName);
     }
 
     // Indications
@@ -154,6 +154,7 @@ ButtonMouseArea {
             z: 2
 
             index: root.workspaceIndexInGroup
+            visible: WM.compositor !== "niri" || !wsModel.specialWorkspaceActive
         }
 
         /////////////////// Hover ///////////////////
@@ -190,6 +191,7 @@ ButtonMouseArea {
             colorizationColor: Appearance.colors.colOnPrimary
             sourceColor: Appearance.colors.colOnSecondaryContainer
 
+            visible: activeIndicator.visible
             source: activeIndicator
             maskEnabled: true
             maskSource: numbersGrid

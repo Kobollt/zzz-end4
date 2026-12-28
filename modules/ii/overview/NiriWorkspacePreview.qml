@@ -14,7 +14,7 @@ Item {
     id: root
     required property var screen
     property string outputName: WM.activeWorkspace?.output ?? screen?.name ?? ""
-    readonly property var workspaces: WM.workspaces.filter(w => w.output === outputName).sort((a,b) => a.idx - b.idx)
+    readonly property var workspaces: WM.ordinaryWorkspaces.filter(w => w.output === outputName).sort((a,b) => a.idx - b.idx)
     readonly property real previewScale: Math.max(0.01, Math.min(1, Config.options.overview.scale))
     readonly property bool centerIcons: Config.options.overview.centerIcons
     readonly property real cardWidth: Math.min((screen?.width ?? 1280) - 48, Math.max(148, (screen?.width ?? 1280) * previewScale))
@@ -26,12 +26,17 @@ Item {
     visible: workspaces.length > 0
 
     function windowsForWorkspace(wsId) {
+        if (!root.workspaces.some(ws => ws.id === wsId)) return []
         return WM.windowList.filter(win => win.workspaceId === wsId)
     }
+    function ordinaryNumber(wsId) {
+        return root.workspaces.findIndex(ws => ws.id === wsId) + 1
+    }
     function activateWorkspace(ws) {
-        // Niri IPC takes a per-output index or name, NOT an internal numeric id.
-        WM.switchWorkspace(ws.name || ws.idx)
-        GlobalStates.overviewOpen = false
+        // Resolve the stable workspace id against the latest IPC snapshot.
+        // The compositor receives its actual name/per-output index, never a
+        // compact display number or the id itself.
+        if (WM.focusOrdinaryWorkspace(ws.id)) GlobalStates.overviewOpen = false
     }
     function activateWindow(win) {
         WM.focusWindow(win.id)
@@ -86,7 +91,7 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     Text {
-                        text: card.modelData.name || String(card.modelData.idx)
+                        text: card.modelData.name || String(root.ordinaryNumber(card.modelData.id))
                         textFormat: Text.PlainText
                         Layout.fillWidth: true
                         elide: Text.ElideRight
@@ -105,7 +110,7 @@ Item {
                     Text {
                         anchors.centerIn: parent
                         visible: !card.windows.length
-                        text: card.modelData.idx
+                        text: root.ordinaryNumber(card.modelData.id)
                         color: "#60ffffff"
                         font { family: ZzzStyle.display; pixelSize: Math.min(parent.height * 0.65, 60); italic: true; weight: Font.Black }
                     }

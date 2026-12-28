@@ -7,15 +7,58 @@ Scope {
     id: root
     property var windowList: []
     property bool windowsReady: false
+    // Keep the full native workspace list for compositor state and hidden
+    // scratchpad/minimize workflows. The bar and preview use ordinaryWorkspaces.
     property var workspaces: []
+    readonly property var ordinaryWorkspaces: workspaces.filter(ws => !root.isInternalWorkspace(ws))
     property var workspaceById: ({})
     property var activeWorkspace: null
     property var monitors: []
     property var focusedMonitor: null
 
-    function switchWorkspaceRelative(direction) {
-        actionProc.command = ["niri", "msg", "action", direction === "next" ? "focus-workspace-down" : "focus-workspace-up"];
-        actionProc.running = true;
+    function isInternalWorkspace(ws) {
+        return ws?.name === "zzz-term-scratchpad" || ws?.name === "zzz-minimized"
+    }
+
+    function ordinaryWorkspacesForMonitor(output) {
+        return root.ordinaryWorkspaces.filter(ws => ws.output === output).sort((a, b) => a.idx - b.idx)
+    }
+
+    function focusOrdinaryWorkspace(id) {
+        const ws = root.ordinaryWorkspaces.find(item => item.id === id)
+        if (!ws) return false
+        // The native API accepts a workspace name or a per-output index, not
+        // its globally unique numeric id. Use the actual IPC reference.
+        const reference = String(ws.name || ws.idx)
+        if (ws.output && root.activeWorkspace?.output !== ws.output) {
+            // Focus the target output first; indices are local to it.
+            actionProc.command = ["bash", "-c", 'niri msg action focus-monitor "$1" && niri msg action focus-workspace "$2"', "_", ws.output, reference]
+        } else {
+            actionProc.command = ["niri", "msg", "action", "focus-workspace", reference]
+        }
+        actionProc.running = true
+        return true
+    }
+
+    function switchOrdinaryWorkspace(number, output) {
+        const ws = root.ordinaryWorkspacesForMonitor(output)[number - 1]
+        return ws ? root.focusOrdinaryWorkspace(ws.id) : false
+    }
+
+    function switchWorkspaceRelative(direction, output) {
+        const targetOutput = output || root.activeWorkspace?.output
+        const active = root.workspaces.find(ws => ws.output === targetOutput && ws.is_active)
+        const ordinary = root.ordinaryWorkspacesForMonitor(targetOutput)
+        if (!ordinary.length) return
+        if (!active) {
+            root.focusOrdinaryWorkspace(ordinary[0].id)
+            return
+        }
+        const next = direction === "next" ? ordinary.find(ws => ws.idx > active.idx)
+            : ordinary.slice().reverse().find(ws => ws.idx < active.idx)
+        const target = next || (root.isInternalWorkspace(active)
+            ? (direction === "next" ? ordinary[ordinary.length - 1] : ordinary[0]) : null)
+        if (target) root.focusOrdinaryWorkspace(target.id)
     }
 
     function normalizeWindow(w) {
