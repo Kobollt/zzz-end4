@@ -1,0 +1,138 @@
+/* ZZZ Firefox chrome: PC-inspired rounded tabs and JetBrains address line.
+ * Do not hide security indicators, browser menu, tab controls, or commands. */
+@-moz-document url("chrome://browser/content/browser.xhtml") {
+  :root {
+    --toolbox-background-color: var(--zzz-surface) !important;
+    --toolbox-background-color-inactive: var(--zzz-surface) !important;
+    --toolbox-textcolor: var(--zzz-on-surface) !important;
+    --toolbar-bgcolor: var(--zzz-surface) !important;
+    --toolbar-color: var(--zzz-on-surface) !important;
+    --toolbar-field-background-color: var(--zzz-low) !important;
+    --toolbar-field-color: var(--zzz-on-surface) !important;
+    --toolbar-field-text-color: var(--zzz-on-surface) !important;
+    --toolbar-field-text-color-focus: var(--zzz-on-surface) !important;
+    --urlbar-background-color: var(--zzz-low) !important;
+    --urlbar-background-color-focus: var(--zzz-high) !important;
+    --toolbar-field-focus-background-color: var(--zzz-high) !important;
+    --toolbar-field-focus-color: var(--zzz-on-surface) !important;
+    --toolbar-field-focus-border-color: var(--zzz-primary) !important;
+    --lwt-toolbarbutton-icon-fill: var(--zzz-on-surface) !important;
+    --toolbarbutton-icon-fill: var(--zzz-on-surface) !important;
+    --toolbarbutton-hover-background: var(--zzz-high) !important;
+    --toolbarbutton-active-background: var(--zzz-secondary-container) !important;
+    --tab-background-color: transparent !important;
+    --tab-background-color-hover: var(--zzz-high) !important;
+    --tab-background-color-selected: var(--zzz-secondary-container) !important;
+    --tab-selected-textcolor: var(--zzz-on-secondary-container) !important;
+    --tab-text-color: var(--zzz-on-surface) !important;
+    --tab-text-color-selected: var(--zzz-on-secondary-container) !important;
+    --tab-selected-outline-color: transparent !important;
+    --tab-selected-shadow: none !important;
+    --tab-border-radius: 8px !important;
+    --tab-min-height: 34px !important;
+    --tab-margin-block: 4px !important;
+    --tab-margin-inline: 3px !important;
+    --arrowpanel-background: var(--zzz-container) !important;
+    --arrowpanel-color: var(--zzz-on-surface) !important;
+    --arrowpanel-border-color: var(--zzz-outline-variant) !important;
+    --arrowpanel-border-radius: 11px !important;
+    --arrowpanel-menuitem-padding: 7px 10px !important;
+    --panel-disabled-color: var(--zzz-muted) !important;
+    --panel-separator-color: var(--zzz-outline-variant) !important;
+    --autocomplete-popup-background: var(--zzz-container) !important;
+    --urlbar-box-bgcolor: var(--zzz-high) !important;
+    --urlbar-box-text-color: var(--zzz-on-surface) !important;
+    --urlbar-separator-color: var(--zzz-outline-variant) !important;
+    --urlbarView-highlight-background: var(--zzz-secondary-container) !important;
+    --urlbarView-highlight-color: var(--zzz-on-secondary-container) !important;
+    --urlbarView-url-color: var(--zzz-primary) !important;
+    font-family: "Inter", "Noto Sans", sans-serif !important;
+  }
+  /* Keep the native tab strip and its overflow scrolling. Native grouping,
+     pinned tabs, audio buttons and full-screen video controls stay intact. */
+  #tabbrowser-tabs[orient="horizontal"] {
+    --tab-min-width: 72px !important;
+    --tab-max-width: 195px !important;
+  }
+  #tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:not([pinned]) .tab-label {
+    font-size: 13px !important;
+    font-family: "Inter", "Noto Sans", sans-serif !important;
+    font-weight: 550 !important;
+    color: var(--zzz-on-surface) !important;
+  }
+  #tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab[selected] .tab-label { font-weight: 700 !important; color: var(--zzz-on-secondary-container) !important; }
+  #tabbrowser-tabs[orient="horizontal"] .tab-background[selected],
+  #tabbrowser-tabs[orient="horizontal"] .tab-background[multiselected] {
+    background: var(--zzz-secondary-container) !important;
+    box-shadow: none !important;
+  }
+  #navigator-toolbox, #nav-bar, #TabsToolbar, #PersonalToolbar {
+    background-color: var(--zzz-surface) !important;
+    background-image: none !important;
+    border-color: transparent !important;
+  }
+  #nav-bar { padding: 2px 6px 5px !important; }
+  #nav-bar toolbarbutton > .toolbarbutton-icon,
+  #nav-bar toolbarbutton > .toolbarbutton-badge-stack { border-radius: 7px !important; }
+  #urlbar-background {
+    border-radius: 9px !important;
+    box-shadow: none !important;
+    border: 1px solid var(--zzz-outline-variant) !important;
+  }
+  #urlbar[focused] #urlbar-background { border-color: var(--zzz-primary) !important; }
+  #urlbar-input {
+    font: 600 13px "JetBrainsMono Nerd Font", "JetBrains Mono", monospace !important;
+    text-align: center !important;
+    color: var(--zzz-on-surface) !important;
+  }
+  #urlbar-results { font-family: "Inter", "Noto Sans", sans-serif !important; font-size: 13px !important; }
+  .urlbarView-url { color: var(--zzz-primary) !important; }
+  #sidebar-box { --sidebar-background-color: var(--zzz-container) !important; --sidebar-text-color: var(--zzz-on-surface) !important; }
+  /* Firefox on Linux styles menupopup natively unless explicitly opted out.
+     Scope this to browser chrome and leave nested/dynamic commands intact. */
+  menupopup {
+    appearance: none !important;
+    --panel-background-color: var(--zzz-container) !important;
+    --panel-text-color: var(--zzz-on-surface) !important;
+    --panel-border-color: var(--zzz-outline-variant) !important;
+    --panel-border-radius: 11px !important;
+    --panel-padding: 5px !important;
+    --panel-separator-color: color-mix(in srgb, var(--zzz-outline-variant) 72%, transparent) !important;
+    --menuitem-border-radius: 6px !important;
+    color: var(--zzz-on-surface) !important;
+    font: 500 13px "Inter", "Noto Sans", sans-serif !important;
+  }
+  menupopup > menu:not([hidden]), menupopup > menuitem:not([hidden]) {
+    min-height: 29px !important;
+    padding: 5px 10px !important;
+    margin-inline: 4px !important;
+    border-radius: 6px !important;
+    color: var(--zzz-on-surface) !important;
+  }
+  menupopup > :is(menu,menuitem)[disabled] { opacity: .48 !important; }
+  menupopup > :is(menu,menuitem)[_moz-menuactive]:not([disabled]) {
+    color: var(--zzz-on-secondary-container) !important;
+    background-color: var(--zzz-secondary-container) !important;
+  }
+  menupopup > menuseparator {
+    appearance: none !important;
+    border: 0 !important;
+    padding: 0 !important;
+    margin: 3px 11px !important;
+  }
+  /* Retain meaningful navigation/edit/media/close groups; omit separators
+     between adjacent related commands, not the commands themselves. */
+  #contentAreaContextMenu > :is(#context-sep-copylink, #context-sep-sendlinktodevice,
+    #context-sep-selectall, #context-sep-highlights, #context-sep-screenshots,
+    #context-sep-sharing, #context-media-sep-video-commands),
+  #tabContextMenu > :is(#context_aiSeparator, #context_tabToolsSeparator,
+    #context_shareSelectedTabsSeparator, #context_sendTabToDeviceSeparator) {
+    display: none !important;
+  }
+  menupopup > menuseparator::before { border-top-color: var(--panel-separator-color) !important; }
+  #contentAreaContextMenu > menugroup#context-navigation { padding: 2px 4px !important; }
+  #contentAreaContextMenu > menugroup#context-navigation > menuitem { border-radius: 6px !important; }
+  @media (prefers-reduced-motion: no-preference) {
+    #nav-bar .toolbarbutton-1 > .toolbarbutton-icon { transition: background-color 100ms ease-out !important; }
+  }
+}

@@ -1,0 +1,12 @@
+/* Only Firefox-owned start/blank pages. No website CSS or forced page colors. */
+@-moz-document url("about:blank"), url("about:newtab"), url("about:home") {
+  :root {
+    --newtab-background-color: var(--zzz-surface) !important;
+    --newtab-background-color-secondary: var(--zzz-container) !important;
+    --newtab-text-primary-color: var(--zzz-on-surface) !important;
+    --newtab-primary-action-background: var(--zzz-primary) !important;
+    --newtab-primary-action-color: var(--zzz-on-primary) !important;
+    --newtab-focus-border: var(--zzz-primary) !important;
+  }
+  html, body { background-color: var(--zzz-surface) !important; color: var(--zzz-on-surface) !important; }
+}

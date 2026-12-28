@@ -93,3 +93,6 @@ else
 fi
 
 # apply_qt & # Qt theming is already handled by kde-material-colors
+
+# Update the optional Firefox palette; the user styles are loaded on next browser start.
+python3 "$SCRIPT_DIR/../firefox/palette.py" --installed-only || printf "Firefox palette update skipped\n" >&2

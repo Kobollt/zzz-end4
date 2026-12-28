@@ -1,0 +1,71 @@
+import json, socket, time, sys
+from pathlib import Path
+
+def connect():
+    for _ in range(120):
+        try: return socket.create_connection(('127.0.0.1', 2828), 0.3)
+        except OSError: time.sleep(.2)
+    raise RuntimeError('Firefox Marionette not reachable')
+
+s=connect(); s.settimeout(15); f=s.makefile('rb'); i=0
+
+def recv():
+    n=b''
+    while True:
+        c=f.read(1)
+        if c==b':': break
+        if not c: raise RuntimeError('Marionette closed')
+        n+=c
+    return json.loads(f.read(int(n)))
+
+def call(method, params=None):
+    global i
+    i+=1
+    p=json.dumps([0,i,method,params or {}]).encode();s.sendall(str(len(p)).encode()+b':'+p)
+    r=recv()
+    if r[2]: raise RuntimeError(str(r[2]))
+    return r[3]
+
+def js(source):
+    r=call('WebDriver:ExecuteScript',{'script':source,'args':[],'newSandbox':True,'sandbox':'default','line':0,'filename':'qa.js'})
+    return r.get('value', r)
+
+print(recv());call('WebDriver:NewSession',{'capabilities':{'alwaysMatch':{'acceptInsecureCerts':False}}});call('Marionette:SetContext',{'value':'chrome'})
+print('chrome ready')
+for _ in range(30):
+    d=js('''return {tabs:document.getElementById('tabbrowser-tabs')?.getBoundingClientRect().height, css:getComputedStyle(document.documentElement).getPropertyValue('--zzz-surface').trim(),url:getComputedStyle(document.getElementById('urlbar-input')).fontFamily};''')
+    if d['tabs'] and d['css']: break
+    time.sleep(.3)
+print('base',d);assert d['tabs']>20 and d['css']=='#131412' and 'JetBrains' in d['url'],d
+# Real tab strip with a large local collection: each tab persists and native scroll can expose it.
+d=js('''for(let i=0;i<20;i++) gBrowser.addTab('about:blank',{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()}); gBrowser.selectedTab=gBrowser.tabs[gBrowser.tabs.length-1]; return {count:gBrowser.tabs.length,pref:Services.prefs.getBoolPref('browser.fullscreen.autohide'),vertical:Services.prefs.getBoolPref('sidebar.verticalTabs'),hidden:[...gBrowser.tabs].filter(t=>t.hidden).length};''')
+assert d['count']>=20 and not d['pref'] and not d['vertical'] and not d['hidden'],d;print('tabs',d)
+time.sleep(1)
+js("gBrowser.selectedTab=gBrowser.addTab('http://127.0.0.1:8888/',{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()});return true;");time.sleep(1)
+d=js('''let tab=gBrowser.selectedTab;let bg=tab.querySelector('.tab-background');return {background:getComputedStyle(bg).backgroundColor,width:tab.getBoundingClientRect().width, menu:getComputedStyle(document.getElementById('PanelUI-button')).display, security:getComputedStyle(document.getElementById('tracking-protection-icon-container')).display, label:getComputedStyle(tab.querySelector('.tab-label')).color, url:getComputedStyle(document.getElementById('urlbar-input')).color};'''); print('selected',d);assert d['width']>=70 and d['menu']!='none' and d['label']=='rgb(222, 229, 216)' and d['url']=='rgb(228, 226, 223)',d
+# Open actual native menu and inspect styling plus meaningful retained menu items.
+coords=js("let r=gBrowser.selectedTab.getBoundingClientRect();return [Math.floor(r.x+r.width/2),Math.floor(r.y+r.height/2)]")
+call('WebDriver:PerformActions',{'actions':[{'type':'pointer','id':'mouse','parameters':{'pointerType':'mouse'},'actions':[{'type':'pointerMove','duration':0,'x':coords[0],'y':coords[1],'origin':'viewport'},{'type':'pointerDown','button':2},{'type':'pointerUp','button':2}]}]})
+time.sleep(1.3)
+d=js('''let p=document.getElementById('tabContextMenu'), sep=document.getElementById('context_aiSeparator'), close=document.getElementById('context_closeTab');return {state:p.state,sep:getComputedStyle(sep).display,close:getComputedStyle(close).display,menu:getComputedStyle(p).fontFamily,color:getComputedStyle(p).color,width:p.getBoundingClientRect().width, background:getComputedStyle(p).getPropertyValue('--panel-background-color').trim(), itemColor:getComputedStyle(close).color, closeLabel:close.getAttribute('label')};''');print('menu',d); print('menu rows',js('''return [...document.getElementById('tabContextMenu').children].filter(e=>getComputedStyle(e).display!=='none').map(e=>({id:e.id,label:e.getAttribute('label'),child:e.querySelector('label')?.textContent, color:e.querySelector('label')?getComputedStyle(e.querySelector('label')).color:null,display:e.querySelector('label')?getComputedStyle(e.querySelector('label')).display:null}));'''));assert d['state']=='open' and d['sep']=='none' and d['close']!='none' and 'Inter' in d['menu'] and d['width']>180 and d['background']=='#1f201e' and d['itemColor']=='rgb(228, 226, 223)' and d['closeLabel'],d
+Path('/tmp/qa/menu-ready').touch()
+for _ in range(25):
+    if Path('/tmp/qa/menu-shot').exists():break
+    time.sleep(.2)
+js("document.getElementById('tabContextMenu').hidePopup();return true;")
+Path('/tmp/qa/tabs-ready').touch()
+for _ in range(25):
+    if Path('/tmp/qa/tabs-shot').exists():break
+    time.sleep(.2)
+# Browser fullscreen (not DOM video fullscreen) must keep chrome at the top.
+js("window.fullScreen=true;return true;");time.sleep(.8)
+d=js("let r=document.getElementById('TabsToolbar').getBoundingClientRect();return {full:window.fullScreen,y:r.y,height:r.height,collapsed:document.getElementById('TabsToolbar').collapsed};")
+print('fullscreen',d);assert d['full'] and d['height']>=30 and d['y']>=-2 and not d['collapsed'],d
+js("window.fullScreen=false;return true;");time.sleep(.7)
+# A second native right-click on the synthetic web page and actual edit actions.
+call('Marionette:SetContext',{'value':'content'})
+call('WebDriver:PerformActions',{'actions':[{'type':'pointer','id':'mouse','parameters':{'pointerType':'mouse'},'actions':[{'type':'pointerMove','duration':0,'x':180,'y':100,'origin':'viewport'},{'type':'pointerDown','button':2},{'type':'pointerUp','button':2}]}]})
+call('Marionette:SetContext',{'value':'chrome'});time.sleep(.8)
+d=js("let m=document.getElementById('contentAreaContextMenu'), sep=document.getElementById('context-sep-screenshots'), save=document.getElementById('context-savepage');return {state:m.state,sep:getComputedStyle(sep).display,save:getComputedStyle(save).display,background:getComputedStyle(m).getPropertyValue('--panel-background-color').trim()};")
+print('page context',d);assert d['state']=='open' and d['sep']=='none' and d['save']!='none' and d['background']=='#1f201e',d
+print('QA_PASS_FIREFOX_STYLE')
