@@ -2,6 +2,50 @@
  * Do not hide security indicators, browser menu, tab controls, or commands. */
 @-moz-document url("chrome://browser/content/browser.xhtml") {
   :root {
+    /* Keep an installed Firefox theme selected, but no foreign gradient or
+       light/dark palette may leak through the shell's browser chrome. */
+    color-scheme: var(--zzz-scheme) !important;
+    --toolbar-color-scheme: var(--zzz-scheme) !important;
+    --tab-selected-color-scheme: var(--zzz-scheme) !important;
+    --lwt-additional-images: none !important;
+    --lwt-header-image: none !important;
+    --toolbox-background-image: none !important;
+    --toolbox-background-gradient: none !important;
+    --lwt-accent-color: var(--zzz-surface) !important;
+    --lwt-accent-color-inactive: var(--zzz-surface) !important;
+    --lwt-text-color: var(--zzz-on-surface) !important;
+    --toolbox-text-color: var(--zzz-on-surface) !important;
+    --toolbox-text-color-inactive: var(--zzz-muted) !important;
+    --toolbar-background-color: var(--zzz-surface) !important;
+    --toolbar-text-color: var(--zzz-on-surface) !important;
+    --chrome-content-separator-color: var(--zzz-outline-variant) !important;
+    --tabs-navbar-separator-color: transparent !important;
+    --toolbarseparator-color: var(--zzz-outline-variant) !important;
+    --color-accent-primary: var(--zzz-primary) !important;
+    --color-accent-primary-hover: color-mix(in srgb, var(--zzz-primary) 85%, var(--zzz-on-surface)) !important;
+    --color-accent-primary-active: var(--zzz-primary) !important;
+    --focus-outline-color: var(--zzz-primary) !important;
+    --link-color: var(--zzz-primary) !important;
+    --background-color-box: var(--zzz-container) !important;
+    --text-color: var(--zzz-on-surface) !important;
+    --text-color-deemphasized: var(--zzz-muted) !important;
+    --border-color-deemphasized: var(--zzz-outline-variant) !important;
+    --popup-background-color: var(--zzz-container) !important;
+    --popup-border-color: var(--zzz-outline-variant) !important;
+    --panel-background-color: var(--zzz-container) !important;
+    --panel-text-color: var(--zzz-on-surface) !important;
+    --panel-border-color: var(--zzz-outline-variant) !important;
+    --toolbar-field-background-color-focus: var(--zzz-high) !important;
+    --toolbar-field-border-color: var(--zzz-outline-variant) !important;
+    --toolbar-field-border-color-focus: var(--zzz-primary) !important;
+    --toolbarbutton-background-color-hover: var(--zzz-high) !important;
+    --toolbarbutton-background-color-active: var(--zzz-secondary-container) !important;
+    --toolbarbutton-icon-fill-attention: var(--zzz-primary) !important;
+    --tab-border-color-selected: color-mix(in srgb, var(--zzz-primary) 48%, var(--zzz-outline-variant)) !important;
+    --tab-border-color-accent: var(--zzz-primary) !important;
+    --tab-box-shadow-selected: none !important;
+    --tab-loading-fill: var(--zzz-primary) !important;
+    --sidebar-border-color: var(--zzz-outline-variant) !important;
     --toolbox-background-color: var(--zzz-surface) !important;
     --toolbox-background-color-inactive: var(--zzz-surface) !important;
     --toolbox-textcolor: var(--zzz-on-surface) !important;
@@ -66,11 +110,21 @@
     background: var(--zzz-secondary-container) !important;
     box-shadow: none !important;
   }
+  body { background-image: none !important; color: var(--zzz-on-surface) !important; }
   #navigator-toolbox, #nav-bar, #TabsToolbar, #PersonalToolbar {
     background-color: var(--zzz-surface) !important;
     background-image: none !important;
     border-color: transparent !important;
+    color: var(--zzz-on-surface) !important;
   }
+  #navigator-toolbox { box-shadow: none !important; }
+  #PersonalToolbar toolbarbutton.bookmark-item, #PersonalToolbar .toolbarbutton-text {
+    color: var(--zzz-on-surface) !important;
+    font: 550 12px "Inter", "Noto Sans", sans-serif !important;
+  }
+  #PersonalToolbar toolbarbutton.bookmark-item { border-radius: 6px !important; }
+  #PlacesToolbarItems > toolbarseparator { color: var(--zzz-outline-variant) !important; padding-block: 8px !important; }
+  #star-button[starred] { fill: var(--zzz-primary) !important; color: var(--zzz-primary) !important; }
   #nav-bar { padding: 2px 6px 5px !important; }
   #nav-bar toolbarbutton > .toolbarbutton-icon,
   #nav-bar toolbarbutton > .toolbarbutton-badge-stack { border-radius: 7px !important; }
@@ -118,7 +172,7 @@
     appearance: none !important;
     border: 0 !important;
     padding: 0 !important;
-    margin: 3px 11px !important;
+    margin: 3px 19px !important;
   }
   /* Retain meaningful navigation/edit/media/close groups; omit separators
      between adjacent related commands, not the commands themselves. */
@@ -129,10 +183,21 @@
     #context_shareSelectedTabsSeparator, #context_sendTabToDeviceSeparator) {
     display: none !important;
   }
-  menupopup > menuseparator::before { border-top-color: var(--panel-separator-color) !important; }
+  menupopup > menuseparator::before {
+    border: 0 !important;
+    background: var(--panel-separator-color) !important;
+    height: 1px !important;
+    border-radius: 0.5px !important;
+  }
   #contentAreaContextMenu > menugroup#context-navigation { padding: 2px 4px !important; }
   #contentAreaContextMenu > menugroup#context-navigation > menuitem { border-radius: 6px !important; }
   @media (prefers-reduced-motion: no-preference) {
-    #nav-bar .toolbarbutton-1 > .toolbarbutton-icon { transition: background-color 100ms ease-out !important; }
+    #nav-bar .toolbarbutton-1 > :is(.toolbarbutton-icon,.toolbarbutton-badge-stack),
+    #PersonalToolbar toolbarbutton.bookmark-item,
+    #tabbrowser-tabs .tab-background,
+    menupopup > :is(menu,menuitem) {
+      transition: background-color 140ms cubic-bezier(.2,.8,.2,1), color 140ms ease-out !important;
+    }
+    #urlbar-background { transition: border-color 140ms ease-out, background-color 140ms ease-out !important; }
   }
 }

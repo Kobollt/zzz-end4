@@ -31,6 +31,19 @@ def js(source):
     return r.get('value', r)
 
 print(recv());call('WebDriver:NewSession',{'capabilities':{'alwaysMatch':{'acceptInsecureCerts':False}}});call('Marionette:SetContext',{'value':'chrome'})
+def async_js(source):
+    r=call('WebDriver:ExecuteAsyncScript',{'script':source,'args':[],'newSandbox':True,'sandbox':'default','line':0,'filename':'qa.js'})
+    return r.get('value',r)
+
+if Path('/tmp/qa/competing-theme.xpi').exists():
+    result=async_js("""let done=arguments[arguments.length-1];(async()=>{let {AddonManager}=ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs');let {FileUtils}=ChromeUtils.importESModule('resource://gre/modules/FileUtils.sys.mjs');let f=new FileUtils.File('/tmp/qa/competing-theme.xpi');let install=await AddonManager.getInstallForFile(f);let addon=await install.install();await addon.enable();done({id:addon.id,active:addon.isActive});})().catch(e=>done({error:String(e)}));""")
+    assert result.get('active'), result;print('competing theme',result)
+    time.sleep(.8)
+    # Synthetic bookmark toolbar items include an ordinary imported separator.
+    result=async_js("""let done=arguments[arguments.length-1];(async()=>{let p=PlacesUtils.bookmarks;await p.insert({parentGuid:p.toolbarGuid,title:'Synthetic bookmark',url:'http://127.0.0.1:8888/'});await p.insert({parentGuid:p.toolbarGuid,type:p.TYPE_SEPARATOR});await p.insert({parentGuid:p.toolbarGuid,title:'Another bookmark',url:'http://127.0.0.1:8888/two'});setToolbarVisibility(document.getElementById('PersonalToolbar'),true);done(true);})().catch(e=>done(String(e)));""")
+    assert result is True,result;time.sleep(.8)
+    competing=js("""let root=getComputedStyle(document.documentElement),body=getComputedStyle(document.body),bar=getComputedStyle(document.getElementById('PersonalToolbar'));return {image:body.backgroundImage,toolbar:bar.backgroundColor,separator:root.getPropertyValue('--chrome-content-separator-color').trim(),accent:root.getPropertyValue('--color-accent-primary').trim(),popup:root.getPropertyValue('--panel-background-color').trim(),bookmarkHeight:document.getElementById('PersonalToolbar').getBoundingClientRect().height,bookmarkColor:getComputedStyle(document.querySelector('#PlacesToolbarItems > .bookmark-item')).color,separatorColor:getComputedStyle(document.querySelector('#PlacesToolbarItems > toolbarseparator')).color};""");print('competing toolbar',competing)
+    assert competing['image']=='none' and competing['toolbar']=='rgb(19, 20, 18)' and competing['separator']=='#474745' and competing['accent']=='#becab8' and competing['popup']=='#1f201e' and competing['bookmarkColor']=='rgb(228, 226, 223)' and competing['separatorColor']=='rgb(71, 71, 69)' and competing['bookmarkHeight']>20,competing
 print('chrome ready')
 for _ in range(30):
     d=js('''return {tabs:document.getElementById('tabbrowser-tabs')?.getBoundingClientRect().height, css:getComputedStyle(document.documentElement).getPropertyValue('--zzz-surface').trim(),url:getComputedStyle(document.getElementById('urlbar-input')).fontFamily};''')
@@ -68,4 +81,11 @@ call('WebDriver:PerformActions',{'actions':[{'type':'pointer','id':'mouse','para
 call('Marionette:SetContext',{'value':'chrome'});time.sleep(.8)
 d=js("let m=document.getElementById('contentAreaContextMenu'), sep=document.getElementById('context-sep-screenshots'), save=document.getElementById('context-savepage');return {state:m.state,sep:getComputedStyle(sep).display,save:getComputedStyle(save).display,background:getComputedStyle(m).getPropertyValue('--panel-background-color').trim()};")
 print('page context',d);assert d['state']=='open' and d['sep']=='none' and d['save']!='none' and d['background']=='#1f201e',d
+if Path('/tmp/qa/custom-new-tab.xpi').exists():
+    js("document.getElementById('contentAreaContextMenu').hidePopup();return true;")
+    addon=async_js("""let done=arguments[arguments.length-1];(async()=>{let {AddonManager}=ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs');let {FileUtils}=ChromeUtils.importESModule('resource://gre/modules/FileUtils.sys.mjs');let f=new FileUtils.File('/tmp/qa/custom-new-tab.xpi');let install=await AddonManager.getInstallForFile(f);let addon=await install.install();done({id:addon.id,active:addon.isActive,signature:addon.signedState});})().catch(e=>done({error:String(e)}));""")
+    print('custom new tab package',addon);assert addon.get('signature',-1)>0 and addon.get('id')=='custom_new_tab@example.com' and addon.get('active'),addon
+    time.sleep(.8)
+    state=js("""let {AboutNewTab}=ChromeUtils.importESModule('resource:///modules/AboutNewTab.sys.mjs');return {overridden:AboutNewTab.newTabURL.startsWith('moz-extension:'),index:AboutNewTab.newTabURL.endsWith('/index.html')};""")
+    print('custom new tab override',state);assert state['overridden'] and state['index'],state
 print('QA_PASS_FIREFOX_STYLE')

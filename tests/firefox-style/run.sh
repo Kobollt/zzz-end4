@@ -12,6 +12,10 @@ PY
 XDG_STATE_HOME="$work/state" PYTHONDONTWRITEBYTECODE=1 python3 "$repo/scripts/firefox/install.py" "$work/profile"
 # In isolated namespace the profile palette link points to the fixture state.
 ln -sfn /tmp/qa/state/quickshell/user/generated/firefox/colors.css "$work/profile/chrome/zzz-firefox/colors.css"
+# Optional authorized theme, copied alone (no profile information). Used to
+# exercise competing browser theme tokens without changing the user profile.
+if [[ $# -ge 2 ]]; then cp -- "$2" "$work/competing-theme.xpi"; fi
+if [[ $# -ge 3 ]]; then cp -- "$3" "$work/custom-new-tab.xpi"; fi
 cat >> "$work/profile/user.js" <<'PREFS'
 user_pref("marionette.port", 2828);
 user_pref("browser.startup.homepage_override.mstone", "ignore");
