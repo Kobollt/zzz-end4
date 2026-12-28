@@ -822,5 +822,8 @@
   "Show player on lock": "Проигрыватель на экране блокировки",
   "System Icons": "Системные значки",
   "Muted microphone": "Выключенный микрофон",
-  "Keyboard Layout": "Раскладка клавиатуры"
+  "Keyboard Layout": "Раскладка клавиатуры",
+  "Current desktop wallpaper": "Текущие обои рабочего стола",
+  "Choose a desktop wallpaper first.": "Сначала выберите обои рабочего стола.",
+  "After Apply, SDDM follows the desktop wallpaper, including future changes.": "После применения SDDM будет использовать обои рабочего стола, включая последующие изменения."
 }

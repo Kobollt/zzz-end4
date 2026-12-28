@@ -35,11 +35,11 @@ ContentPage {
     property int loginBlurSamples: 20
     property int loginBlurZoom: 110
     property int loginBlurRadius: 100
-    property alias follow: followSwitch.checked
+    property bool follow: false
     property alias autoAccent: autoSwitch.checked
     readonly property string desktop: Config.options.background.wallpaperPath || Wallpapers.confirmedPath
     readonly property string wall: lockTab ? Config.options.background.lockWall || desktop
-        : follow ? desktop : useWall ? wallPath || theme + "Backgrounds/login-wall.png" : installed ? theme + "Backgrounds/laying.png" : Quickshell.shellPath("Wallpapers/laying.png")
+        : follow && desktop ? desktop : useWall && !follow ? wallPath || theme + "Backgrounds/login-wall.png" : installed ? theme + "Backgrounds/laying.png" : Quickshell.shellPath("Wallpapers/laying.png")
     readonly property string still: /\.(mp4|mov|webm|mkv|avi)$/i.test(wall) ? Config.options.background.thumbnailPath : wall
     readonly property string photo: (lockTab ? Config.options.lock.avatarPath : avatarPath) || theme + "Assets/icons/avatar.png"
     readonly property bool previewRetained: page.visible || (GlobalStates.screenLocked && GlobalStates.settingsOpen)
@@ -108,7 +108,7 @@ ContentPage {
         beginExternal("picker")
     }
     function run(mode) {
-        if (externalJobActive) return
+        if (externalJobActive || (follow && !desktop)) return
         const data = {photo: Number(usePhoto), background: Number(useWall), video: Number(intro.checked),
                       clockPlate: loginClockPlate, blurEnabled: Number(loginBlurEnabled), blurSamples: loginBlurSamples, blurZoom: loginBlurZoom, blurRadius: loginBlurRadius, spin: rotationTime.value, autoAccent: Number(autoAccent), follow: Number(follow), desktopPath: desktop, idle: timeout.value, accent: accent,
                       avatarPath: avatarPath, wallPath: wallPath, sampled: String(palette.accent), language: Translation.languageCode}
@@ -382,17 +382,39 @@ ContentPage {
             }
             Action {
                 Layout.fillWidth: true
+                objectName: "sddmCustomWallpaper"
                 materialIcon: "image"
                 mainText: Translation.tr("Wallpaper")
+                selected: page.useWall && !page.follow
                 onClicked: page.editImage(false)
             }
             Action {
                 Layout.fillWidth: true
+                objectName: "sddmDefaultWallpaper"
                 materialIcon: "wallpaper"
                 mainText: Translation.tr("Default wallpaper")
-                enabled: page.useWall || page.follow
+                selected: !page.useWall && !page.follow
+                enabled: page.ready && (page.useWall || page.follow)
                 onClicked: { page.follow = false; page.useWall = false; page.wallPath = "" }
             }
+            Action {
+                objectName: "sddmCurrentWallpaper"
+                Layout.columnSpan: 2
+                Layout.fillWidth: true
+                materialIcon: "sync"
+                mainText: Translation.tr("Current desktop wallpaper")
+                enabled: page.ready && !!page.desktop
+                selected: page.follow
+                onClicked: { page.follow = true; page.useWall = false; page.wallPath = "" }
+            }
+        }
+        StyledText {
+            Layout.fillWidth: true
+            visible: page.follow || !page.desktop
+            wrapMode: Text.Wrap
+            color: Appearance.colors.colSubtext
+            text: !page.desktop ? Translation.tr("Choose a desktop wallpaper first.")
+                : Translation.tr("After Apply, SDDM follows the desktop wallpaper, including future changes.")
         }
         Rectangle {
             Layout.fillWidth: true
@@ -404,12 +426,6 @@ ContentPage {
                 anchors.fill: parent
                 anchors.margins: 10
                 spacing: 6
-                ConfigSwitch {
-                    optionsStyle: true
-                    text: Translation.tr("Last session wallpaper")
-                    buttonIcon: "sync"
-                    id: followSwitch
-                }
                 ConfigSwitch {
                     optionsStyle: true
                     text: Translation.tr("Accent from wallpaper")
@@ -487,13 +503,13 @@ ContentPage {
             Action {
                 materialIcon: "play_arrow"
                 mainText: Translation.tr("Preview")
-                enabled: page.ready && page.greeter && !page.externalJobActive
+                enabled: page.ready && page.greeter && (!page.follow || !!page.desktop) && !page.externalJobActive
                 onClicked: page.run("preview")
             }
             Action {
                 materialIcon: "save"
                 mainText: Translation.tr("Apply")
-                enabled: page.ready && page.greeter && page.terminal && !page.externalJobActive
+                enabled: page.ready && page.greeter && page.terminal && (!page.follow || !!page.desktop) && !page.externalJobActive
                 selected: true
                 onClicked: page.run("apply")
             }

@@ -762,5 +762,8 @@
   "Show player on lock": "Show player on lock",
   "Muted microphone": "Muted microphone",
   "Keyboard Layout": "Keyboard Layout",
-  "Network": "Network"
+  "Network": "Network",
+  "Current desktop wallpaper": "Current desktop wallpaper",
+  "Choose a desktop wallpaper first.": "Choose a desktop wallpaper first.",
+  "After Apply, SDDM follows the desktop wallpaper, including future changes.": "After Apply, SDDM follows the desktop wallpaper, including future changes."
 }
