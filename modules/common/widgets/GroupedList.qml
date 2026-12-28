@@ -2,6 +2,7 @@ import qs.modules.common
 import QtQuick
 import QtQuick.Layouts
 import qs.services
+import "../functions/OptionsViewport.js" as Viewport
 
 Item {
     id: root
@@ -11,6 +12,8 @@ Item {
     property real smallRadius: optionsStyle ? 25 : Appearance.rounding.unsharpenmore
     property color bgcolor: Appearance.colors.colLayer1
     property real itemVerticalPadding: optionsStyle ? 16 : 24
+    readonly property Item scrollViewport: root.optionsStyle ? Viewport.find(root) : null
+    opacity: Viewport.near(root, scrollViewport) ? 1 : 0
     Layout.fillWidth: true
     implicitHeight: col.implicitHeight
     // Search hides a whole decorated row, not just its child control.
@@ -35,6 +38,9 @@ Item {
                 required property int index
                 readonly property bool isFirst: index === 0
                 readonly property bool isLast: index === root.items.length - 1
+                id: row
+                opacity: !root.scrollViewport || root.opacity === 0 || root.height <= root.scrollViewport.height
+                    || Viewport.near(row, root.scrollViewport) ? 1 : 0
                 Layout.fillWidth: true
                 implicitHeight: (root.items[index]?.implicitHeight ?? 0) + root.itemVerticalPadding
                 color: root.optionsStyle ? hover.hovered ? "#363639" : "#232326" : root.bgcolor

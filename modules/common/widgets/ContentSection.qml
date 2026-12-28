@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import qs.modules.common
 import qs.modules.common.widgets
+import "../functions/OptionsViewport.js" as Viewport
 
 ColumnLayout {
     id: root
@@ -13,6 +14,9 @@ ColumnLayout {
     property string icon: ""
     property var bgColor: Appearance.colors.colSecondaryContainer
     default property alias data: sectionContent.data
+
+    readonly property Item scrollViewport: Viewport.find(root)
+    opacity: Viewport.near(root, scrollViewport) ? 1 : 0
 
     Layout.fillWidth: true
     spacing: 10

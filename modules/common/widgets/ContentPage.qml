@@ -136,6 +136,9 @@ Item {
         }
         ColumnLayout {
             id: contentColumn
+            // Sections may skip drawing outside this viewport without changing
+            // their layout or visibility bindings (settings search).
+            readonly property Item optionsScrollViewport: view
             width: root.forceWidth ? root.baseWidth : Math.max(root.baseWidth, implicitWidth)
             anchors {
                 top: parent.top
