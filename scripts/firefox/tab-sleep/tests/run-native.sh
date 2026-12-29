@@ -5,6 +5,8 @@ work=$(mktemp -d /tmp/zzz-tab-sleep-native.XXXXXX)
 echo "Native test workspace: $work"
 mkdir -p "$work"/{home,config,cache,data,run,profile,state,site,test-extension}
 chmod 700 "$work/run"
+if [[ $# -ge 1 ]]; then cp -- "$1" "$work/old-signed.xpi"; fi
+printf '127.0.0.1 localhost protected.test sub.protected.test badprotected.test protected.test.evil.test ordinary.test selected.test\n::1 localhost\n' > "$work/hosts"
 cp -r "$root/extension/." "$work/test-extension/"
 cp "$root/tests/"{qa-control.js,qa-page.html,qa-page.js} "$work/test-extension/"
 python3 - "$work" <<'PY'
@@ -34,9 +36,13 @@ user_pref("media.block-autoplay-until-in-foreground", false);
 user_pref("media.autoplay.blocking_policy", 0);
 user_pref("intl.locale.requested", "en-US");
 user_pref("dom.min_background_timeout_value", 100);
+user_pref("network.trr.mode", 5);
+user_pref("network.proxy.type", 0);
+user_pref("network.dns.disableIPv6", true);
+user_pref("network.dns.localDomains", "protected.test,sub.protected.test,badprotected.test,protected.test.evil.test,ordinary.test,selected.test");
 PREFS
 bwrap --unshare-all --die-with-parent --ro-bind / / --proc /proc --dev /dev --tmpfs /tmp \
- --bind "$work" /tmp/qa --ro-bind "$root" /tmp/qa/project --tmpfs "$HOME" \
+ --bind "$work" /tmp/qa --ro-bind "$root" /tmp/qa/project --ro-bind "$work/hosts" /etc/hosts --tmpfs "$HOME" \
  --setenv HOME /tmp/qa/home --setenv XDG_CONFIG_HOME /tmp/qa/config --setenv XDG_STATE_HOME /tmp/qa/state \
  --setenv XDG_DATA_HOME /tmp/qa/data --setenv XDG_CACHE_HOME /tmp/qa/cache --setenv XDG_RUNTIME_DIR /tmp/qa/run \
  --unsetenv WAYLAND_DISPLAY --unsetenv DISPLAY --unsetenv DBUS_SESSION_BUS_ADDRESS --unsetenv PULSE_SERVER \

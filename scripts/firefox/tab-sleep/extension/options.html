@@ -40,6 +40,29 @@
       <p id="protection" class="hint" aria-live="polite"></p>
       <p id="error" hidden role="alert"></p>
     </section>
+    <section class="panel" aria-labelledby="domainsHeading">
+      <h2 id="domainsHeading" data-i18n="domainsHeading"></h2>
+      <p class="hint domain-intro" data-i18n="domainsDetail"></p>
+      <div class="access-row">
+        <p id="domain-access-status" class="hint" role="status" aria-live="polite"></p>
+        <button id="domain-access" type="button" disabled data-i18n="domainGrant"></button>
+      </div>
+      <form id="domain-form" class="domain-form">
+        <label for="domain-input" data-i18n="domainInputLabel" class="visually-hidden"></label>
+        <input id="domain-input" type="text" autocomplete="off" spellcheck="false"
+          placeholder="example.com" maxlength="2048" disabled>
+        <button id="domain-add" type="submit" disabled data-i18n="domainAdd"></button>
+      </form>
+      <div id="open-domain-row" class="domain-form" hidden>
+        <label for="open-domain" data-i18n="openDomainLabel" class="visually-hidden"></label>
+        <select id="open-domain" disabled></select>
+        <button id="open-domain-add" type="button" disabled data-i18n="domainAdd"></button>
+      </div>
+      <p id="domain-error" role="alert" hidden></p>
+      <p id="domain-empty" class="hint" data-i18n="domainEmpty"></p>
+      <ul id="domain-list" class="domain-list" aria-labelledby="domainsHeading"></ul>
+      <p class="hint" data-i18n="domainContextHelp"></p>
+    </section>
     <section class="panel" aria-labelledby="excludedHeading">
       <h2 id="excludedHeading" data-i18n="excludedHeading"></h2>
       <ul class="excluded">

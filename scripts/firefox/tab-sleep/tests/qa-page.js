@@ -23,6 +23,14 @@ async function run(){
   const frame=document.getElementById("opts");
   const opts=await wait(()=>{const d=frame.contentDocument;const t=d?.getElementById("enabled"); return t && !t.disabled && d.getElementById("status")?.textContent ? d:null;},"settings");
   const toggle=opts.getElementById("enabled"), delay=opts.getElementById("delay"), pause=opts.getElementById("pause");
+  if(new URLSearchParams(location.search).has("upgrade")){
+    check(toggle.checked&&delay.value==="30","signed v0.1 enabled/30min settings survived update");
+    check((await state()).settings.domains.length===0,"v0.1 migration initializes empty domain list");
+    check(!(await browser.permissions.contains({permissions:["tabs"]})),"upgrade grants no new access");
+    toggle.click();await wait(async()=>!toggle.disabled&&!(await state()).settings.enabled,"reset enabled for baseline");
+    delay.value="20";delay.dispatchEvent(new Event("change",{bubbles:true}));
+    await wait(async()=>!delay.disabled&&(await state()).settings.delayMinutes===20,"reset timer for baseline");
+  }
   check(!toggle.checked&&delay.value==="20","native options default off / 20 min");
   check(!(await browser.extension.isAllowedIncognitoAccess()),"private browsing access denied");
   check(!(await browser.alarms.get("zzz-tab-sleep")),"off means no native alarm");
@@ -94,6 +102,96 @@ async function run(){
   await wait(async()=> (await state()).protectedCount===0,"closed protection cleaned");
   check(true,"manual exception removed when tab closes");
   check((await get(audio.id)).audible,"audio remained live");
+
+  // Test domain settings in the same actual Firefox, not with a mocked browser.
+  await browser.windows.update(firstWindow,{focused:true});
+  await browser.tabs.update(qaTab.id,{active:true});
+  const domainInput=opts.getElementById("domain-input"),
+    domainForm=opts.getElementById("domain-form"), domainBtn=opts.getElementById("domain-access");
+  async function addDomain(value) {
+    await wait(()=>!domainInput.disabled,"domain input available");
+    domainInput.value=value;domainForm.requestSubmit();
+    await wait(()=>!domainInput.disabled,"domain form applied");
+  }
+  await addDomain("https://Protected.TEST:8888/path?private-token=not-stored");
+  check((await state()).settings.domains.join(",")==="protected.test","UI stores only canonical domain from pasted URL");
+  await addDomain("https://user:pass@bad.test");
+  check(!opts.getElementById("domain-error").hidden && (await state()).settings.domains.length===1,
+    "invalid credentials rejected in UI");
+  domainInput.value="";
+  toggle.click();
+  await wait(async()=>!toggle.disabled&&(await state()).settings.enabled&&(await state()).domainBlocked,"blocked due to no permission");
+  check(opts.getElementById("status").dataset.state==="blocked","visible blocked status");
+  check(!(await browser.alarms.get("zzz-tab-sleep")),"configured exceptions without permission stop alarm");
+  const domainTab=(host)=>newTab("domain",{url:"http://"+host+":8888/index.html?fixture="+host});
+  const protectedTab=await domainTab("protected.test"), subTab=await domainTab("sub.protected.test");
+  const impostor=await domainTab("badprotected.test"), suffix=await domainTab("protected.test.evil.test");
+  const ordinary=await domainTab("ordinary.test"), openSite=await domainTab("selected.test");
+  const domains=[protectedTab,subTab,impostor,suffix,ordinary,openSite];
+  for(const t of domains) await wait(async()=> (await get(t.id)).status==="complete","domain fixture "+t.id);
+  await control("advance",{minutes:60});
+  check(!(await get(ordinary.id)).discarded,"no discard during unavailable domain permission");
+
+  // The trusted click + actual native permission prompt are handled by Marionette.
+  async function nextPermission(prefix,expect) {
+    const response=document.getElementById("permission-response");
+    response.textContent="";
+    out.textContent=prefix+"\n"+lines.join("\n");
+    await wait(()=>response.textContent===(expect?"grant":"deny"),"trusted top-level options permission action",30000);
+    await wait(async()=>!domainBtn.disabled&&((await browser.permissions.contains({permissions:["tabs"]}))===expect),"permission response",30000);
+    // Let render/focus refresh settle before the next trusted click.
+    await sleep(350);
+  }
+  await nextPermission("WAIT_PERMISSION_DENY",false);
+  check((await state()).domainBlocked,"denied permission leaves configured list protected and sleeping paused");
+  log("Native optional permission denial confirmed");
+  await nextPermission("WAIT_PERMISSION_GRANT",true);
+  await wait(async()=>!(await state()).domainBlocked,"permission granted and engine running");
+  check((await get(ordinary.id)).url.startsWith("http://ordinary.test"),"optional metadata available only after native grant");
+  check((await browser.permissions.getAll()).origins.length===0,"no host/content access granted");
+  const siteSelect=opts.getElementById("open-domain"), siteAdd=opts.getElementById("open-domain-add");
+  await wait(()=>[...siteSelect.options].some(o=>o.value==="selected.test"),"open-site dropdown");
+  check(![...siteSelect.options].some(o=>o.value==="protected.test"||o.value==="sub.protected.test"),
+    "dropdown excludes domains already protected");
+  siteSelect.value="selected.test";siteSelect.dispatchEvent(new Event("change",{bubbles:true}));siteAdd.click();
+  await wait(async()=> (await state()).settings.domains.includes("selected.test"),"select open website");
+  check(true,"open website selector saves permanent exception");
+  await control("advance",{minutes:9});
+  check(!(await get(ordinary.id)).discarded,"fresh delay after grant and new exception");
+  await control("advance",{minutes:1,alarm:true});
+  // Baseline left several other ordinary tabs; bound four native attempts per
+  // scan, so allow additional scans with no additional elapsed policy time.
+  for(let i=0;i<5;i++){ await sleep(300);await control("advance",{minutes:0}); }
+  await wait(async()=> (await get(ordinary.id)).discarded && (await get(impostor.id)).discarded &&
+    (await get(suffix.id)).discarded,"normal and suffix impostor discard",20000);
+  check(!(await get(protectedTab.id)).discarded,"exact protected domain remains live");
+  check(!(await get(subTab.id)).discarded,"protected subdomain remains live");
+  check(!(await get(openSite.id)).discarded,"dropdown-selected domain remains live");
+  check((await get(impostor.id)).discarded&&(await get(suffix.id)).discarded,"suffix impostors are not protected");
+  const persisted=await browser.storage.local.get("sleepSettings");
+  check(JSON.stringify(persisted.sleepSettings.domains)==='["protected.test","selected.test"]' &&
+    !JSON.stringify(persisted).includes("private-token")&&!JSON.stringify(persisted).includes("http"),"only selected hostnames stored locally");
+  await wait(()=>!domainBtn.disabled,"revoke button ready");
+  domainBtn.click();
+  await wait(async()=>!(await browser.permissions.contains({permissions:["tabs"]}))&&(await state()).domainBlocked,
+    "revoke access from options UI");
+  check(!(await browser.alarms.get("zzz-tab-sleep")),"native revoke cancels alarm immediately");
+  check(!("url" in await get(ordinary.id)),"URL metadata no longer available after revoke");
+  const afterRevoke=await domainTab("ordinary.test");await wait(async()=> (await get(afterRevoke.id)).status==="complete","revoke fixture load");
+  await control("advance",{minutes:60});
+  check(!(await get(afterRevoke.id)).discarded,"revoked access never bypasses configured list");
+  frame.src="options.html?reload=1";
+  const reloaded=await wait(()=>{const d=frame.contentDocument;const n=d?.getElementById("domain-input");return n&&!n.disabled&&d.location.href.includes("reload=1")?d:null;},"reload options");
+  check(reloaded.querySelectorAll("#domain-list li").length===2 &&
+    reloaded.getElementById("status").dataset.state==="blocked","domain rules persist when options reload without access");
+  for(const host of ["protected.test","selected.test"]){
+    await wait(()=>!reloaded.querySelector("#domain-list button")?.disabled,"remove UI ready");
+    reloaded.querySelector('#domain-list button[data-domain="'+host+'"]').click();
+    await wait(async()=>!(await state()).settings.domains.includes(host),"remove domain "+host);
+  }
+  await wait(async()=>!(await state()).domainBlocked,"no domains means no access required");
+  check((await browser.alarms.get("zzz-tab-sleep")).periodInMinutes===1,"remove all exceptions restores lifecycle-only sleeping");
+  await control("advance",{minutes:9});check(!(await get(afterRevoke.id)).discarded,"removal starts fresh grace interval");
   out.textContent="QA_PASS_NATIVE_TAB_SLEEP\n"+lines.join("\n");
 }
 run().catch(e=>{out.textContent="QA_FAIL_NATIVE_TAB_SLEEP\n"+lines.join("\n")+"\n"+String(e)+"\n"+(e.stack||e);console.error(e);});

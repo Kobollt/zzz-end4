@@ -78,12 +78,81 @@
     "message": "Sleeping a tab reloads its page on return. Unsaved forms, silent video and other background work are not always detectable without reading site content. Protect those tabs first. Firefox may still unload tabs independently when it runs low on memory."
   },
   "privacy": {
-    "message": "Does not read site content, browsing history or URLs; no telemetry or network requests. Your preferences stay on this device."
+    "message": "No site content, history or telemetry access; no network requests. Optional tab address metadata is granted only by you. Only selected hostnames and settings are stored locally; paths and credentials are not stored."
   },
   "loadError": {
     "message": "Settings unavailable"
   },
   "retryError": {
     "message": "Could not save or load settings. Reopen this page to retry."
+  },
+  "domainBlocked": {
+    "message": "Sleeping paused: website exceptions need access"
+  },
+  "domainsHeading": {
+    "message": "Never sleep these websites"
+  },
+  "domainsDetail": {
+    "message": "Add a domain or paste an HTTP(S) URL. The hostname and its subdomains are excluded, across browser restarts."
+  },
+  "domainGrant": {
+    "message": "Allow tab addresses"
+  },
+  "domainRevoke": {
+    "message": "Revoke address access"
+  },
+  "domainAccessOn": {
+    "message": "Address access granted. Only hostnames are matched locally."
+  },
+  "domainAccessOff": {
+    "message": "Optional Firefox permission: read tab address metadata. Required to enforce website exceptions; without it, sleeping pauses if your list is not empty."
+  },
+  "domainInputLabel": {
+    "message": "Website or domain"
+  },
+  "domainAdd": {
+    "message": "Add"
+  },
+  "domainRemove": {
+    "message": "Remove"
+  },
+  "domainRemoveLabel": {
+    "message": "Remove exception for $1"
+  },
+  "domainEmpty": {
+    "message": "No persistent website exceptions yet."
+  },
+  "domainContextHelp": {
+    "message": "After allowing address access, right-click any website tab and choose “Always keep this site awake”."
+  },
+  "domainLimit": {
+    "message": "Up to 200 domains can be protected."
+  },
+  "domainInvalid": {
+    "message": "Enter a valid website domain or HTTP(S) URL without credentials or wildcards."
+  },
+  "domainPermissionDeclined": {
+    "message": "Permission declined. If you have exceptions, automatic sleep stays paused."
+  },
+  "domainPermissionFailed": {
+    "message": "Could not change address permission. You can also manage it in Firefox Add-ons and Themes."
+  },
+  "siteMenuConfigure": {
+    "message": "Configure permanent website exceptions…"
+  },
+  "siteMenuProtect": {
+    "message": "Always keep this site awake"
+  },
+  "siteMenuProtected": {
+    "message": "This site is already protected"
+  },
+  "openDomainLabel": {
+    "message": "Choose an open website"
+  },
+  "openDomainChoose": {
+    "message": "Choose an open website…"
+  },
+  "openDomainNone": {
+    "message": "No unprotected open websites"
   }
 }
