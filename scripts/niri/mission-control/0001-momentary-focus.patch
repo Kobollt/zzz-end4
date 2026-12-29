@@ -1,0 +1,336 @@
+diff --git a/docs/wiki/Configuration:-Input.md b/docs/wiki/Configuration:-Input.md
+index 9af94dca..16d387ac 100644
+--- a/docs/wiki/Configuration:-Input.md
++++ b/docs/wiki/Configuration:-Input.md
+@@ -363,6 +363,15 @@ input {
+ }
+ ```
+ 
++To also refocus a hovered window after moving the keyboard focus elsewhere, enable
++`refocus-on-motion=true`. Focus will only change when the pointer actually moves.
++
++```kdl
++input {
++    focus-follows-mouse refocus-on-motion=true
++}
++```
++
+ #### `workspace-auto-back-and-forth`
+ 
+ Normally, switching to the same workspace by index twice will do nothing (since you're already on that workspace).
+diff --git a/niri-config/src/input.rs b/niri-config/src/input.rs
+index 5a2eb136..f18f3ffa 100644
+--- a/niri-config/src/input.rs
++++ b/niri-config/src/input.rs
+@@ -385,6 +385,8 @@ pub struct Touch {
+ pub struct FocusFollowsMouse {
+     #[knuffel(property, str)]
+     pub max_scroll_amount: Option<Percent>,
++    #[knuffel(property, default)]
++    pub refocus_on_motion: bool,
+ }
+ 
+ #[derive(knuffel::Decode, Debug, PartialEq, Eq, Clone, Copy)]
+diff --git a/niri-config/src/lib.rs b/niri-config/src/lib.rs
+index e51d6803..7d7e8746 100644
+--- a/niri-config/src/lib.rs
++++ b/niri-config/src/lib.rs
+@@ -681,6 +681,20 @@ mod tests {
+         );
+     }
+ 
++    #[test]
++    fn focus_follows_mouse_refocus_on_motion_opt_in() {
++        let disabled = do_parse("input { focus-follows-mouse; }");
++        assert!(
++            !disabled
++                .input
++                .focus_follows_mouse
++                .unwrap()
++                .refocus_on_motion
++        );
++        let enabled = do_parse("input { focus-follows-mouse refocus-on-motion=true; }");
++        assert!(enabled.input.focus_follows_mouse.unwrap().refocus_on_motion);
++    }
++
+     #[test]
+     fn parse() {
+         let parsed = do_parse(
+@@ -1161,6 +1175,7 @@ mod tests {
+                 focus_follows_mouse: Some(
+                     FocusFollowsMouse {
+                         max_scroll_amount: None,
++                        refocus_on_motion: false,
+                     },
+                 ),
+                 workspace_auto_back_and_forth: true,
+diff --git a/src/input/mod.rs b/src/input/mod.rs
+index 42dfdc43..0e50a2f1 100644
+--- a/src/input/mod.rs
++++ b/src/input/mod.rs
+@@ -2743,7 +2743,7 @@ impl State {
+             }
+         }
+ 
+-        self.niri.handle_focus_follows_mouse(&under);
++        self.niri.handle_focus_follows_mouse(&under, new_pos != pos);
+ 
+         self.niri.pointer_contents.clone_from(&under);
+ 
+@@ -2856,7 +2856,8 @@ impl State {
+ 
+         let under = self.niri.contents_under(pos);
+ 
+-        self.niri.handle_focus_follows_mouse(&under);
++        self.niri
++            .handle_focus_follows_mouse(&under, pos != pointer.current_location());
+ 
+         self.niri.pointer_contents.clone_from(&under);
+ 
+@@ -4364,7 +4365,7 @@ impl State {
+                 let (cursor_local, output_size) =
+                     self.pinch_output_geometry(&output, cursor_global);
+                 let movement_mode = Some(self.pinch_config().1);
+-                self.niri.layout.zoom_gesture_begin(
++                self.niri.layout.zoom_momentary_gesture_begin(
+                     &output,
+                     cursor_local,
+                     output_size,
+@@ -4425,27 +4426,14 @@ impl State {
+             pointer.frame(self);
+         }
+ 
+-        if let Some(output) = self
+-            .niri
+-            .zoom_pinch_gesture_output
+-            .clone()
+-            .or_else(|| self.niri.output_under_cursor())
+-        {
+-            let cancelled = event.cancelled();
+-            if self
+-                .niri
+-                .layout
+-                .zoom_gesture_end(&output, cancelled)
+-                .unwrap_or(false)
+-            {
+-                self.niri.zoom_pinch_gesture_output = None;
+-                self.niri.queue_redraw(&output);
+-                return;
+-            }
++        // The three-finger magnifier is momentary. Restore its starting level
++        // on release as well as cancellation, without changing keyboard zoom.
++        if let Some(output) = self.niri.zoom_pinch_gesture_output.take() {
++            let _ = self.niri.layout.zoom_momentary_gesture_end(&output);
++            self.niri.queue_redraw(&output);
++            return;
+         }
+ 
+-        self.niri.zoom_pinch_gesture_output = None;
+-
+         pointer.gesture_pinch_end(
+             self,
+             &GesturePinchEndEvent {
+diff --git a/src/layout/mod.rs b/src/layout/mod.rs
+index d98b26c9..ef0c0a87 100644
+--- a/src/layout/mod.rs
++++ b/src/layout/mod.rs
+@@ -4230,6 +4230,27 @@ impl<W: LayoutElement> Layout<W> {
+         cursor_local: Option<Point<f64, Logical>>,
+         output_size: Option<Size<f64, Logical>>,
+         movement_mode: Option<ZoomMovementMode>,
++    ) {
++        self.zoom_gesture_begin_inner(output, cursor_local, output_size, movement_mode, false);
++    }
++
++    pub fn zoom_momentary_gesture_begin(
++        &mut self,
++        output: &Output,
++        cursor_local: Option<Point<f64, Logical>>,
++        output_size: Option<Size<f64, Logical>>,
++        movement_mode: Option<ZoomMovementMode>,
++    ) {
++        self.zoom_gesture_begin_inner(output, cursor_local, output_size, movement_mode, true);
++    }
++
++    fn zoom_gesture_begin_inner(
++        &mut self,
++        output: &Output,
++        cursor_local: Option<Point<f64, Logical>>,
++        output_size: Option<Size<f64, Logical>>,
++        movement_mode: Option<ZoomMovementMode>,
++        momentary: bool,
+     ) {
+         let Some(context) = self.zoom_context_for_output(output) else {
+             return;
+@@ -4242,13 +4263,24 @@ impl<W: LayoutElement> Layout<W> {
+         let current_level = snapshot.level;
+         let current_focal = snapshot.focal;
+ 
+-        let gesture = ZoomLevelGesture::new(
++        let mut gesture = ZoomLevelGesture::new(
+             current_level,
+             current_focal,
+             cursor_local,
+             output_size,
+             movement_mode,
+         );
++        if momentary {
++            // Preserve the intended steady level, not an intermediate animation
++            // value. A quick second pinch during release must not accumulate zoom.
++            gesture.momentary_restore_level = Some(match &state.level_transition {
++                ZoomLevelTransition::Animating(animation) => animation.anim.to(),
++                ZoomLevelTransition::Gesturing(previous) => previous
++                    .momentary_restore_level
++                    .unwrap_or(previous.start_level),
++                ZoomLevelTransition::Idle => current_level,
++            });
++        }
+ 
+         state.level_transition = ZoomLevelTransition::Gesturing(gesture);
+         state.focal_animation = None;
+@@ -4299,6 +4331,11 @@ impl<W: LayoutElement> Layout<W> {
+         Some(())
+     }
+ 
++    /// Restore the starting level using the native cancellation animation.
++    pub fn zoom_momentary_gesture_end(&mut self, output: &Output) -> Option<bool> {
++        self.zoom_gesture_end(output, true)
++    }
++
+     pub fn zoom_gesture_end(&mut self, output: &Output, cancelled: bool) -> Option<bool> {
+         let context = self.zoom_context_for_output(output)?;
+         let state = self.zoom_state_mut(output)?;
+@@ -4308,7 +4345,9 @@ impl<W: LayoutElement> Layout<W> {
+             let level_anim = ZoomLevelAnimation::new(
+                 context.clock.clone(),
+                 gesture.current_level,
+-                gesture.start_level,
++                gesture
++                    .momentary_restore_level
++                    .unwrap_or(gesture.start_level),
+                 context.level_anim,
+             )
+             .with_tracking_context(
+diff --git a/src/layout/tests/zoom.rs b/src/layout/tests/zoom.rs
+index 3f78ac6d..dcb9bf99 100644
+--- a/src/layout/tests/zoom.rs
++++ b/src/layout/tests/zoom.rs
+@@ -735,6 +735,64 @@ fn zoom_gesture_cancel_animates_back_to_start_level() {
+     assert!((state_after.focal.y - 400.0).abs() < 1e-6);
+ }
+ 
++#[test]
++fn momentary_touchpad_zoom_restores_keyboard_baseline() {
++    for baseline in [1.0, 2.0] {
++        let mut layout = Layout::<TestWindow>::default();
++        let output = make_output("o1", 1920, 1080);
++        layout.add_output(output.clone(), None);
++        let size = Size::from((1920.0, 1080.0));
++        let cursor = Point::from((500.0, 400.0));
++        layout.set_zoom_level(
++            &output,
++            baseline,
++            cursor,
++            &ZoomMovementMode::CursorFollow,
++            false,
++        );
++        complete_animations(&mut layout);
++        layout.zoom_momentary_gesture_begin(
++            &output,
++            Some(cursor),
++            Some(size),
++            Some(ZoomMovementMode::CursorFollow),
++        );
++        for (time, scale) in [(16, 1.0), (32, 1.5)] {
++            assert!(layout
++                .zoom_gesture_update(
++                    &output,
++                    scale,
++                    1.0,
++                    Duration::from_millis(time),
++                    Some(cursor),
++                    Some(size)
++                )
++                .is_some());
++        }
++        assert!((layout.zoom_level_for_output(&output) - baseline * 1.5).abs() < 1e-6);
++        assert_eq!(layout.zoom_momentary_gesture_end(&output), Some(true));
++        assert!(layout
++            .zoom_state_for_output(&output)
++            .unwrap()
++            .transitioning());
++        // A second gesture before the first release animation finishes must
++        // still restore the original keyboard level, not an intermediate value.
++        layout.zoom_momentary_gesture_begin(
++            &output,
++            Some(cursor),
++            Some(size),
++            Some(ZoomMovementMode::CursorFollow),
++        );
++        assert_eq!(layout.zoom_momentary_gesture_end(&output), Some(true));
++        complete_animations(&mut layout);
++        assert!((layout.zoom_level_for_output(&output) - baseline).abs() < 1e-6);
++        assert!(!layout
++            .zoom_state_for_output(&output)
++            .unwrap()
++            .transitioning());
++    }
++}
++
+ proptest! {
+     /// Invariant: viewport_global output is within valid bounds for various
+     /// zoom levels and focal points.
+diff --git a/src/layout/zoom.rs b/src/layout/zoom.rs
+index d4f420eb..ae3ba9a6 100644
+--- a/src/layout/zoom.rs
++++ b/src/layout/zoom.rs
+@@ -307,6 +307,7 @@ impl ZoomLevelAnimation {
+ pub struct ZoomLevelGesture {
+     pub tracker: SwipeTracker,
+     pub start_level: f64,
++    pub(super) momentary_restore_level: Option<f64>,
+     pub current_level: f64,
+     pub current_focal: Point<f64, Logical>,
+     pub last_log_scale: Option<f64>,
+@@ -324,6 +325,7 @@ impl ZoomLevelGesture {
+         let mut result = Self {
+             tracker: SwipeTracker::new(),
+             start_level,
++            momentary_restore_level: None,
+             current_level: start_level,
+             current_focal,
+             last_log_scale: None,
+diff --git a/src/niri.rs b/src/niri.rs
+index 71ae83bf..1aa658f7 100644
+--- a/src/niri.rs
++++ b/src/niri.rs
+@@ -6664,7 +6664,7 @@ impl Niri {
+         }
+     }
+ 
+-    pub fn handle_focus_follows_mouse(&mut self, new_focus: &PointContents) {
++    pub fn handle_focus_follows_mouse(&mut self, new_focus: &PointContents, moved: bool) {
+         let Some(ffm) = self.config.borrow().input.focus_follows_mouse else {
+             return;
+         };
+@@ -6688,7 +6688,19 @@ impl Niri {
+         }
+ 
+         if let Some(window) = &new_focus.window {
+-            if !self.layout.is_overview_open() && current_focus.window.as_ref() != Some(window) {
++            // Keyboard focus may have moved without the pointer changing windows.
++            // Only refocus after actual motion, not while the pointer is stationary,
++            // or when another surface (e.g. a layer or lock screen) owns focus.
++            let refocus = ffm.refocus_on_motion
++                && moved
++                && self.keyboard_focus.is_layout()
++                && self
++                    .layout
++                    .focus()
++                    .is_some_and(|focused| focused.window != window.0);
++            if !self.layout.is_overview_open()
++                && (refocus || current_focus.window.as_ref() != Some(window))
++            {
+                 let (window, hit) = window;
+ 
+                 // Don't trigger focus-follows-mouse over the tab indicator.

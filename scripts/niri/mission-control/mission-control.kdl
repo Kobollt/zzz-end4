@@ -1,0 +1,4 @@
+// Optional only on the patched Niri build. Do not include on stock Niri.
+gestures {
+    three-finger-overview true
+}

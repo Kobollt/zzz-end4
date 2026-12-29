@@ -1,0 +1,369 @@
+diff --git a/niri-config/src/gestures.rs b/niri-config/src/gestures.rs
+--- a/niri-config/src/gestures.rs
++++ b/niri-config/src/gestures.rs
+@@ -6,6 +6,7 @@
+     pub dnd_edge_view_scroll: DndEdgeViewScroll,
+     pub dnd_edge_workspace_switch: DndEdgeWorkspaceSwitch,
+     pub hot_corners: HotCorners,
++    pub three_finger_overview: bool,
+ }
+ 
+ #[derive(knuffel::Decode, Debug, Default, Clone, Copy, PartialEq)]
+@@ -16,6 +17,8 @@
+     pub dnd_edge_workspace_switch: Option<DndEdgeWorkspaceSwitchPart>,
+     #[knuffel(child)]
+     pub hot_corners: Option<HotCorners>,
++    #[knuffel(child, unwrap(argument))]
++    pub three_finger_overview: Option<bool>,
+ }
+ 
+ impl MergeWith<GesturesPart> for Gestures {
+@@ -25,7 +28,7 @@
+             dnd_edge_view_scroll,
+             dnd_edge_workspace_switch,
+         );
+-        merge_clone!((self, part), hot_corners);
++        merge_clone!((self, part), hot_corners, three_finger_overview);
+     }
+ }
+ 
+diff --git a/niri-config/src/lib.rs b/niri-config/src/lib.rs
+--- a/niri-config/src/lib.rs
++++ b/niri-config/src/lib.rs
+@@ -655,6 +655,13 @@
+         Config::parse_mem(text)
+             .map_err(miette::Report::new)
+             .unwrap()
++    }
++
++    #[test]
++    fn three_finger_overview_is_optional() {
++        assert!(!do_parse("").gestures.three_finger_overview);
++        assert!(do_parse("gestures { three-finger-overview true; }").gestures.three_finger_overview);
++        assert!(!do_parse("gestures { three-finger-overview false; }").gestures.three_finger_overview);
+     }
+ 
+     #[test]
+@@ -1724,6 +1731,7 @@
+                 saturation: 1.5,
+             },
+             gestures: Gestures {
++                three_finger_overview: false,
+                 dnd_edge_view_scroll: DndEdgeViewScroll {
+                     trigger_width: 10.0,
+                     delay_ms: 100,
+diff --git a/src/input/mission_control.rs b/src/input/mission_control.rs
+new file mode 100644
+--- /dev/null
++++ b/src/input/mission_control.rs
+@@ -0,0 +1,107 @@
++//! Optional three-finger Mission Control routing. Physical Y is not inverted by
++//! natural scrolling. Lock the gesture axis after the same threshold as Niri.
++#[derive(Debug, Clone, Copy, PartialEq)]
++pub enum MissionControlSwipe {
++    Pending { x: f64, y: f64 },
++    Horizontal,
++    Overview { was_open: bool },
++    Ignore,
++}
++
++#[derive(Debug, Clone, Copy, PartialEq)]
++pub enum SwipeMotion {
++    Wait,
++    BeginHorizontal,
++    Horizontal,
++    BeginOverview { delta: f64 },
++    Overview { delta: f64 },
++}
++
++impl MissionControlSwipe {
++    pub fn new(locked: bool) -> Self {
++        if locked {
++            Self::Ignore
++        } else {
++            Self::Pending { x: 0., y: 0. }
++        }
++    }
++
++    pub fn motion(&mut self, dx: f64, dy: f64, overview_open: bool) -> SwipeMotion {
++        match self {
++            Self::Pending { x, y } => {
++                *x += dx;
++                *y += dy;
++                let (x, y) = (*x, *y);
++                if x * x + y * y < 16. * 16. {
++                    return SwipeMotion::Wait;
++                }
++                if x.abs() > y.abs() {
++                    *self = Self::Horizontal;
++                    SwipeMotion::BeginHorizontal
++                } else if (y < 0. && !overview_open) || (y > 0. && overview_open) {
++                    *self = Self::Overview {
++                        was_open: overview_open,
++                    };
++                    // Preserve the displacement while the axis was undecided.
++                    SwipeMotion::BeginOverview { delta: -y }
++                } else {
++                    // A downward swipe while closed (or upward while open)
++                    // is inert, not a workspace switch or a rubber-band bounce.
++                    *self = Self::Ignore;
++                    SwipeMotion::Wait
++                }
++            }
++            Self::Horizontal => SwipeMotion::Horizontal,
++            Self::Overview { .. } => SwipeMotion::Overview { delta: -dy },
++            Self::Ignore => SwipeMotion::Wait,
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    #[test]
++    fn opens_with_upward_swipe_and_preserves_pending_displacement() {
++        let mut swipe = MissionControlSwipe::new(false);
++        assert_eq!(swipe.motion(3., -5., false), SwipeMotion::Wait);
++        assert_eq!(
++            swipe.motion(0., -12., false),
++            SwipeMotion::BeginOverview { delta: 17. }
++        );
++        assert_eq!(swipe, MissionControlSwipe::Overview { was_open: false });
++        assert_eq!(
++            swipe.motion(20., -30., true),
++            SwipeMotion::Overview { delta: 30. }
++        );
++        assert_eq!(
++            swipe.motion(0., 8., true),
++            SwipeMotion::Overview { delta: -8. }
++        );
++    }
++    #[test]
++    fn closes_with_downward_swipe_and_no_wrong_direction_overscroll() {
++        let mut swipe = MissionControlSwipe::new(false);
++        assert_eq!(
++            swipe.motion(0., 25., true),
++            SwipeMotion::BeginOverview { delta: -25. }
++        );
++        assert_eq!(swipe, MissionControlSwipe::Overview { was_open: true });
++        for (dy, open) in [(25., false), (-25., true)] {
++            let mut swipe = MissionControlSwipe::new(false);
++            assert_eq!(swipe.motion(0., dy, open), SwipeMotion::Wait);
++            assert_eq!(swipe, MissionControlSwipe::Ignore);
++            assert_eq!(swipe.motion(0., -dy, open), SwipeMotion::Wait);
++        }
++    }
++    #[test]
++    fn preserves_horizontal_lock_in_either_direction_and_ignores_locked_session() {
++        for dx in [-20., 20.] {
++            let mut swipe = MissionControlSwipe::new(false);
++            assert_eq!(swipe.motion(dx, 4., false), SwipeMotion::BeginHorizontal);
++            assert_eq!(swipe.motion(0., -100., false), SwipeMotion::Horizontal);
++        }
++        let mut swipe = MissionControlSwipe::new(true);
++        assert_eq!(swipe.motion(0., -100., false), SwipeMotion::Wait);
++    }
++}
+diff --git a/src/input/mod.rs b/src/input/mod.rs
+--- a/src/input/mod.rs
++++ b/src/input/mod.rs
+@@ -41,6 +41,7 @@
+ use smithay::wayland::pointer_constraints::{with_pointer_constraint, PointerConstraint};
+ use touch_overview_grab::TouchOverviewGrab;
+ 
++use self::mission_control::{MissionControlSwipe, SwipeMotion};
+ use self::move_grab::MoveGrab;
+ use self::pick_color_grab::PickColorGrab;
+ use self::pick_window_grab::PickWindowGrab;
+@@ -58,6 +59,7 @@
+ 
+ pub mod backend_ext;
+ pub mod click_grab;
++pub mod mission_control;
+ pub mod move_grab;
+ pub mod pick_color_grab;
+ pub mod pick_window_grab;
+@@ -4092,7 +4094,12 @@
+         }
+ 
+         if event.fingers() == 3 {
+-            self.niri.gesture_swipe_3f_cumulative = Some((0., 0.));
++            if self.niri.config.borrow().gestures.three_finger_overview {
++                self.niri.mission_control_swipe =
++                    Some(MissionControlSwipe::new(self.niri.is_locked()));
++            } else {
++                self.niri.gesture_swipe_3f_cumulative = Some((0., 0.));
++            }
+ 
+             // We handled this event.
+             return;
+@@ -4137,6 +4144,7 @@
+             delta_y = libinput_event.dy_unaccelerated();
+         }
+ 
++        let uninverted_delta_x = delta_x;
+         let uninverted_delta_y = delta_y;
+ 
+         let device = event.device();
+@@ -4149,6 +4157,37 @@
+ 
+         let is_overview_open = self.niri.layout.is_overview_open();
+ 
++        if let Some(swipe) = &mut self.niri.mission_control_swipe {
++            let motion = swipe.motion(uninverted_delta_x, uninverted_delta_y, is_overview_open);
++            let timestamp = Duration::from_micros(event.time());
++            if !self.niri.is_locked() {
++                match motion {
++                    SwipeMotion::Wait => (),
++                    SwipeMotion::BeginHorizontal | SwipeMotion::Horizontal => {
++                        if motion == SwipeMotion::BeginHorizontal {
++                            self.begin_three_finger_horizontal(is_overview_open);
++                        }
++                        if let Some(Some(output)) =
++                            self.niri.layout.view_offset_gesture_update(delta_x, timestamp, true)
++                        {
++                            self.niri.queue_redraw(&output);
++                        }
++                    }
++                    SwipeMotion::BeginOverview { delta } | SwipeMotion::Overview { delta } => {
++                        if matches!(motion, SwipeMotion::BeginOverview { .. }) {
++                            self.niri.layout.overview_gesture_begin();
++                        }
++                        if self.niri.layout.overview_gesture_update(delta, timestamp) == Some(true) {
++                            self.niri.queue_redraw_all();
++                        }
++                    }
++                }
++            }
++            // The compositor owns this gesture from begin to end (even while
++            // pending); never leak unmatched update/end events to clients.
++            return;
++        }
++
+         if let Some((cx, cy)) = &mut self.niri.gesture_swipe_3f_cumulative {
+             *cx += delta_x;
+             *cy += delta_y;
+@@ -4160,23 +4199,7 @@
+ 
+                 if let Some(output) = self.niri.output_under_cursor() {
+                     if cx.abs() > cy.abs() {
+-                        let output_ws = if is_overview_open {
+-                            self.niri.workspace_under_cursor(true)
+-                        } else {
+-                            // We don't want to accidentally "catch" the wrong workspace during
+-                            // animations.
+-                            self.niri.output_under_cursor().and_then(|output| {
+-                                let mon = self.niri.layout.monitor_for_output(&output)?;
+-                                Some((output, mon.active_workspace_ref()))
+-                            })
+-                        };
+-
+-                        if let Some((output, ws)) = output_ws {
+-                            let ws_idx = self.niri.layout.find_workspace_by_id(ws.id()).unwrap().0;
+-                            self.niri
+-                                .layout
+-                                .view_offset_gesture_begin(&output, Some(ws_idx), true);
+-                        }
++                        self.begin_three_finger_horizontal(is_overview_open);
+                     } else {
+                         self.niri
+                             .layout
+@@ -4242,7 +4265,44 @@
+         );
+     }
+ 
++    fn begin_three_finger_horizontal(&mut self, is_overview_open: bool) {
++        let output_ws = if is_overview_open {
++            self.niri.workspace_under_cursor(true)
++        } else {
++            // We don't want to catch the wrong workspace during animations.
++            self.niri.output_under_cursor().and_then(|output| {
++                let mon = self.niri.layout.monitor_for_output(&output)?;
++                Some((output, mon.active_workspace_ref()))
++            })
++        };
++        if let Some((output, ws)) = output_ws {
++            let ws_idx = self.niri.layout.find_workspace_by_id(ws.id()).unwrap().0;
++            self.niri.layout.view_offset_gesture_begin(&output, Some(ws_idx), true);
++        }
++    }
++
+     fn on_gesture_swipe_end<I: InputBackend>(&mut self, event: I::GestureSwipeEndEvent) {
++        if let Some(swipe) = self.niri.mission_control_swipe.take() {
++            match swipe {
++                MissionControlSwipe::Horizontal => {
++                    if let Some(output) = self.niri.layout.view_offset_gesture_end(Some(true)) {
++                        self.niri.queue_redraw(&output);
++                    }
++                }
++                MissionControlSwipe::Overview { was_open } => {
++                    let redraw = if event.cancelled() || self.niri.is_locked() {
++                        self.niri.layout.overview_gesture_cancel(was_open)
++                    } else {
++                        self.niri.layout.overview_gesture_end()
++                    };
++                    if redraw {
++                        self.niri.queue_redraw_all();
++                    }
++                }
++                MissionControlSwipe::Pending { .. } | MissionControlSwipe::Ignore => (),
++            }
++            return;
++        }
+         self.niri.gesture_swipe_3f_cumulative = None;
+ 
+         let mut handled = false;
+diff --git a/src/layout/mod.rs b/src/layout/mod.rs
+--- a/src/layout/mod.rs
++++ b/src/layout/mod.rs
+@@ -4105,6 +4105,23 @@
+         Some(true)
+     }
+ 
++    /// Restore the state before an interrupted interactive overview gesture.
++    pub fn overview_gesture_cancel(&mut self, was_open: bool) -> bool {
++        let Some(OverviewProgress::Gesture(gesture)) = &self.overview_progress else {
++            return false;
++        };
++        self.overview_open = was_open;
++        self.overview_progress = Some(OverviewProgress::Animation(Animation::new(
++            self.clock.clone(),
++            gesture.value,
++            if was_open { 1. } else { 0. },
++            0.,
++            self.options.animations.overview_open_close.0,
++        )));
++        self.set_monitors_overview_state();
++        true
++    }
++
+     pub fn overview_gesture_end(&mut self) -> bool {
+         let Some(OverviewProgress::Gesture(gesture)) = &mut self.overview_progress else {
+             return false;
+diff --git a/src/niri.rs b/src/niri.rs
+--- a/src/niri.rs
++++ b/src/niri.rs
+@@ -130,6 +130,7 @@
+ use crate::dbus::gnome_shell_screenshot::{NiriToScreenshot, ScreenshotToNiri};
+ use crate::frame_clock::FrameClock;
+ use crate::handlers::{configure_lock_surface, XDG_ACTIVATION_TOKEN_TIMEOUT};
++use crate::input::mission_control::MissionControlSwipe;
+ use crate::input::pick_color_grab::PickColorGrab;
+ use crate::input::scroll_swipe_gesture::ScrollSwipeGesture;
+ use crate::input::scroll_tracker::ScrollTracker;
+@@ -388,6 +389,7 @@
+     pub pointer_constraint_position_hint: Option<Point<f64, Logical>>,
+     pub tablet_cursor_location: Option<Point<f64, Logical>>,
+     pub gesture_swipe_3f_cumulative: Option<(f64, f64)>,
++    pub mission_control_swipe: Option<MissionControlSwipe>,
+     pub zoom_pinch_gesture_output: Option<Output>,
+     /// Active touch points for touchscreen pinch-to-zoom (slot → global position).
+     pub touch_points: HashMap<i32, Point<f64, Logical>>,
+@@ -2704,6 +2706,7 @@
+             pointer_constraint_position_hint: None,
+             tablet_cursor_location: None,
+             gesture_swipe_3f_cumulative: None,
++            mission_control_swipe: None,
+             zoom_pinch_gesture_output: None,
+             touch_points: HashMap::new(),
+             touch_pinch_state: None,
