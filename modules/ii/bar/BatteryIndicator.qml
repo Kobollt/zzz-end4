@@ -22,20 +22,22 @@ MouseArea {
         : isMaterial ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnLayer1
 
     implicitWidth: vertical ? Appearance.sizes.verticalBarWidth : 28
-    implicitHeight: vertical ? batteryVisual.height + 2 : Appearance.sizes.barHeight
+    implicitHeight: vertical ? 17 : Appearance.sizes.barHeight
 
     hoverEnabled: !Config.options.bar.tooltips.clickToShow
     Accessible.name: Translation.tr("Battery") + " " + displayText + "%"
 
-    // A short battery silhouette with its percentage inside.
-    // The muted level fill keeps the number legible at every charge level.
+    // Match the rounded Material Symbols in SystemIcons. Keep the existing
+    // fixed 28×bar-height slot, but use a shorter, softer optical silhouette
+    // and an antialiased, proportionally filled interior. No width changes
+    // when the number goes from 9 to 100 or the charging mark appears.
     Item {
         id: batteryVisual
         objectName: "batteryVisual"
         anchors.centerIn: parent
         anchors.alignWhenCentered: false
-        width: Math.min(28, Math.max(20, root.width))
-        height: 15
+        width: Math.min(26, Math.max(20, root.width))
+        height: 14
         scale: Math.max(0, Math.min(1, root.width / width, root.height / height))
 
         Rectangle {
@@ -43,11 +45,14 @@ MouseArea {
             objectName: "batteryBody"
             anchors.left: parent.left
             y: 0
-            width: parent.width - batteryTip.width
+            readonly property real tipOverlap: 0.65
+            width: parent.width - batteryTip.width + tipOverlap
             height: parent.height
-            radius: 3
+            radius: 4.8
+            antialiasing: true
             color: "transparent"
-            border.width: 1
+            border.width: 1.35
+            border.pixelAligned: false
             border.color: root.foreground
 
             Rectangle {
@@ -56,11 +61,12 @@ MouseArea {
                     left: parent.left
                     top: parent.top
                     bottom: parent.bottom
-                    margins: 2
+                    margins: 2.2
                 }
-                width: root.level > 0 ? Math.max(1, Math.round((batteryBody.width - 4) * root.level)) : 0
-                radius: 1
-                color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.18)
+                width: Math.max(0, (batteryBody.width - 4.4) * root.level)
+                radius: Math.min(3.2, width / 2, height / 2)
+                antialiasing: true
+                color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.16)
                 visible: width > 0
             }
 
@@ -72,7 +78,7 @@ MouseArea {
 
                 MaterialSymbol {
                     objectName: "batteryCharging"
-                    width: visible ? (batteryVisual.width < 24 ? 4 : 7) : 0
+                    width: visible ? (batteryVisual.width < 24 ? 4 : root.displayText.length > 2 ? 6 : 7) : 0
                     height: batteryBody.height - 3
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
@@ -90,7 +96,7 @@ MouseArea {
                     text: root.displayText
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
-                    font.pixelSize: batteryVisual.width < 24 ? (root.showCharging ? 7 : 8) : 10
+                    font.pixelSize: batteryVisual.width < 24 ? (root.showCharging ? 7 : 8) : (root.showCharging && root.displayText.length > 2 ? 9 : 10)
                     font.weight: Font.Medium
                     color: root.foreground
                 }
@@ -100,11 +106,12 @@ MouseArea {
         Rectangle {
             id: batteryTip
             objectName: "batteryTip"
-            anchors.left: batteryBody.right
+            x: batteryBody.width - batteryBody.tipOverlap
             y: (batteryBody.height - height) / 2
-            width: 2
-            height: 6
-            radius: 1
+            width: 2.3
+            height: 5.2
+            radius: width / 2
+            antialiasing: true
             color: root.foreground
         }
     }

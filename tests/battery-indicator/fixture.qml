@@ -11,7 +11,7 @@ ShellRoot {
     FloatingWindow {
         visible: true
         width: 540
-        height: 224
+        height: 250
 
         Rectangle {
             id: surface
@@ -102,11 +102,18 @@ ShellRoot {
                         }
                     }
 
-                    Text {
-                        color: "white"
-                        font.pixelSize: 11
-                        text: "Actual bar group · " + group.width + " × " + group.height
+                    Bar.BarGroup {
+                        Layout.fillHeight: true
+                        currentIndex: 1
+                        totalCount: 2
+                        Bar.SystemIcons { id: neighbors; Layout.fillHeight: true }
                     }
+                }
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.top: parent.bottom; anchors.topMargin: 8
+                    text: "Actual bar group + adjacent System Icons"
+                    color: "#d8dbd4"; font.pixelSize: 11
                 }
             }
         }
@@ -158,8 +165,10 @@ ShellRoot {
                 const expectedText = String(Math.round(expected * 100));
                 check(visual && body && tip && fill && bolt && label && readout, "missing indicator parts");
                 check(indicator.displayText === expectedText && label.text === expectedText, "incorrect percentage");
-                check(body.width > body.height && body.x + body.width === tip.x, "battery not horizontal");
-                check(visual.width === Math.min(28, Math.max(20, indicator.width)) && visual.height === 15, "battery geometry too large");
+                check(body.width > body.height && Math.abs(body.x + body.width - tip.x - body.tipOverlap) < 0.001, "battery not horizontal");
+                check(visual.width === Math.min(26, Math.max(20, indicator.width)) && visual.height === 14, "battery geometry too large");
+                check(body.radius >= 4.5 && body.antialiasing && !body.border.pixelAligned && body.border.width > 1 && body.border.width < 1.6, "rigid border geometry");
+                check(tip.antialiasing && tip.radius === tip.width/2 && Math.abs(tip.x + tip.width - visual.width) < 0.001, "tip has seam/overflow");
                 check(label.contentWidth <= label.width && label.contentHeight <= label.height + 2, "text clipped");
                 check(label.horizontalAlignment === Text.AlignHCenter, "label not centered");
                 check(readout.x >= 1 && readout.x + readout.width <= body.width - 1
@@ -167,9 +176,10 @@ ShellRoot {
                 check(Math.abs(readout.x + readout.width / 2 - body.width / 2) <= 0.5
                     && Math.abs(readout.y + readout.height / 2 - body.height / 2) <= 0.5, "readout not centered");
                 check(body.y + body.height / 2 === tip.y + tip.height / 2, "tip not centered");
-                check(fill.width >= 0 && fill.width <= body.width - 4, "fill overflows");
-                check(fill.width === (expected > 0 ? Math.max(1, Math.round((body.width - 4) * expected)) : 0), "fill wrong");
-                check(fill.x + fill.width <= body.width - 2 && fill.y >= 2 && fill.y + fill.height <= body.height - 2, "fill outside battery");
+                check(fill.width >= 0 && fill.width <= body.width - 4.4, "fill overflows");
+                check(Math.abs(fill.width - (body.width - 4.4) * expected) < 0.001, "fill wrong");
+                check(fill.x + fill.width <= body.width - 2 + 0.001 && fill.y >= 2 && fill.y + fill.height <= body.height - 2 + 0.001, "fill outside battery");
+                check(fill.antialiasing && fill.radius <= fill.width/2 && fill.radius <= fill.height/2, "fill radius incorrect");
                 const charging = state.charging && expected < 1;
                 check(bolt.visible === charging, "charging mark state wrong");
                 check(fill.visible === (expected > 0), "fill visibility wrong");
@@ -210,12 +220,26 @@ ShellRoot {
                 if (capturePending || !Config.ready || !groupLoader.item || examples.count !== surface.samples.length)
                     return;
                 try {
+                    if (index < 0) {
+                        Config.options.bar.cornerStyle = 4;
+                        Config.options.bar.indicators.showKeyboardLayout = false;
+                        Config.options.bar.indicators.showVolume = true;
+                        Config.options.bar.indicators.showMutedMicrophone = true;
+                        Config.options.bar.indicators.showNetwork = true;
+                        Config.options.bar.indicators.showBluetooth = true;
+                        Config.options.bar.indicators.showNotifications = true;
+                        BarSystemIcons.microphoneMuted = true;
+                        BarSystemIcons.bluetoothAvailable = true;
+                        Network.materialSymbol = "wifi";
+                        Notifications.silent = true;
+                    }
                     if (index >= 0) {
                         const state = states[index];
                         for (let i = 0; i < examples.count; ++i)
                             assertGeometry(examples.itemAt(i).indicator, state);
                         assertGeometry(groupLoader.item, state);
                         check(group.width === 38 && group.height === 40, "bar group sizing");
+                        check(neighbors.hasVisibleIcons && find(neighbors,"volumeIcon").visible && find(neighbors,"networkIcon").visible,"neighboring icon fixture missing");
                         console.log("QA_BATTERY_STATE", index, state.percentage, state.charging, group.width, group.height);
                         if (index === 0 || index === 3 || index === 5 || index === 6) {
                             const name = "battery-" + index + ".png";
