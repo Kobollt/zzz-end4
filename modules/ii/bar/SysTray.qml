@@ -28,7 +28,7 @@ Item {
         if (unpinnedItems.length == 0) root.closeOverflowMenu()
     }
 
-    function grabFocus() { focusGrab.active = true }
+    function grabFocus() { if (WM.compositor === "hyprland") focusGrab.active = true }
     function setExtraWindowAndGrabFocus(window) {
         if (root.activeMenu && root.activeMenu !== window) {
             if (typeof root.activeMenu.close === "function")
@@ -38,11 +38,52 @@ Item {
         root.activeMenu = window
         root.grabFocus()
     }
-    function releaseFocus() { focusGrab.active = false }
+    function releaseFocus(window) {
+        if (root.activeMenu !== window) return
+        root.activeMenu = null
+        focusGrab.active = false
+    }
     function closeOverflowMenu() { focusGrab.active = false }
 
     onTrayOverflowOpenChanged: {
         if (root.trayOverflowOpen) root.grabFocus()
+    }
+
+    // Native grabs dismiss clicks going to another Wayland client. A click
+    // on a different control belonging to our own bar may still be delivered
+    // to the same client. Observe it passively, never intercept the action.
+    property var clickObservers: []
+    function clearClickObservers() {
+        for (const observer of clickObservers) {
+            if (observer) observer.destroy()
+        }
+        clickObservers = []
+    }
+    function syncClickObservers() {
+        clearClickObservers()
+        if (WM.compositor !== "niri" || !activeMenu) return
+        const targets = [root.QsWindow.window?.contentItem, activeMenu.anchor.window?.contentItem]
+        for (const target of new Set(targets)) {
+            if (target) clickObservers.push(clickAway.createObject(target))
+        }
+    }
+    onActiveMenuChanged: syncClickObservers()
+    Component.onDestruction: clearClickObservers()
+
+    Component {
+        id: clickAway
+        MouseArea {
+            anchors.fill: parent
+            z: 10000
+            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+            onPressed: event => {
+                const menu = root.activeMenu
+                // Decline the actual press, letting the real control behind
+                // us handle it. Only dismiss the menu which was open then.
+                event.accepted = false
+                Qt.callLater(() => { if (menu && root.activeMenu === menu) menu.close() })
+            }
+        }
     }
 
     HyprlandFocusGrab {
@@ -120,7 +161,7 @@ Item {
                             item: modelData
                             Layout.fillHeight: !root.vertical
                             Layout.fillWidth: root.vertical
-                            onMenuClosed: root.releaseFocus()
+                            onMenuClosed: window => root.releaseFocus(window)
                             onMenuOpened: (qsWindow) => root.setExtraWindowAndGrabFocus(qsWindow)
                         }
                     }
@@ -138,7 +179,7 @@ Item {
                 Layout.fillWidth: root.vertical
                 Layout.leftMargin:  6
                 Layout.rightMargin: 6
-                onMenuClosed: root.releaseFocus()
+                onMenuClosed: window => root.releaseFocus(window)
                 onMenuOpened: (qsWindow) => root.setExtraWindowAndGrabFocus(qsWindow)
             }
         }

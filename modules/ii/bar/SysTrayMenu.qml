@@ -18,6 +18,12 @@ PopupWindow {
     signal menuOpened(qsWindow: var) // Correct type is QsWindow, but QML does not like that
 
     color: "transparent"
+    // Niri does not implement the Hyprland focus-grab extension. Use the
+    // compositor's native xdg-popup grab for transient tray menus.
+    grabFocus: WM.compositor === "niri"
+    property bool presented: false
+    onVisibleChanged: if (!visible && presented) close()
+
     property real padding: Appearance.sizes.elevationMargin
 
     implicitHeight: {
@@ -36,19 +42,30 @@ PopupWindow {
     }
 
     function open() {
-        root.visible = true;
-        root.menuOpened(root);
+        if (presented) return
+        presented = true
+        root.visible = true
+        root.menuOpened(root)
+        Qt.callLater(() => { if (presented) menuInput.forceActiveFocus() })
     }
 
     function close() {
-        root.visible = false;
+        if (!presented) return
+        presented = false
+        root.visible = false
         while (stackView.depth > 1)
-            stackView.pop();
-        root.menuClosed();
+            stackView.pop()
+        root.menuClosed()
     }
 
     MouseArea {
+        id: menuInput
         anchors.fill: parent
+        focus: true
+        Keys.onEscapePressed: {
+            if (stackView.depth > 1) stackView.pop()
+            else root.close()
+        }
         acceptedButtons: Qt.BackButton | Qt.RightButton
         onPressed: event => {
             if ((event.button === Qt.BackButton || event.button === Qt.RightButton) && stackView.depth > 1)
