@@ -46,20 +46,12 @@ Item {
             verticalAlignment: Text.AlignVCenter
         }
 
-        Rectangle {
+        StickerMeter {
             id: meter
             x: 55; y: 20
-            width: parent.width - 137; height: 11
-            radius: height / 2
-            color: Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.19)
-            clip: true
-            Rectangle {
-                width: meter.width * root.fraction
-                height: meter.height
-                radius: meter.radius
-                color: root.ink
-                Behavior on width { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
-            }
+            width: Math.max(0, parent.width - 137); height: 11
+            ink: root.ink
+            fraction: root.fraction
         }
 
         StickerLabel {
