@@ -132,6 +132,9 @@ def main():
     # A custom-format row is emitted at Fastfetch's normal right-of-photo
     # cursor, and the next rows are reserved for the graphic.
     base["modules"] = [{"type": "custom", "format": image}] + ["break"] * (banner_rows - 1) + (["break"] if args.rows >= 20 else []) + base["modules"][2:]
+    # Match the wordmark width with a connected, full-height block strip.
+    # This retains the existing PC wall motif without changing row count.
+    base["modules"][-1]["key"] = "█" * cols
     right_width = args.columns - args.photo_width - 2
     for module in base["modules"]:
         if not isinstance(module, dict):

@@ -88,6 +88,9 @@ class FastfetchProfile(unittest.TestCase):
                 self.assertEqual(call[1], "GENERATED")
                 module = call[-1]["modules"][0]
                 self.assertIn("\x1b_Ga=T,f=100", module["format"])
+                footer=call[-1]["modules"][-1]["key"]
+                self.assertTrue(footer and set(footer)=={"█"})
+                self.assertEqual(len(footer), int(module["format"].split(",c=")[1].split(",")[0]))
                 self.assertNotIn("KOBOLLT", [m.get("key") for m in call[-1]["modules"] if isinstance(m,dict)])
                 self.assertEqual(call[call.index("--logo-type") + 1], "kitty")
                 self.assertEqual(call[call.index("--logo-width") + 1], str(expected))
@@ -114,7 +117,7 @@ class FastfetchProfile(unittest.TestCase):
                 self.assertEqual(len([s for s in lines if s.startswith(("█","╚")) and s != "█"*width]), 6)
                 self.assertLessEqual(max(map(len, lines)), width)
             else:
-                self.assertIn("██ ██ ██", out)
+                self.assertIn("████████", out)
                 self.assertIn("h ", out)
 
 
