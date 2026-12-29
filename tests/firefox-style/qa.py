@@ -57,8 +57,25 @@ for _ in range(30):
     if d['tabs'] and d['css']: break
     time.sleep(.3)
 print('base',d);assert d['tabs']>20 and d['css']=='#131412' and 'JetBrains' in d['url'],d
+# Start with a sparse tab strip and grow to 12, 13 and 30.
+density_measure="""let a=document.getElementById('tabbrowser-arrowscrollbox'), b=a.shadowRoot.querySelector('[part=scrollbox]'), t=gBrowser.selectedTab, tabs=[...gBrowser.tabs].filter(n=>!n.pinned&&!n.hidden), o=tabs.find(n=>n!==t), r=b.getBoundingClientRect();return {overflow:a.overflowing,count:tabs.length,ready:tabs.filter(n=>n.hasAttribute('fadein')&&n.getBoundingClientRect().width>40).length,outer:window.outerWidth,box:b.clientWidth,host:a.getBoundingClientRect().width,range:b.scrollWidth-b.clientWidth,active:t.getBoundingClientRect().width,inactive:o?.getBoundingClientRect().width,activeMin:getComputedStyle(t).minWidth,slot:getComputedStyle(t).getPropertyValue('--zzz-tab-slot'),arrows:[a.shadowRoot.getElementById('scrollbutton-up').getBoundingClientRect().width,a.shadowRoot.getElementById('scrollbutton-down').getBoundingClientRect().width],shown:tabs.filter(n=>{let x=n.getBoundingClientRect();return x.left>=r.left-3&&x.right<=r.right+3}).length,scroll:b.scrollLeft};"""
+def settle(n):
+    for _ in range(60):
+        d=js(density_measure)
+        if d['count']==n and d['ready']==n and d['active']>40 and d['inactive']>40 and d['arrows']==[0,0]:break
+        time.sleep(.2)
+    time.sleep(1.5)
+    d=js(density_measure); print(n,d,flush=True);assert d['ready']==n,d;return d
+def grow(n):
+    js(f"while(gBrowser.tabs.length<{n})gBrowser.addTab('about:blank',{{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal(),skipAnimation:true}});gBrowser.selectedTab.focus();return true;")
+    return settle(n)
+d=grow(3);assert d['range']<=2 and d['active']<=max(196,d['box']/12+26),d
+d=grow(12);
+if d['box']>=888: assert d['range']<=3 and d['shown']==12,d
+d=grow(13); assert d['range']>20,d
+
 # Real tab strip with a large local collection: each tab persists and native scroll can expose it.
-d=js('''for(let i=0;i<20;i++) gBrowser.addTab('about:blank',{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()}); gBrowser.selectedTab=gBrowser.tabs[gBrowser.tabs.length-1]; return {count:gBrowser.tabs.length,pref:Services.prefs.getBoolPref('browser.fullscreen.autohide'),vertical:Services.prefs.getBoolPref('sidebar.verticalTabs'),hidden:[...gBrowser.tabs].filter(t=>t.hidden).length};''')
+d=js('''while(gBrowser.tabs.length<30) gBrowser.addTab('about:blank',{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal(),skipAnimation:true}); gBrowser.selectedTab=gBrowser.tabs[gBrowser.tabs.length-1]; return {count:gBrowser.tabs.length,pref:Services.prefs.getBoolPref('browser.fullscreen.autohide'),vertical:Services.prefs.getBoolPref('sidebar.verticalTabs'),hidden:[...gBrowser.tabs].filter(t=>t.hidden).length};''')
 assert d['count']>=20 and not d['pref'] and not d['vertical'] and not d['hidden'],d;print('tabs',d)
 time.sleep(1)
 # Check actual scrollbox shadow parts and active tab geometry.
@@ -68,7 +85,7 @@ for _ in range(50):
     if d['overflow'] and d['active']>=94 and d['upWidth']==0 and d['visible']: break
     time.sleep(.2)
 print('overflow selected',d);assert d['overflow'] and d['active']>=d['inactive']+20 and d['upWidth']==0 and d['downWidth']==0 and d['range']>0 and d['visible'],d
-js("let a=document.getElementById('tabbrowser-arrowscrollbox');a.scrollByPixels(-2000,true);return true;");time.sleep(1.3)
+js("let a=document.getElementById('tabbrowser-arrowscrollbox');a.scrollByPixels(-100000,true);return true;");time.sleep(1.3)
 js("gBrowser.selectedTab=gBrowser.tabs[0];gBrowser.selectedTab.focus();return true;")
 for _ in range(50):
     d=js(measure)
@@ -77,7 +94,7 @@ for _ in range(50):
 print('selection scroll start',d);assert d['visible'] and d['scroll']<5 and d['active']>=d['inactive']+20,d
 js("let a=document.getElementById('tabbrowser-arrowscrollbox');for(let i=0;i<4;i++)a.dispatchEvent(new WheelEvent('wheel',{deltaX:90,deltaMode:0,bubbles:true,cancelable:true}));return true;");time.sleep(1.0)
 d=js(measure);print('native scroll',d);assert d['scroll']>50,d
-js("let a=document.getElementById('tabbrowser-arrowscrollbox');a.scrollByPixels(2000,true);return true;");time.sleep(1.3)
+js("let a=document.getElementById('tabbrowser-arrowscrollbox');a.scrollByPixels(100000,true);return true;");time.sleep(1.3)
 js("gBrowser.selectedTab=gBrowser.tabs[gBrowser.tabs.length-1];return true;")
 for _ in range(50):
     d=js(measure)
@@ -86,7 +103,7 @@ for _ in range(50):
 print('selection scroll end',d);assert d['visible'] and d['scroll']>50,d
 
 js("gBrowser.selectedTab=gBrowser.addTab('http://127.0.0.1:8888/',{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()});return true;");time.sleep(1)
-js("document.getElementById('tabbrowser-arrowscrollbox').scrollByPixels(2000,true);return true;")
+js("document.getElementById('tabbrowser-arrowscrollbox').scrollByPixels(100000,true);return true;")
 for _ in range(50):
     d=js(measure)
     if d['visible'] and d['active']>=94: break

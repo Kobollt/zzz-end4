@@ -98,10 +98,21 @@
     --tab-min-width: 72px !important;
     --tab-max-width: 195px !important;
   }
-  /* Give the selected regular tab breathing room when tabs become compressed.
-     Keep pinned tabs, split views, wheel scrolling and selection reveal native. */
+  /* Use the actual horizontal scrollbox width, not the monitor width.
+     Twelve regular tabs share it; narrower windows keep a readable floor.
+     Reserve 24px for the selected tab and 40px for the native new-tab button.
+     Pinned and split tabs retain their native sizes. */
+  #tabbrowser-arrowscrollbox[orient="horizontal"] {
+    container-type: inline-size;
+    min-width: 0;
+  }
+  #tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab[fadein]:not([pinned], [closing], tab-split-view-wrapper .tabbrowser-tab) {
+    --zzz-tab-slot: max(var(--tab-min-width-pref, var(--tab-min-width)), calc((100cqi - 64px) / 12));
+    min-width: calc(var(--zzz-tab-slot) + var(--tab-min-width-extra-icons, 0px) + var(--tab-min-width-uidensity, 0px)) !important;
+    max-width: max(var(--tab-max-width), calc(var(--zzz-tab-slot) + 24px)) !important;
+  }
   #tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab[selected][fadein]:not([pinned], [closing], tab-split-view-wrapper .tabbrowser-tab) {
-    min-width: calc(var(--tab-min-width-pref, var(--tab-min-width)) + var(--tab-min-width-extra-icons, 0px) + var(--tab-min-width-uidensity, 0px) + 24px) !important;
+    min-width: calc(var(--zzz-tab-slot) + var(--tab-min-width-extra-icons, 0px) + var(--tab-min-width-uidensity, 0px) + 24px) !important;
   }
   /* User-origin Firefox CSS matches shadow-tree elements directly, not ::part().
      Inherit a flag only from the two horizontal tab scrollboxes. */
