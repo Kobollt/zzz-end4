@@ -66,7 +66,7 @@ MouseArea {
                 width: Math.max(0, (batteryBody.width - 4.4) * root.level)
                 radius: Math.min(3.2, width / 2, height / 2)
                 antialiasing: true
-                color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.16)
+                color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, root.isLow && !root.isCharging ? 0.16 : 0.23)
                 visible: width > 0
             }
 

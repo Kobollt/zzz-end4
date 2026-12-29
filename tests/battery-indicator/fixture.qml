@@ -183,6 +183,11 @@ ShellRoot {
                 const charging = state.charging && expected < 1;
                 check(bolt.visible === charging, "charging mark state wrong");
                 check(fill.visible === (expected > 0), "fill visibility wrong");
+                const fillAlpha = expected <= Config.options.battery.low / 100 && !state.charging ? 0.16 : 0.23;
+                check(Math.abs(fill.color.a - fillAlpha) <= 1 / 255, "battery fill contrast wrong");
+                check(Math.abs(fill.color.r - indicator.foreground.r) <= 1 / 255
+                    && Math.abs(fill.color.g - indicator.foreground.g) <= 1 / 255
+                    && Math.abs(fill.color.b - indicator.foreground.b) <= 1 / 255, "battery fill theme wrong");
                 if (!charging)
                     check(label.x === 0 && label.width === readout.width, "number not centered");
                 check(label.color === indicator.foreground && body.border.color === indicator.foreground, "theme mismatch");
