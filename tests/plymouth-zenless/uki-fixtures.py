@@ -17,14 +17,14 @@ def cpio(files):
     return bytes(out)
 
 
-def initrd(theme):
+def initrd(theme, marker=b''):
     early = cpio({'early_cpio': b'1'})
-    main = cpio({'etc/plymouth/plymouthd.conf': f'[Daemon]\nTheme={theme}\n'.encode()})
+    main = cpio({'etc/plymouth/plymouthd.conf': f'[Daemon]\nTheme={theme}\n'.encode(), 'fixture-marker': marker})
     return early+subprocess.run(['zstd','-q','-c'], input=main, stdout=subprocess.PIPE, check=True).stdout
 
 
-def pe(path, theme, kernel=b'kernel-placeholder', line=b'root=/dev/synthetic quiet splash\n\0', signed=False):
-    sections = {'.linux': kernel, '.uname': b'7.3.0-synthetic', '.cmdline': line, '.osrel': b'NAME=Synthetic\n', '.initrd': initrd(theme)}
+def pe(path, theme, kernel=b'kernel-placeholder', line=b'root=/dev/synthetic quiet splash\n\0', signed=False, marker=b''):
+    sections = {'.linux': kernel, '.uname': b'7.3.0-synthetic', '.cmdline': line, '.osrel': b'NAME=Synthetic\n', '.initrd': initrd(theme, marker)}
     data = bytearray(512)
     data[:2] = b'MZ';struct.pack_into('<I',data,60,64);data[64:68]=b'PE\0\0'
     struct.pack_into('<HHIIIHH',data,68,0xAA64,len(sections),0,0,0,240,0)
@@ -47,6 +47,7 @@ if __name__ == '__main__':
     dest=Path(sys.argv[1]);dest.mkdir(parents=True,exist_ok=True)
     pe(dest/'old.efi','omarchy')
     pe(dest/'new.efi','zenless-unlock',line=b'root=/dev/synthetic quiet splash \n\0')
+    pe(dest/'redesign.efi','zenless-unlock',marker=b'redesign')
     pe(dest/'wrong-kernel.efi','zenless-unlock',kernel=b'wrong-kernel')
     pe(dest/'wrong-cmdline.efi','zenless-unlock',line=b'root=/dev/not-allowed splash\0')
     pe(dest/'wrong-theme.efi','omarchy')

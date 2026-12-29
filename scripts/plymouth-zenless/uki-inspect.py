@@ -108,7 +108,7 @@ def main():
     old_theme = embedded_theme(old[".initrd"], args.work)
     print(f"Original embedded Plymouth theme: {old_theme}")
     if args.new is None:
-        require(old_theme == "omarchy", "Original UKI does not select Omarchy; no automatic replacement")
+        require(old_theme in ("omarchy", "zenless-unlock"), "Unexpected original Plymouth theme; no automatic replacement")
         if ".cmdline" in old:
             cmdline = normalized(old[".cmdline"])
             require(b"\0" not in cmdline and cmdline, "Invalid embedded kernel command line")

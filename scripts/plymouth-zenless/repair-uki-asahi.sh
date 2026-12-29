@@ -1,18 +1,23 @@
 #!/usr/bin/env bash
-# Repair only the runtime-confirmed Limine UKI. Run explicitly with sudo.
+# Repair the runtime-confirmed Limine UKI and its single config hash pin.
 # No entry-tool, bootloader install, LUKS/EFI-variable/PAM changes, or reboot.
 set -euo pipefail
 export PATH=/usr/bin:/bin
 umask 077
 [[ $# == 0 && $EUID == 0 ]] || { echo 'Run explicitly with sudo bash repair-uki-asahi.sh' >&2; exit 2; }
 here=$(realpath "$(dirname "$0")")
-uki=/boot/efi/EFI/Linux/omarchy_linux-aurora.efi
+esp=/boot/efi
+uki=$esp/EFI/Linux/omarchy_linux-aurora.efi
+config=$esp/limine.conf
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 [[ $(uname -m) == aarch64 ]] || fail 'Only inspected Asahi aarch64 layout is supported.'
 for cmd in mkinitcpio lsinitcpio python3 zstd bsdtar findmnt stat df cmp sync flock; do command -v "$cmd" >/dev/null || fail "Missing tool: $cmd"; done
 [[ $(findmnt -nr -o TARGET -T /boot/efi) == /boot/efi && $(findmnt -nr -o FSTYPE -T /boot/efi) == vfat ]] || fail 'Expected mounted vfat ESP at /boot/efi.'
 for dir in /boot /boot/efi /boot/efi/EFI /boot/efi/EFI/Linux /var/lib; do [[ -d "$dir" && ! -L "$dir" ]] || fail "Unsafe path: $dir"; done
-[[ -f "$uki" && ! -L "$uki" ]] || fail 'Missing/unsafe selected UKI.'
+[[ -f "$uki" && ! -L "$uki" && -f "$config" && ! -L "$config" ]] || fail 'Missing/unsafe selected UKI or config.'
+mapfile -d '' -t configs < <(find "$esp" -xdev -iname limine.conf -type f -print0)
+[[ ${#configs[@]} == 1 && ${configs[0]} == "$config" ]] || fail 'Multiple/alternate Limine configurations; inspect before modifying.'
+if grep -Eiq "^[[:space:]]*ENABLE_ENROLL_LIMINE_CONFIG[[:space:]]*=[[:space:]]*['\"]?yes([[:space:]'\"]|$)" /etc/default/limine; then fail 'Config hash enrollment enabled; do not edit without vendor enrollment plan.'; fi
 # Verify the runtime firmware variables read-only. Never update EFI NVRAM.
 python3 - <<'PY'
 from pathlib import Path
@@ -49,9 +54,10 @@ done
 backup=$(mktemp -d /var/lib/zenless-uki-backup.XXXXXXXX)
 chmod 0700 "$backup"
 cp -- "$uki" "$backup/original.efi"
-cmp -s -- "$uki" "$backup/original.efi" || fail 'Original UKI backup verification failed.'
-printf 'Verified private backup: %s/original.efi\n' "$backup"
-# Compare embedded settings exactly; this first check proves old selector is Omarchy.
+cp -- "$config" "$backup/limine.conf.original"
+cmp -s -- "$uki" "$backup/original.efi" && cmp -s -- "$config" "$backup/limine.conf.original" || fail 'Original UKI/config backup verification failed.'
+printf 'Verified private backup: %s/{original.efi,limine.conf.original}\n' "$backup"
+# Compare embedded settings exactly; old selector must be a known theme.
 python3 "$here/uki-inspect.py" "$backup/original.efi" "$backup"
 args=(--kernel "$version" --uki "$backup/new.efi" --nopost)
 if [[ -f "$backup/cmdline" ]]; then args+=(--cmdline "$backup/cmdline"); else args+=(--no-cmdline); fi
@@ -71,33 +77,60 @@ done
 for f in usr/lib/systemd/system-generators/systemd-cryptsetup-generator usr/lib/systemd/systemd-cryptsetup; do
   grep -Eq "^/?${f}$" <<< "$old_listing" && grep -Eq "^/?${f}$" <<< "$new_listing" || fail "Cannot verify preserved encryption component: $f"
 done
-# All checks precede any ESP writes. Preserve the old image on root filesystem.
-# The only on-ESP write is a staged sibling then rename over the same file.
-temp= installed=0
+# Validate that the original pin matches the verified original image and
+# prepare an exact byte-for-byte config diff containing only the new digest.
+python3 "$here/limine-uki-hash.py" "$backup/limine.conf.original" "$backup/original.efi" "$backup/new.efi" "$backup/limine.conf.new" --require-old
+if cmp -s "$backup/original.efi" "$backup/new.efi" && cmp -s "$backup/limine.conf.original" "$backup/limine.conf.new"; then
+  echo 'UKI AND LIMINE HASH ALREADY VERIFIED. No changes.'; exit 0
+fi
+# Stage BOTH validated files on the same ESP and restore BOTH original files
+# on any normal failure/interruption. No entry-tool or bootloader replacement.
+# Pair renames cannot be atomic as a unit across a hard power loss; keep the
+# original root-only backup, and never deliberately power off mid-transaction.
+uki_temp= config_temp= installed=0
+restore_one() {
+  local original=$1 destination=$2 rescue
+  rescue=$(mktemp --tmpdir="$(dirname "$destination")" .zenless-rescue.XXXXXXXX)
+  if cp -- "$original" "$rescue" && cmp -s "$original" "$rescue" && sync -f "$rescue" && mv -fT -- "$rescue" "$destination" && sync -f "$destination" && cmp -s "$original" "$destination"; then
+    return 0
+  fi
+  rm -f -- "$rescue" || true
+  return 1
+}
 rollback() {
-  rc=$?; trap - EXIT INT TERM
-  [[ -z "$temp" ]] || rm -f -- "$temp"
+  local rc=$? uki_restored=0 config_restored=0
+  trap - EXIT INT TERM
+  [[ -z "$uki_temp" ]] || rm -f -- "$uki_temp"
+  [[ -z "$config_temp" ]] || rm -f -- "$config_temp"
   if (( rc != 0 && installed )); then
-    echo 'Verification failed after replacement. Restoring original UKI; do not reboot yet.' >&2
-    rescue=$(mktemp --tmpdir="$(dirname "$uki")" .zenless-rescue.XXXXXXXX.efi)
-    if cp -- "$backup/original.efi" "$rescue" && cmp -s "$backup/original.efi" "$rescue" && sync -f "$rescue" && mv -fT -- "$rescue" "$uki" && sync -f "$uki" && cmp -s "$backup/original.efi" "$uki"; then
-      echo 'Original EFI image restored.' >&2
+    echo 'Verification failed during pair replacement. Restoring original UKI and config; do not reboot yet.' >&2
+    restore_one "$backup/original.efi" "$uki" && uki_restored=1
+    restore_one "$backup/limine.conf.original" "$config" && config_restored=1
+    if (( uki_restored && config_restored )); then
+      echo 'Original EFI image and Limine config restored.' >&2
     else
-      echo "RESTORE FAILED. DO NOT REBOOT. Original secured at $backup/original.efi" >&2
+      echo "RESTORE FAILED. DO NOT REBOOT. Both originals secured at $backup" >&2
     fi
   fi
   exit "$rc"
 }
 trap rollback EXIT; trap 'exit 130' INT; trap 'exit 143' TERM
-# Refuse if another updater changed original since our backup.
-cmp -s "$backup/original.efi" "$uki" || fail 'UKI changed concurrently; aborting.'
-temp=$(mktemp --tmpdir="$(dirname "$uki")" .zenless-staged.XXXXXXXX.efi)
-cp -- "$backup/new.efi" "$temp"
-cmp -s "$backup/new.efi" "$temp" || fail 'Staged UKI copy mismatch.'
-sync -f "$temp"
+# Refuse if another updater changed either input since our backup.
+cmp -s "$backup/original.efi" "$uki" && cmp -s "$backup/limine.conf.original" "$config" || fail 'Boot files changed concurrently; aborting.'
+uki_temp=$(mktemp --tmpdir="$(dirname "$uki")" .zenless-staged.XXXXXXXX.efi)
+config_temp=$(mktemp --tmpdir="$esp" .zenless-limine-staged.XXXXXXXX)
+cp -- "$backup/new.efi" "$uki_temp"
+cp -- "$backup/limine.conf.new" "$config_temp"
+cmp -s "$backup/new.efi" "$uki_temp" && cmp -s "$backup/limine.conf.new" "$config_temp" || fail 'Staged UKI/config copy mismatch.'
+sync -f "$uki_temp"; sync -f "$config_temp"
+cmp -s "$backup/original.efi" "$uki" && cmp -s "$backup/limine.conf.original" "$config" || fail 'Boot files changed concurrently; aborting.'
 installed=1
-mv -fT -- "$temp" "$uki"; temp=
-sync -f "$uki"
-cmp -s "$backup/new.efi" "$uki" || fail 'Installed UKI copy mismatch.'
+mv -fT -- "$uki_temp" "$uki"; uki_temp=
+mv -fT -- "$config_temp" "$config"; config_temp=
+sync -f "$uki"; sync -f "$config"
+cmp -s "$backup/new.efi" "$uki" && cmp -s "$backup/limine.conf.new" "$config" || fail 'Installed UKI/config copy mismatch.'
+# Recheck the live pin against live bytes after both replacements.
+python3 "$here/limine-uki-hash.py" "$config" "$backup/original.efi" "$uki" "$backup/limine.conf.final"
+cmp -s "$config" "$backup/limine.conf.final" || fail 'Live UKI digest does not match installed Limine pin.'
 trap - EXIT INT TERM
-printf 'UKI VERIFIED AND INSTALLED: %s\nBackup: %s/original.efi\nReboot only when ready. Boot entries, kernel and encryption parameters unchanged.\n' "$uki" "$backup"
+printf 'UKI AND LIMINE HASH VERIFIED AND INSTALLED: %s\nBackup: %s/{original.efi,limine.conf.original}\nReboot only when ready. Boot entries, kernel and encryption parameters unchanged.\n' "$uki" "$backup"
