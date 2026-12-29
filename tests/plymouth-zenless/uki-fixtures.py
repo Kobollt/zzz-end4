@@ -17,14 +17,17 @@ def cpio(files):
     return bytes(out)
 
 
-def initrd(theme, marker=b''):
+def initrd(theme, marker=b'', assets=None):
     early = cpio({'early_cpio': b'1'})
-    main = cpio({'etc/plymouth/plymouthd.conf': f'[Daemon]\nTheme={theme}\n'.encode(), 'fixture-marker': marker})
+    members = {'etc/plymouth/plymouthd.conf': f'[Daemon]\nTheme={theme}\n'.encode(), 'fixture-marker': marker}
+    if assets:
+        members.update({'usr/share/plymouth/themes/zenless-unlock/'+name: value for name,value in assets.items()})
+    main = cpio(members)
     return early+subprocess.run(['zstd','-q','-c'], input=main, stdout=subprocess.PIPE, check=True).stdout
 
 
-def pe(path, theme, kernel=b'kernel-placeholder', line=b'root=/dev/synthetic quiet splash\n\0', signed=False, marker=b''):
-    sections = {'.linux': kernel, '.uname': b'7.3.0-synthetic', '.cmdline': line, '.osrel': b'NAME=Synthetic\n', '.initrd': initrd(theme, marker)}
+def pe(path, theme, kernel=b'kernel-placeholder', line=b'root=/dev/synthetic quiet splash\n\0', signed=False, marker=b'', assets=None):
+    sections = {'.linux': kernel, '.uname': b'7.3.0-synthetic', '.cmdline': line, '.osrel': b'NAME=Synthetic\n', '.initrd': initrd(theme, marker, assets)}
     data = bytearray(512)
     data[:2] = b'MZ';struct.pack_into('<I',data,60,64);data[64:68]=b'PE\0\0'
     struct.pack_into('<HHIIIHH',data,68,0xAA64,len(sections),0,0,0,240,0)
@@ -45,10 +48,22 @@ def pe(path, theme, kernel=b'kernel-placeholder', line=b'root=/dev/synthetic qui
 
 if __name__ == '__main__':
     dest=Path(sys.argv[1]);dest.mkdir(parents=True,exist_ok=True)
+    source=Path(__file__).resolve().parents[2]/'scripts/plymouth-zenless/theme'
+    approved={p.name:p.read_bytes() for p in source.iterdir() if p.is_file()}
+    old_assets=approved.copy();old_assets['setup.png']+=b'old fixture bytes'
+    wrong_assets=approved.copy();wrong_assets['panel.png']+=b'corrupt fixture bytes'
+    old_dir=dest/'old-theme';old_dir.mkdir()
+    for name,value in old_assets.items(): (old_dir/name).write_bytes(value)
     pe(dest/'old.efi','omarchy')
-    pe(dest/'new.efi','zenless-unlock',line=b'root=/dev/synthetic quiet splash \n\0')
-    pe(dest/'redesign.efi','zenless-unlock',marker=b'redesign')
-    pe(dest/'wrong-kernel.efi','zenless-unlock',kernel=b'wrong-kernel')
-    pe(dest/'wrong-cmdline.efi','zenless-unlock',line=b'root=/dev/not-allowed splash\0')
+    pe(dest/'old-zenless.efi','zenless-unlock',assets=old_assets)
+    pe(dest/'new.efi','zenless-unlock',line=b'root=/dev/synthetic quiet splash \n\0',assets=approved)
+    pe(dest/'redesign.efi','zenless-unlock',marker=b'redesign',assets=approved)
+    pe(dest/'wrong-asset.efi','zenless-unlock',assets=wrong_assets)
+    pe(dest/'missing-asset.efi','zenless-unlock',assets={n:v for n,v in approved.items() if n!='bullet.png'})
+    pe(dest/'wrong-kernel.efi','zenless-unlock',kernel=b'wrong-kernel',assets=approved)
+    pe(dest/'wrong-cmdline.efi','zenless-unlock',line=b'root=/dev/not-allowed splash\0',assets=approved)
     pe(dest/'wrong-theme.efi','omarchy')
     pe(dest/'signed.efi','omarchy',signed=True)
+    (dest/'loose-old.img').write_bytes(initrd('zenless-unlock',assets=old_assets))
+    (dest/'loose-new.img').write_bytes(initrd('zenless-unlock',assets=approved))
+    (dest/'loose-wrong.img').write_bytes(initrd('zenless-unlock',assets=wrong_assets))

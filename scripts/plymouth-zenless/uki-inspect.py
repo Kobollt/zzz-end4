@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Private UKI validation: inspect PE sections, and only the Plymouth config.
+"""Private UKI validation: inspect PE sections and explicitly named Plymouth files.
 Never print kernel command-line contents or extract the full initramfs.
 """
 import argparse
+import io
+import stat
 import mmap
 import struct
 import subprocess
@@ -66,32 +68,106 @@ def main_cpio_offset(image):
     raise ValueError("Invalid early CPIO archive")
 
 
-def embedded_theme(image, work):
-    offset = main_cpio_offset(image)
-    # This inspected Asahi uses zstd; refuse unknown compression and avoid
-    # extracting the initramfs onto disk. bsdtar emits one named config only.
-    raw = work / "initrd-stream.img"
-    raw.write_bytes(image[offset:])
-    try:
-        if image[offset:offset+4] == b"\x28\xb5\x2f\xfd":
-            with subprocess.Popen(["zstd", "-dc", str(raw)], stdout=subprocess.PIPE,
-                                  stderr=subprocess.DEVNULL) as decompressed:
-                result = subprocess.run(["bsdtar", "-xOf", "-", "etc/plymouth/plymouthd.conf"],
-                                        stdin=decompressed.stdout, stdout=subprocess.PIPE,
-                                        stderr=subprocess.DEVNULL, check=True)
-                decompressed.stdout.close()
-                require(decompressed.wait() == 0, "Unable to read initrd stream")
-        elif image[offset:offset+6] in (b"070701", b"070702"):
-            result = subprocess.run(["bsdtar", "-xOf", str(raw), "etc/plymouth/plymouthd.conf"],
-                                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True)
+THEME_FILES = (
+    'zenless-unlock.plymouth', 'zenless-unlock.script', 'setup.png',
+    'brand.png', 'caption.png', 'panel.png', 'bullet.png',
+)
+CONFIG_PATH = b'etc/plymouth/plymouthd.conf'
+ASSET_PREFIX = b'usr/share/plymouth/themes/zenless-unlock/'
+
+
+def read_exact(stream, size):
+    value = stream.read(size)
+    require(len(value) == size, 'Truncated CPIO member')
+    return value
+
+
+def discard(stream, size):
+    while size:
+        part = min(size, 65536)
+        read_exact(stream, part)
+        size -= part
+
+
+def read_cpio_members(stream, wanted):
+    """Keep only requested regular files in memory; no full archive extraction."""
+    found = {}
+    while True:
+        header = read_exact(stream, 110)
+        require(header[:6] in (b'070701', b'070702'), 'Invalid main CPIO header')
+        mode = int(header[14:22], 16)
+        size = int(header[54:62], 16)
+        namesize = int(header[94:102], 16)
+        require(0 < namesize <= 16384, 'Invalid CPIO name size')
+        name = read_exact(stream, namesize).rstrip(b'\0')
+        discard(stream, -(110 + namesize) % 4)
+        if name == b'TRAILER!!!':
+            discard(stream, size)
+            break
+        name = name.removeprefix(b'./').lstrip(b'/')
+        if name in wanted:
+            require(name not in found, 'Repeated selected CPIO entry')
+            require(stat.S_ISREG(mode), 'Selected CPIO entry is not a regular file')
+            require(size <= 4 * 1024 * 1024, 'Selected CPIO file exceeds safe size')
+            found[name] = read_exact(stream, size)
         else:
-            raise ValueError("Unsupported initramfs compression")
-        for line in result.stdout.decode("utf-8").splitlines():
-            if line.startswith("Theme="):
-                return line.partition("=")[2].strip()
-        raise ValueError("No Theme entry in embedded Plymouth configuration")
-    finally:
-        raw.unlink(missing_ok=True)
+            discard(stream, size)
+        discard(stream, -size % 4)
+    # Drain padding so zstd can exit cleanly rather than receive SIGPIPE.
+    while stream.read(65536):
+        pass
+    return found
+
+
+def selected_from_image(image, work, wanted):
+    offset = main_cpio_offset(image)
+    if image[offset:offset+4] == b'\x28\xb5\x2f\xfd':
+        raw = work / 'initrd-stream.img'
+        raw.write_bytes(image[offset:])
+        try:
+            with subprocess.Popen(['zstd', '-dc', str(raw)], stdout=subprocess.PIPE,
+                                  stderr=subprocess.DEVNULL) as decompressed:
+                try:
+                    result = read_cpio_members(decompressed.stdout, wanted)
+                except Exception:
+                    decompressed.kill()
+                    raise
+                finally:
+                    decompressed.stdout.close()
+                require(decompressed.wait() == 0, 'Unable to read initrd stream')
+                return result
+        finally:
+            raw.unlink(missing_ok=True)
+    if image[offset:offset+6] in (b'070701', b'070702'):
+        return read_cpio_members(io.BytesIO(image[offset:]), wanted)
+    raise ValueError('Unsupported initramfs compression')
+
+
+def theme_from_members(members):
+    require(CONFIG_PATH in members, 'Missing embedded Plymouth configuration')
+    for line in members[CONFIG_PATH].decode('utf-8').splitlines():
+        if line.startswith('Theme='):
+            return line.partition('=')[2].strip()
+    raise ValueError('No Theme entry in embedded Plymouth configuration')
+
+
+def embedded_theme(image, work):
+    return theme_from_members(selected_from_image(image, work, {CONFIG_PATH}))
+
+
+def verify_theme_assets(image, work, directory, label):
+    require(directory.is_dir() and not directory.is_symlink(), 'Invalid approved asset directory')
+    require({p.name for p in directory.iterdir()} == set(THEME_FILES),
+            'Approved theme directory contains missing or unexpected files')
+    paths = {ASSET_PREFIX + name.encode(): directory / name for name in THEME_FILES}
+    for path in paths.values():
+        require(path.is_file() and not path.is_symlink(), f'Invalid approved asset: {path.name}')
+    members = selected_from_image(image, work, {CONFIG_PATH, *paths})
+    require(theme_from_members(members) == 'zenless-unlock', f'{label} does not select Zenless')
+    for member, path in paths.items():
+        require(member in members, f'{label} missing embedded asset: {path.name}')
+        require(members[member] == path.read_bytes(), f'{label} embedded asset bytes differ: {path.name}')
+    print(f'{label}: all seven embedded assets byte-identical to approved installed source')
 
 
 def normalized(value):
@@ -103,10 +179,18 @@ def main():
     p.add_argument("old", type=Path)
     p.add_argument("work", type=Path)
     p.add_argument("--new", type=Path)
+    p.add_argument("--assets-dir", type=Path)
+    p.add_argument("--loose", type=Path)
+    p.add_argument("--old-assets-dir", type=Path)
+    p.add_argument("--old-loose", type=Path)
     args = p.parse_args()
     old = pe_sections(args.old)
     old_theme = embedded_theme(old[".initrd"], args.work)
     print(f"Original embedded Plymouth theme: {old_theme}")
+    if args.old_assets_dir is not None:
+        verify_theme_assets(old['.initrd'], args.work, args.old_assets_dir, 'Original UKI initramfs')
+        if args.old_loose is not None:
+            verify_theme_assets(args.old_loose.read_bytes(), args.work, args.old_assets_dir, 'Original loose initramfs')
     if args.new is None:
         require(old_theme in ("omarchy", "zenless-unlock"), "Unexpected original Plymouth theme; no automatic replacement")
         if ".cmdline" in old:
@@ -128,6 +212,10 @@ def main():
     new_theme = embedded_theme(new[".initrd"], args.work)
     require(new_theme == "zenless-unlock", "New UKI does not select Zenless")
     print("Verified identical kernel, command line, OS/release and splash; new embedded theme: zenless-unlock")
+    if args.assets_dir is not None:
+        verify_theme_assets(new['.initrd'], args.work, args.assets_dir, 'UKI initramfs')
+        if args.loose is not None:
+            verify_theme_assets(args.loose.read_bytes(), args.work, args.assets_dir, 'Loose initramfs')
 
 
 if __name__ == "__main__":

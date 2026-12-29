@@ -6,7 +6,7 @@ repo=$(realpath "$(dirname "$0")/../..")
 work=$(mktemp -d "${TMPDIR:-/tmp}/zenless-uki-qa.XXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 lib64=(); [[ ! -e /lib64 ]] || lib64=(--ro-bind /lib64 /lib64)
-for mode in success redesign build-fail mismatch verify-fail post-fail config-post-fail signed wrong-pin; do
+for mode in success redesign build-fail mismatch verify-fail wrong-asset post-fail config-post-fail signed wrong-pin; do
   dir=$work/$mode
   mkdir -p "$dir"/{boot/efi/EFI/Linux,var/lib/omarchy,efivars,modules,bin,pe}
   python3 "$repo/tests/plymouth-zenless/uki-fixtures.py" "$dir/pe"
@@ -55,6 +55,8 @@ out=''; while (($#)); do if [[ $1 == --uki ]]; then out=$2; break; fi; shift; do
 [[ -n $out ]] || exit 14
 image=new; [[ $QA_MODE != mismatch ]] || image=wrong-kernel
 [[ $QA_MODE != redesign ]] || image=redesign
+[[ $QA_MODE != verify-fail ]] || image=missing-asset
+[[ $QA_MODE != wrong-asset ]] || image=wrong-asset
 cp "/qa/pe/$image.efi" "$out"
 SH
   cat > "$dir/bin/lsinitcpio" <<'SH'
