@@ -14,6 +14,7 @@ PREFS = BEGIN + '''user_pref("toolkit.legacyUserProfileCustomizations.stylesheet
 user_pref("browser.fullscreen.autohide", false);
 user_pref("sidebar.verticalTabs", false);
 user_pref("browser.tabs.tabMinWidth", 72);
+user_pref("browser.tabs.hoverPreview.showThumbnails", true);
 ''' + END
 
 

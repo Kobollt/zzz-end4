@@ -57,6 +57,33 @@ for _ in range(30):
     if d['tabs'] and d['css']: break
     time.sleep(.3)
 print('base',d);assert d['tabs']>20 and d['css']=='#131412' and 'JetBrains' in d['url'],d
+# Hover an inactive, already-loaded local page. Native thumbnail capture must
+# produce actual page pixels, and the long title must wrap rather than clip.
+preview_title='Synthetic tab preview with a deliberately long title that wraps naturally across multiple lines in Firefox'
+Path('/tmp/qa/site/preview.html').write_text('<!doctype html><meta charset=utf-8><title>'+preview_title+'</title><style>body{margin:0;background:#e42361}div{width:50vw;height:100vh;background:#147bc0}</style><div></div>')
+js("window.zzzQaBefore=gBrowser.selectedTab;window.zzzQaPreview=gBrowser.addTab('http://127.0.0.1:8888/preview.html',{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()});gBrowser.selectedTab=window.zzzQaPreview;gBrowser.selectedTab.focus();return true;")
+for _ in range(50):
+    if js("return gBrowser.selectedTab===window.zzzQaPreview&&gBrowser.selectedTab.label.startsWith('Synthetic tab preview');"):break
+    time.sleep(.2)
+assert js("return gBrowser.selectedTab.label;")==preview_title
+js("gBrowser.selectedTab=window.zzzQaBefore;gBrowser.selectedTab.focus();document.getElementById('tabbrowser-arrowscrollbox').scrollByPixels(100000,true);return true;")
+time.sleep(1)
+coords=js("let r=window.zzzQaPreview.getBoundingClientRect();return [Math.floor(r.x+r.width/2),Math.floor(r.y+r.height/2)]")
+print('hover point',coords,js('return [window.outerWidth,window.innerWidth,window.zzzQaPreview.hidden,window.zzzQaPreview.selected]'),flush=True)
+call('WebDriver:PerformActions',{'actions':[{'type':'pointer','id':'mouse','parameters':{'pointerType':'mouse'},'actions':[{'type':'pointerMove','duration':150,'x':coords[0],'y':coords[1],'origin':'viewport'}]}]})
+preview_measure="""let p=document.getElementById('tab-preview-panel'),t=p?.querySelector('.tab-preview-title'),c=p?.querySelector('.tab-preview-thumbnail-container'),cv=c?.querySelector('canvas'),s=t?getComputedStyle(t):null,ct=cv?.getContext('2d');return {pref:Services.prefs.getBoolPref('browser.tabs.hoverPreview.showThumbnails'),state:p?.state,title:t?.textContent,titleHeight:t?.getBoundingClientRect().height,lineHeight:s?.lineHeight,clamp:s?.webkitLineClamp,wrap:s?.whiteSpace,hidden:c?.classList.contains('hide-thumbnail'),canvas:cv?[cv.width,cv.height,cv.getBoundingClientRect().width,cv.getBoundingClientRect().height]:null,pixels:ct?[Array.from(ct.getImageData(cv.width/4,cv.height/2,1,1).data),Array.from(ct.getImageData(cv.width*3/4,cv.height/2,1,1).data)]:null};"""
+for _ in range(60):
+    q=js(preview_measure)
+    if q['state']=='open' and q['title']==preview_title and q['canvas'] and q['canvas'][2]>200 and q['pixels'] and q['pixels'][0]!=q['pixels'][1]:break
+    time.sleep(.2)
+print('native hover preview',q,flush=True)
+assert q['pref'] and q['state']=='open' and q['title']==preview_title and not q['hidden'] and q['canvas'][2]>200 and q['canvas'][3]>80,q
+assert q['clamp']=='3' and q['wrap']=='normal' and q['titleHeight']>float(q['lineHeight'].removesuffix('px'))*1.9,q
+assert q['pixels'][0]!=q['pixels'][1] and all(x[-1]==255 for x in q['pixels']),q
+js("document.getElementById('tab-preview-panel').hidePopup();gBrowser.removeTab(window.zzzQaPreview);return true;")
+time.sleep(.3)
+
+
 # Start with a sparse tab strip and grow to 12, 13 and 30.
 density_measure="""let a=document.getElementById('tabbrowser-arrowscrollbox'), b=a.shadowRoot.querySelector('[part=scrollbox]'), t=gBrowser.selectedTab, tabs=[...gBrowser.tabs].filter(n=>!n.pinned&&!n.hidden), o=tabs.find(n=>n!==t), r=b.getBoundingClientRect();return {overflow:a.overflowing,count:tabs.length,ready:tabs.filter(n=>n.hasAttribute('fadein')&&n.getBoundingClientRect().width>40).length,outer:window.outerWidth,box:b.clientWidth,host:a.getBoundingClientRect().width,range:b.scrollWidth-b.clientWidth,active:t.getBoundingClientRect().width,inactive:o?.getBoundingClientRect().width,activeMin:getComputedStyle(t).minWidth,slot:getComputedStyle(t).getPropertyValue('--zzz-tab-slot'),arrows:[a.shadowRoot.getElementById('scrollbutton-up').getBoundingClientRect().width,a.shadowRoot.getElementById('scrollbutton-down').getBoundingClientRect().width],shown:tabs.filter(n=>{let x=n.getBoundingClientRect();return x.left>=r.left-3&&x.right<=r.right+3}).length,scroll:b.scrollLeft};"""
 def settle(n):
@@ -69,7 +96,24 @@ def settle(n):
 def grow(n):
     js(f"while(gBrowser.tabs.length<{n})gBrowser.addTab('about:blank',{{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal(),skipAnimation:true}});gBrowser.selectedTab.focus();return true;")
     return settle(n)
+# Test native edge flags plus the scoped shadow-tree mask, not a mock.
+fade_measure="""let a=document.getElementById('tabbrowser-arrowscrollbox'), b=a.shadowRoot.querySelector('[part=scrollbox]'), st=getComputedStyle(b);return {overflow:a.hasAttribute('overflowing'),atStart:a.hasAttribute('scrolledtostart'),atEnd:a.hasAttribute('scrolledtoend'),start:st.getPropertyValue('--zzz-tab-fade-start').trim(),end:st.getPropertyValue('--zzz-tab-fade-end').trim(),mask:st.maskImage,indicators:[...a.shadowRoot.querySelectorAll('spacer[part]')].map(e=>[getComputedStyle(e).display,e.getBoundingClientRect().width]),scroll:b.scrollLeft,range:b.scrollWidth-b.clientWidth};"""
+def assert_fade(start,end,overflow=True):
+    for _ in range(50):
+        q=js(fade_measure)
+        if q['atStart']==start and q['atEnd']==end and q['overflow']==overflow and q['start']==('0px' if start else '24px') and q['end']==('0px' if end else '24px'): break
+        time.sleep(.15)
+    print('fade',q,flush=True)
+    assert q['atStart']==start and q['atEnd']==end and q['overflow']==overflow,q
+    assert q['start']==('0px' if start else '24px') and q['end']==('0px' if end else '24px'),q
+    assert q['indicators']==[['none',0],['none',0]],q
+    assert ('linear-gradient' in q['mask'])==overflow,q
+    if overflow:
+        assert ('24px' in q['mask']),q
+    return q
+
 d=grow(3);assert d['range']<=2 and d['active']<=max(196,d['box']/12+26),d
+assert_fade(True,True,False)
 d=grow(12);
 if d['box']>=888: assert d['range']<=3 and d['shown']==12,d
 d=grow(13); assert d['range']>20,d
@@ -92,8 +136,10 @@ for _ in range(50):
     if d['visible'] and d['scroll']<5 and d['active']>=d['inactive']+20: break
     time.sleep(.2)
 print('selection scroll start',d);assert d['visible'] and d['scroll']<5 and d['active']>=d['inactive']+20,d
+assert_fade(True,False)
 js("let a=document.getElementById('tabbrowser-arrowscrollbox');for(let i=0;i<4;i++)a.dispatchEvent(new WheelEvent('wheel',{deltaX:90,deltaMode:0,bubbles:true,cancelable:true}));return true;");time.sleep(1.0)
 d=js(measure);print('native scroll',d);assert d['scroll']>50,d
+assert_fade(False,False)
 js("let a=document.getElementById('tabbrowser-arrowscrollbox');a.scrollByPixels(100000,true);return true;");time.sleep(1.3)
 js("gBrowser.selectedTab=gBrowser.tabs[gBrowser.tabs.length-1];return true;")
 for _ in range(50):
@@ -101,6 +147,7 @@ for _ in range(50):
     if d['visible'] and d['scroll']>50 and d['active']>=d['inactive']+20: break
     time.sleep(.2)
 print('selection scroll end',d);assert d['visible'] and d['scroll']>50,d
+assert_fade(False,True)
 
 js("gBrowser.selectedTab=gBrowser.addTab('http://127.0.0.1:8888/',{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()});return true;");time.sleep(1)
 js("document.getElementById('tabbrowser-arrowscrollbox').scrollByPixels(100000,true);return true;")

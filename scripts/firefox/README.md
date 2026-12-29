@@ -1,6 +1,6 @@
 # ZZZ Firefox chrome
 
-Optional browser UI theme, not installed into profiles automatically. Browser tabs use a permanently visible horizontal strip (including normal browser fullscreen; DOM video fullscreen remains native). Rounded controls, Inter interface type and the centered JetBrains Mono address field are adapted from the existing desktop Firefox layout. Only redundant context-menu separators are hidden; commands, site security and native tab controls remain available.
+Optional browser UI theme, not installed into profiles automatically. Browser tabs use a permanently visible horizontal strip (including normal browser fullscreen; DOM video fullscreen remains native). Rounded controls, Inter interface type and the centered JetBrains Mono address field are adapted from the existing desktop Firefox layout. Only redundant context-menu separators are hidden; commands, site security and native tab controls remain available. Overflowing tabs use a soft scroll-edge fade rather than separators. Native tab hover previews show a captured thumbnail when Firefox allows it and wrap the title across up to three lines.
 
 Install into **one explicitly chosen Firefox profile**:
 

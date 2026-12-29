@@ -119,9 +119,27 @@
   #tabbrowser-arrowscrollbox[orient="horizontal"],
   #pinned-tabs-container[orient="horizontal"] {
     --zzz-tab-scroll-arrow-display: none;
+    --zzz-tab-overflow-mask: none;
+    --zzz-tab-fade-start: 0px;
+    --zzz-tab-fade-end: 0px;
+    --zzz-tab-fade-direction: to right;
+    &:dir(rtl) { --zzz-tab-fade-direction: to left; }
+    /* The native scrollbox tracks both edges, including mouse wheel movement.
+       Fade only the edge with more tabs; don't consume tab-strip width. */
+    &[overflowing] {
+      --zzz-tab-overflow-mask: linear-gradient(var(--zzz-tab-fade-direction),
+        transparent, black min(var(--zzz-tab-fade-start), 25%),
+        black max(calc(100% - var(--zzz-tab-fade-end)), 75%), transparent);
+      &:not([scrolledtostart]) { --zzz-tab-fade-start: 24px; }
+      &:not([scrolledtoend]) { --zzz-tab-fade-end: 24px; }
+    }
   }
-  toolbarbutton:is([part="scrollbutton-up"], [part="scrollbutton-down"]) {
+  toolbarbutton:is([part="scrollbutton-up"], [part="scrollbutton-down"]),
+  spacer:is([part="overflow-start-indicator"], [part="overflow-end-indicator"]) {
     display: var(--zzz-tab-scroll-arrow-display, revert) !important;
+  }
+  scrollbox[part="scrollbox"] {
+    mask-image: var(--zzz-tab-overflow-mask, revert) !important;
   }
   #tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:not([pinned]) .tab-label {
     font-size: 13px !important;
@@ -134,6 +152,29 @@
   #tabbrowser-tabs[orient="horizontal"] .tab-background[multiselected] {
     background: var(--zzz-secondary-container) !important;
     box-shadow: none !important;
+  }
+  /* Native tab hover panel: keep the actual captured preview and wrap long
+     titles instead of forcing a single ellipsized line. The native panel
+     still decides when a thumbnail is permitted and available. */
+  #tab-preview-panel {
+    --panel-width: 300px !important;
+    --panel-border-radius: 11px !important;
+  }
+  #tab-preview-panel .tab-preview-title {
+    display: -webkit-box !important;
+    -webkit-box-orient: vertical !important;
+    -webkit-line-clamp: 3 !important;
+    overflow: hidden !important;
+    overflow-wrap: anywhere !important;
+    white-space: normal !important;
+    font: 600 13px/1.35 "Inter", "Noto Sans", sans-serif !important;
+    color: var(--zzz-on-surface) !important;
+  }
+  #tab-preview-panel .tab-preview-thumbnail-container {
+    width: 100% !important;
+  }
+  #tab-preview-panel .tab-preview-thumbnail-container > canvas {
+    border-radius: 8px !important;
   }
   body { background-image: none !important; color: var(--zzz-on-surface) !important; }
   #navigator-toolbox, #nav-bar, #TabsToolbar, #PersonalToolbar {
