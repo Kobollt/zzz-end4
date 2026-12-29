@@ -139,12 +139,35 @@ Scope {
                 if (GlobalStates.screenLocked) GlobalStates.overviewOpen = false
             }
         }
+        // A newly mapped Hyprland surface must exist before registering its
+        // focus grab. Activating the grab while the panel is still unmapped
+        // can clear the grab immediately and close the overview on launch.
+        property bool grabAttached: false
+        function attachGrab() {
+            if (!inputAllowed || grabAttached) return
+            searchWidget.focusSearchInput()
+            grabAttached = true
+            GlobalFocusGrab.addDismissable(panelWindow)
+        }
         onInputAllowedChanged: {
             if (inputAllowed) {
-                GlobalFocusGrab.addDismissable(panelWindow)
+                if (WM.compositor !== "hyprland") {
+                    grabAttached = true
+                    GlobalFocusGrab.addDismissable(panelWindow)
+                }
                 Qt.callLater(() => { if (panelWindow.inputAllowed) searchWidget.focusSearchInput() })
-            } else GlobalFocusGrab.removeDismissable(panelWindow)
+            } else {
+                grabAttached = false
+                GlobalFocusGrab.removeDismissable(panelWindow)
+            }
         }
+        FrameAnimation {
+            running: WM.compositor === "hyprland" && panelWindow.inputAllowed && !panelWindow.grabAttached
+            property int readyFrames: 0
+            onRunningChanged: if (running) readyFrames = 0
+            onTriggered: if (++readyFrames >= 2) panelWindow.attachGrab()
+        }
+        Component.onDestruction: GlobalFocusGrab.removeDismissable(panelWindow)
         FrameAnimation {
             running: overviewScope.clipboardWaitingFrame && panelWindow.presentationOpen
             property int readyFrames: 0
