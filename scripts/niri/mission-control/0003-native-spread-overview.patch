@@ -1,0 +1,1010 @@
+diff --git a/niri-config/src/lib.rs b/niri-config/src/lib.rs
+index 834a3570..1489e244 100644
+--- a/niri-config/src/lib.rs
++++ b/niri-config/src/lib.rs
+@@ -660,8 +660,16 @@ mod tests {
+     #[test]
+     fn three_finger_overview_is_optional() {
+         assert!(!do_parse("").gestures.three_finger_overview);
+-        assert!(do_parse("gestures { three-finger-overview true; }").gestures.three_finger_overview);
+-        assert!(!do_parse("gestures { three-finger-overview false; }").gestures.three_finger_overview);
++        assert!(
++            do_parse("gestures { three-finger-overview true; }")
++                .gestures
++                .three_finger_overview
++        );
++        assert!(
++            !do_parse("gestures { three-finger-overview false; }")
++                .gestures
++                .three_finger_overview
++        );
+     }
+ 
+     #[test]
+@@ -1751,6 +1759,7 @@ mod tests {
+                 },
+             },
+             overview: Overview {
++                spread: false,
+                 zoom: 0.5,
+                 backdrop_color: Color {
+                     r: 0.15,
+diff --git a/niri-config/src/misc.rs b/niri-config/src/misc.rs
+index e09bfa52..7b1ec55d 100644
+--- a/niri-config/src/misc.rs
++++ b/niri-config/src/misc.rs
+@@ -187,6 +187,7 @@ impl MergeWith<ClipboardPart> for Clipboard {
+ 
+ #[derive(Debug, Clone, Copy, PartialEq)]
+ pub struct Overview {
++    pub spread: bool,
+     pub zoom: f64,
+     pub backdrop_color: Color,
+     pub workspace_shadow: WorkspaceShadow,
+@@ -195,6 +196,7 @@ pub struct Overview {
+ impl Default for Overview {
+     fn default() -> Self {
+         Self {
++            spread: false,
+             zoom: 0.5,
+             backdrop_color: DEFAULT_BACKDROP_COLOR,
+             workspace_shadow: WorkspaceShadow::default(),
+@@ -204,6 +206,8 @@ impl Default for Overview {
+ 
+ #[derive(knuffel::Decode, Debug, Clone, Copy, PartialEq)]
+ pub struct OverviewPart {
++    #[knuffel(child, unwrap(argument))]
++    pub spread: Option<bool>,
+     #[knuffel(child, unwrap(argument))]
+     pub zoom: Option<FloatOrInt<0, 1>>,
+     #[knuffel(child)]
+@@ -215,6 +219,7 @@ pub struct OverviewPart {
+ impl MergeWith<OverviewPart> for Overview {
+     fn merge_with(&mut self, part: &OverviewPart) {
+         merge!((self, part), zoom, workspace_shadow);
++        merge_clone!((self, part), spread);
+         merge_clone!((self, part), backdrop_color);
+     }
+ }
+diff --git a/src/input/mod.rs b/src/input/mod.rs
+index c648c0dc..0643f26a 100644
+--- a/src/input/mod.rs
++++ b/src/input/mod.rs
+@@ -3007,6 +3007,39 @@ impl State {
+ 
+             let is_overview_open = self.niri.layout.is_overview_open();
+ 
++            if self.niri.layout.is_spread_overview()
++                && !pointer.is_grabbed()
++                && self.niri.pointer_contents.layer.is_none()
++            {
++                if button == Some(MouseButton::Left) {
++                    if let Some(mapped) = self.niri.window_under_cursor() {
++                        let window = mapped.window.clone();
++                        self.niri.layout.activate_window(&window);
++                        self.niri.layout.close_overview();
++                    } else if let Some((output, ws)) = self.niri.workspace_under_cursor(false) {
++                        let ws_idx = self.niri.layout.find_workspace_by_id(ws.id()).unwrap().0;
++                        self.niri.layout.focus_output(&output);
++                        self.niri.layout.toggle_overview_to_workspace(ws_idx);
++                    } else {
++                        self.niri.layout.close_overview();
++                    }
++                    self.niri.suppressed_buttons.insert(button_code);
++                    self.niri.queue_redraw_all();
++                    return;
++                } else if button == Some(MouseButton::Middle) {
++                    if let Some(mapped) = self.niri.window_under_cursor() {
++                        mapped.toplevel().send_close();
++                    }
++                    self.niri.suppressed_buttons.insert(button_code);
++                    self.niri.queue_redraw_all();
++                    return;
++                } else if button == Some(MouseButton::Right) {
++                    // The native filmstrip pan does not correspond to spread coordinates.
++                    self.niri.suppressed_buttons.insert(button_code);
++                    return;
++                }
++            }
++
+             if is_overview_open && !pointer.is_grabbed() && button == Some(MouseButton::Right) {
+                 if let Some((output, ws)) = self.niri.workspace_under_cursor(true) {
+                     let ws_id = ws.id();
+@@ -4167,17 +4200,20 @@ impl State {
+                         if motion == SwipeMotion::BeginHorizontal {
+                             self.begin_three_finger_horizontal(is_overview_open);
+                         }
+-                        if let Some(Some(output)) =
+-                            self.niri.layout.view_offset_gesture_update(delta_x, timestamp, true)
++                        if let Some(Some(output)) = self
++                            .niri
++                            .layout
++                            .view_offset_gesture_update(delta_x, timestamp, true)
+                         {
+                             self.niri.queue_redraw(&output);
+                         }
+                     }
+                     SwipeMotion::BeginOverview { delta } | SwipeMotion::Overview { delta } => {
+                         if matches!(motion, SwipeMotion::BeginOverview { .. }) {
+-                            self.niri.layout.overview_gesture_begin();
++                            self.niri.layout.spread_gesture_begin();
+                         }
+-                        if self.niri.layout.overview_gesture_update(delta, timestamp) == Some(true) {
++                        if self.niri.layout.overview_gesture_update(delta, timestamp) == Some(true)
++                        {
+                             self.niri.queue_redraw_all();
+                         }
+                     }
+@@ -4277,7 +4313,9 @@ impl State {
+         };
+         if let Some((output, ws)) = output_ws {
+             let ws_idx = self.niri.layout.find_workspace_by_id(ws.id()).unwrap().0;
+-            self.niri.layout.view_offset_gesture_begin(&output, Some(ws_idx), true);
++            self.niri
++                .layout
++                .view_offset_gesture_begin(&output, Some(ws_idx), true);
+         }
+     }
+ 
+diff --git a/src/layout/mod.rs b/src/layout/mod.rs
+index 0e867dd2..50571735 100644
+--- a/src/layout/mod.rs
++++ b/src/layout/mod.rs
+@@ -91,6 +91,7 @@ pub mod monitor;
+ pub mod opening_window;
+ pub mod scrolling;
+ pub mod shadow;
++mod spread;
+ pub mod tab_indicator;
+ pub mod tile;
+ pub mod workspace;
+@@ -157,6 +158,11 @@ pub trait LayoutElement {
+         let _ = blur_config;
+     }
+ 
++    /// Title used in a transient overview. Never persist window titles.
++    fn overview_title(&self) -> Option<String> {
++        None
++    }
++
+     /// Visual size of the element.
+     ///
+     /// This is what the user would consider the size, i.e. excluding CSD shadows and whatnot.
+@@ -386,6 +392,7 @@ pub struct Layout<W: LayoutElement> {
+     /// This is a boolean flag that controls things like where input goes to. The actual animation
+     /// is controlled by overview_progress.
+     overview_open: bool,
++    spread_mode: bool,
+     /// The overview zoom progress.
+     overview_progress: Option<OverviewProgress>,
+     /// Configurable properties of the layout.
+@@ -757,6 +764,7 @@ impl<W: LayoutElement> Layout<W> {
+             clock,
+             update_render_elements_time: Duration::ZERO,
+             overview_open: false,
++            spread_mode: false,
+             overview_progress: None,
+             options: Rc::new(options),
+             zoom_states: HashMap::new(),
+@@ -787,6 +795,7 @@ impl<W: LayoutElement> Layout<W> {
+             clock,
+             update_render_elements_time: Duration::ZERO,
+             overview_open: false,
++            spread_mode: false,
+             overview_progress: None,
+             options: opts,
+             zoom_states: HashMap::new(),
+@@ -871,6 +880,7 @@ impl<W: LayoutElement> Layout<W> {
+                     layout_config,
+                 );
+                 monitor.overview_open = self.overview_open;
++                monitor.spread_mode = self.spread_mode;
+                 monitor.set_overview_progress(self.overview_progress.as_ref());
+                 monitors.push(monitor);
+ 
+@@ -892,6 +902,7 @@ impl<W: LayoutElement> Layout<W> {
+                     layout_config,
+                 );
+                 monitor.overview_open = self.overview_open;
++                monitor.spread_mode = self.spread_mode;
+                 monitor.set_overview_progress(self.overview_progress.as_ref());
+ 
+                 MonitorSet::Normal {
+@@ -4070,6 +4081,17 @@ impl<W: LayoutElement> Layout<W> {
+     }
+ 
+     pub fn overview_gesture_begin(&mut self) {
++        self.begin_overview_gesture(false);
++    }
++
++    pub fn spread_gesture_begin(&mut self) {
++        self.begin_overview_gesture(self.options.overview.spread);
++    }
++
++    fn begin_overview_gesture(&mut self, spread: bool) {
++        if !self.overview_open && self.overview_progress.is_none() {
++            self.spread_mode = spread;
++        }
+         self.overview_open = true;
+ 
+         let value = self.overview_progress.take().map_or(0., |p| p.value());
+@@ -5197,11 +5219,19 @@ impl<W: LayoutElement> Layout<W> {
+ 
+         for mon in monitors {
+             mon.overview_open = self.overview_open;
++            mon.spread_mode = self.spread_mode;
+             mon.set_overview_progress(self.overview_progress.as_ref());
+         }
+     }
+ 
++    pub fn is_spread_overview(&self) -> bool {
++        self.overview_open && self.spread_mode
++    }
++
+     pub fn toggle_overview(&mut self) {
++        if !self.overview_open && self.overview_progress.is_none() {
++            self.spread_mode = self.options.overview.spread;
++        }
+         self.overview_open = !self.overview_open;
+ 
+         let from = self.overview_progress.take().map_or(0., |p| p.value());
+diff --git a/src/layout/monitor.rs b/src/layout/monitor.rs
+index 4bc9cdc6..3f6bd388 100644
+--- a/src/layout/monitor.rs
++++ b/src/layout/monitor.rs
+@@ -1,4 +1,6 @@
++use std::cell::RefCell;
+ use std::cmp::min;
++use std::collections::HashMap;
+ use std::iter::zip;
+ use std::rc::Rc;
+ use std::time::Duration;
+@@ -12,26 +14,34 @@ use smithay::utils::{Logical, Point, Rectangle, Size};
+ 
+ use super::insert_hint_element::{InsertHintElement, InsertHintRenderElement};
+ use super::scrolling::{Column, ColumnWidth};
+-use super::tile::Tile;
++use super::spread::{self, SpreadGeometry};
++use super::tile::{Tile, TileRenderElement};
+ use super::workspace::{
+     compute_working_area, OutputId, Workspace, WorkspaceAddWindowTarget, WorkspaceId,
+     WorkspaceRenderElement,
+ };
++use super::LayoutElementRenderElement;
+ use super::{compute_overview_zoom, ActivateWindow, HitType, LayoutElement, Options};
+ use crate::animation::{Animation, Clock};
+ use crate::input::swipe_tracker::SwipeTracker;
+ use crate::layout::RenderLayer;
+ use crate::niri_render_elements;
++use crate::render_helpers::border::BorderRenderElement;
++use crate::render_helpers::primary_gpu_texture::PrimaryGpuTextureRenderElement;
+ use crate::render_helpers::renderer::NiriRenderer;
+ use crate::render_helpers::shadow::ShadowRenderElement;
+ use crate::render_helpers::solid_color::SolidColorRenderElement;
++use crate::render_helpers::texture::TextureRenderElement;
+ use crate::render_helpers::xray::XrayPos;
+ use crate::render_helpers::RenderCtx;
+ use crate::rubber_band::RubberBand;
++use crate::ui::mru::TitleTexture;
+ use crate::utils::transaction::Transaction;
+ use crate::utils::{
+     output_size, round_logical_in_physical, round_logical_in_physical_max1, ResizeEdge,
+ };
++use niri_config::{Color, GradientInterpolation};
++use smithay::backend::renderer::element::Kind;
+ 
+ /// Amount of touchpad movement to scroll the height of one workspace.
+ const WORKSPACE_GESTURE_MOVEMENT: f64 = 300.;
+@@ -79,6 +89,9 @@ pub struct Monitor<W: LayoutElement> {
+     insert_hint_render_loc: Option<InsertHintRenderLoc>,
+     /// Whether the overview is open.
+     pub(super) overview_open: bool,
++    pub(super) spread_mode: bool,
++    spread_labels: RefCell<HashMap<String, TitleTexture>>,
++    spread_borders: RefCell<HashMap<String, BorderRenderElement>>,
+     /// Progress of the overview zoom animation, 1 is fully in overview.
+     overview_progress: Option<OverviewProgress>,
+     /// Clock for driving animations.
+@@ -191,6 +204,10 @@ niri_render_elements! {
+         UncroppedInsertHint = InsertHintRenderElement,
+         Shadow = ShadowRenderElement,
+         SolidColor = SolidColorRenderElement,
++        SpreadWindow = CropRenderElement<TileRenderElement<R>>,
++        SpreadMini = CropRenderElement<LayoutElementRenderElement<R>>,
++        SpreadBorder = BorderRenderElement,
++        SpreadLabel = PrimaryGpuTextureRenderElement,
+     }
+ }
+ 
+@@ -341,6 +358,9 @@ impl<W: LayoutElement> Monitor<W> {
+             insert_hint_element: InsertHintElement::new(options.layout.insert_hint),
+             insert_hint_render_loc: None,
+             overview_open: false,
++            spread_mode: false,
++            spread_labels: RefCell::default(),
++            spread_borders: RefCell::default(),
+             overview_progress: None,
+             workspace_switch: None,
+             clock,
+@@ -1095,7 +1115,8 @@ impl<W: LayoutElement> Monitor<W> {
+             ws.update_render_elements(is_active, RenderLayer::MovingBetweenWorkspaces);
+         }
+ 
+-        for (ws, geo) in self.workspaces_with_render_geo_mut(true) {
++        let cull = !self.spread_active();
++        for (ws, geo) in self.workspaces_with_render_geo_mut(cull) {
+             ws.update_render_elements(is_active, RenderLayer::Normal);
+ 
+             if Some(ws.id()) == insert_hint_ws_id {
+@@ -1378,6 +1399,10 @@ impl<W: LayoutElement> Monitor<W> {
+     pub(super) fn set_overview_progress(&mut self, progress: Option<&super::OverviewProgress>) {
+         let prev_render_idx = self.workspace_render_idx();
+         self.overview_progress = progress.map(OverviewProgress::from);
++        if self.overview_progress.is_none() {
++            self.spread_labels.get_mut().clear();
++            self.spread_borders.get_mut().clear();
++        }
+         let new_render_idx = self.workspace_render_idx();
+ 
+         // If the view jumped (can happen when going from corrected to uncorrected render_idx, for
+@@ -1547,6 +1572,24 @@ impl<W: LayoutElement> Monitor<W> {
+         &self,
+         pos_within_output: Point<f64, Logical>,
+     ) -> Option<(&Workspace<W>, Rectangle<f64, Logical>)> {
++        if self.spread_active() {
++            let (workspaces, entries, geo) = self.spread_scene();
++            if let Some(((_, ws), card)) = workspaces
++                .iter()
++                .zip(geo.rail.iter())
++                .find(|(_, r)| r.contains(pos_within_output))
++            {
++                return Some((*ws, *card));
++            }
++            if let Some(((idx, _, _), card)) = entries
++                .iter()
++                .zip(geo.cards.iter())
++                .find(|(_, r)| r.contains(pos_within_output))
++            {
++                return Some((&self.workspaces[*idx], *card));
++            }
++            return None;
++        }
+         let (ws, geo) = self.workspaces_with_render_geo().find_map(|(ws, geo)| {
+             // Extend width to entire output.
+             let loc = Point::from((0., geo.loc.y));
+@@ -1562,11 +1605,39 @@ impl<W: LayoutElement> Monitor<W> {
+         &self,
+         pos_within_output: Point<f64, Logical>,
+     ) -> Option<&Workspace<W>> {
++        if self.spread_active() {
++            let (workspaces, _, geo) = self.spread_scene();
++            return workspaces
++                .iter()
++                .zip(geo.rail.iter())
++                .find_map(|((_, ws), r)| r.contains(pos_within_output).then_some(*ws));
++        }
+         self.workspaces_with_render_geo()
+             .find_map(|(ws, geo)| geo.contains(pos_within_output).then_some(ws))
+     }
+ 
+     pub fn window_under(&self, pos_within_output: Point<f64, Logical>) -> Option<(&W, HitType)> {
++        if self.spread_active() {
++            let (_, entries, geo) = self.spread_scene();
++            if geo.rail.iter().any(|r| r.contains(pos_within_output)) {
++                return None;
++            }
++            return entries
++                .iter()
++                .zip(geo.cards.iter())
++                .find_map(|((_, tile, _), r)| {
++                    let hit = Rectangle::new(
++                        r.loc - Point::from((4., 4.)),
++                        r.size + Size::from((8., 32.)),
++                    );
++                    hit.contains(pos_within_output).then_some((
++                        tile.window(),
++                        HitType::Activate {
++                            is_tab_indicator: false,
++                        },
++                    ))
++                });
++        }
+         let (ws, geo) = self.workspace_under(pos_within_output)?;
+ 
+         if self.overview_progress.is_some() {
+@@ -1675,6 +1746,334 @@ impl<W: LayoutElement> Monitor<W> {
+             });
+     }
+ 
++    /// This mode is a presentation of existing compositor surfaces, never a new workspace layout.
++    pub fn spread_active(&self) -> bool {
++        self.spread_mode && self.overview_progress.is_some()
++    }
++
++    fn spread_scene(
++        &self,
++    ) -> (
++        Vec<(usize, &Workspace<W>)>,
++        Vec<(usize, &Tile<W>, Point<f64, Logical>)>,
++        SpreadGeometry,
++    ) {
++        let workspaces: Vec<_> = self
++            .workspaces
++            .iter()
++            .enumerate()
++            .filter(|(_, ws)| {
++                !matches!(
++                    ws.name().map(String::as_str),
++                    Some("zzz-term-scratchpad" | "zzz-minimized")
++                )
++            })
++            .collect();
++        let mut entries = Vec::new();
++        for &(idx, ws) in &workspaces {
++            let offset = Point::from((
++                0.,
++                (idx as f64 - self.workspace_render_idx()) * self.view_size.h,
++            ));
++            // Include even off-screen columns and inactive tabs in the flat overview.
++            for (tile, pos, _) in ws.tiles_with_render_positions() {
++                entries.push((idx, tile, pos + offset));
++            }
++        }
++        let sizes: Vec<_> = entries
++            .iter()
++            .map(|(_, tile, _)| tile.animated_tile_size())
++            .collect();
++        let origins: Vec<_> = entries.iter().map(|(_, _, pos)| *pos).collect();
++        let p = self
++            .overview_progress
++            .as_ref()
++            .map_or(0., |p| p.clamped_value())
++            .clamp(0., 1.);
++        let geo = spread::layout(self.view_size, workspaces.len(), &sizes, &origins, p);
++        (workspaces, entries, geo)
++    }
++
++    fn spread_element<R: NiriRenderer>(
++        &self,
++        elem: MonitorInnerRenderElement<R>,
++        location: Point<f64, Logical>,
++        zoom: f64,
++    ) -> MonitorRenderElement<R> {
++        let elem = RescaleRenderElement::from_element(elem, Point::from((0, 0)), zoom);
++        RelocateRenderElement::from_element(
++            elem,
++            location.to_physical_precise_round(self.scale.fractional_scale()),
++            Relocate::Relative,
++        )
++    }
++
++    fn spread_panel<R: NiriRenderer>(
++        &self,
++        renderer: &mut R,
++        key: String,
++        rect: Rectangle<f64, Logical>,
++        color: Color,
++        stroke: f32,
++        radius: f32,
++        alpha: f32,
++        push: &mut dyn FnMut(MonitorRenderElement<R>),
++    ) {
++        if rect.size.w <= 0.
++            || rect.size.h <= 0.
++            || alpha <= 0.
++            || !BorderRenderElement::has_shader(renderer)
++        {
++            return;
++        }
++        let geo = Rectangle::from_size(rect.size);
++        let mut cache = self.spread_borders.borrow_mut();
++        let elem = cache.entry(key).or_insert_with(BorderRenderElement::empty);
++        elem.update(
++            rect.size,
++            geo,
++            GradientInterpolation::default(),
++            color,
++            color,
++            0.,
++            geo,
++            stroke,
++            CornerRadius::from(radius).fit_to(rect.size.w as f32, rect.size.h as f32),
++            self.scale.fractional_scale() as f32,
++            alpha,
++        );
++        push(self.spread_element(
++            MonitorInnerRenderElement::SpreadBorder(elem.clone().with_location(rect.loc)),
++            Point::from((0., 0.)),
++            1.,
++        ));
++    }
++
++    fn spread_label<R: NiriRenderer>(
++        &self,
++        mut ctx: RenderCtx<R>,
++        key: String,
++        label: &str,
++        bounds: Rectangle<f64, Logical>,
++        alpha: f32,
++        push: &mut dyn FnMut(MonitorRenderElement<R>),
++    ) {
++        if bounds.size.w < 12. || bounds.size.h < 10. || label.is_empty() || alpha <= 0. {
++            return;
++        }
++        let scale = self.scale.fractional_scale();
++        let label = label.chars().take(180).collect::<String>();
++        let texture = self.spread_labels.borrow_mut().entry(key).or_default().get(
++            ctx.as_gles().renderer,
++            &label,
++            scale,
++        );
++        let Some(texture) = texture else {
++            return;
++        };
++        let natural = texture.logical_size();
++        let size = Size::from((natural.w.min(bounds.size.w), natural.h.min(bounds.size.h)));
++        let loc = bounds.loc + (bounds.size.to_point() - size.to_point()).downscale(2.);
++        let elem = PrimaryGpuTextureRenderElement(TextureRenderElement::from_texture_buffer(
++            texture,
++            loc,
++            alpha,
++            Some(Rectangle::from_size(size)),
++            None,
++            Kind::Unspecified,
++        ));
++        push(self.spread_element(
++            MonitorInnerRenderElement::SpreadLabel(elem),
++            Point::from((0., 0.)),
++            1.,
++        ));
++    }
++
++    pub fn render_spread<R: NiriRenderer>(
++        &self,
++        mut ctx: RenderCtx<R>,
++        push: &mut dyn FnMut(MonitorRenderElement<R>),
++    ) {
++        let (workspaces, entries, geo) = self.spread_scene();
++        let p = self
++            .overview_progress
++            .as_ref()
++            .map_or(0., |p| p.clamped_value())
++            .clamp(0., 1.);
++        let alpha = p as f32;
++        let scale = self.scale.fractional_scale();
++        let dark = Color::from_rgba8_unpremul(19, 23, 29, 235);
++        let rail_dark = Color::from_rgba8_unpremul(19, 24, 27, 222);
++        let accent = Color::from_rgba8_unpremul(165, 232, 193, 255);
++        let muted = Color::from_rgba8_unpremul(118, 132, 142, 125);
++        let label_h: f64 = 22.;
++        // Rail miniatures use live compositor surfaces (only while the overview is open).
++        // Draw rail above cards so its hit-test and z order agree during entry/exit.
++        for (((idx, ws), card), i) in workspaces.iter().zip(geo.rail.iter()).zip(0..) {
++            let active = *idx == self.active_workspace_idx;
++            let name = ws
++                .name()
++                .cloned()
++                .unwrap_or_else(|| format!("Workspace {}", i + 1));
++            let label_h = label_h.min((card.size.h * 0.28).max(0.));
++            if label_h >= 10. {
++                let lab = Rectangle::new(
++                    card.loc + Point::from((3., card.size.h - label_h)),
++                    Size::from(((card.size.w - 6.).max(1.), label_h)),
++                );
++                self.spread_label(
++                    ctx.r(),
++                    format!("ws-label-{}", ws.id().get()),
++                    &name,
++                    lab,
++                    alpha,
++                    push,
++                );
++            }
++            let inset = 4.;
++            let bounds = Rectangle::new(
++                card.loc + Point::from((inset, inset)),
++                Size::from((
++                    (card.size.w - 2. * inset).max(1.),
++                    (card.size.h - inset * 2. - label_h).max(1.),
++                )),
++            );
++            let mini = spread::fit(self.view_size, bounds);
++            let zoom = mini.size.w / self.view_size.w.max(1.);
++            let crop = Rectangle::from_size(self.view_size).to_physical_precise_round(scale);
++            // Real workspace geometry, with viewport clipping and no screen-copy protocol.
++            for (tile, pos, visible) in ws.tiles_with_render_positions() {
++                if !visible {
++                    continue;
++                }
++                let loc = pos + tile.window_loc();
++                let window = tile.window();
++                window.render_normal(
++                    ctx.r(),
++                    loc,
++                    smithay::utils::Scale::from(scale),
++                    alpha,
++                    &mut |elem| {
++                        if let Some(elem) = CropRenderElement::from_element(elem, scale, crop) {
++                            push(self.spread_element(
++                                MonitorInnerRenderElement::SpreadMini(elem),
++                                mini.loc,
++                                zoom,
++                            ));
++                        }
++                    },
++                );
++            }
++            let bg = Color::from_rgba8_unpremul(42, 49, 56, 255);
++            self.spread_panel(
++                ctx.renderer,
++                format!("ws-bg-{}", ws.id().get()),
++                mini,
++                bg,
++                0.,
++                8.,
++                alpha,
++                push,
++            );
++            self.spread_panel(
++                ctx.renderer,
++                format!("ws-border-{}", ws.id().get()),
++                *card,
++                if active { accent } else { muted },
++                if active { 2. } else { 1. },
++                12.,
++                alpha,
++                push,
++            );
++            self.spread_panel(
++                ctx.renderer,
++                format!("ws-card-{}", ws.id().get()),
++                *card,
++                dark,
++                0.,
++                12.,
++                alpha,
++                push,
++            );
++        }
++        self.spread_panel(
++            ctx.renderer,
++            "rail".into(),
++            geo.panel,
++            rail_dark,
++            0.,
++            18.,
++            alpha,
++            push,
++        );
++        // Flat card grid: each tile is rendered once from its own live Wayland surface.
++        // Render after the rail, so tile offscreen/animation state belongs to this main card.
++        for ((ws_idx, tile, _), card) in entries.iter().zip(geo.cards.iter()) {
++            let source = tile.animated_tile_size();
++            let zoom = card.size.w / source.w.max(1.);
++            let window = tile.window();
++            let active = *ws_idx == self.active_workspace_idx
++                && self
++                    .active_workspace_ref()
++                    .active_window()
++                    .is_some_and(|w| w.id() == window.id());
++            let key = format!("window-{:?}", window.id());
++            // Respect the same block-out rules as the compositor's own MRU UI.
++            if !ctx.target.should_block_out(window.rules().block_out_from)
++                && card.size.w > 48.
++                && p > 0.15
++            {
++                if let Some(title) = window.overview_title() {
++                    let lab = Rectangle::new(
++                        card.loc + Point::from((0., card.size.h + 3.)),
++                        Size::from((card.size.w, label_h)),
++                    );
++                    self.spread_label(ctx.r(), format!("{key}-title"), &title, lab, alpha, push);
++                }
++            }
++            let crop = Rectangle::from_size(source).to_physical_precise_round(scale);
++            tile.render(
++                ctx.r(),
++                Point::from((0., 0.)),
++                XrayPos::new(card.loc, zoom),
++                false,
++                &mut |elem| {
++                    if let Some(elem) = CropRenderElement::from_element(elem, scale, crop) {
++                        push(self.spread_element(
++                            MonitorInnerRenderElement::SpreadWindow(elem),
++                            card.loc,
++                            zoom,
++                        ));
++                    }
++                },
++            );
++            let wrapper = Rectangle::new(
++                card.loc - Point::from((4., 4.)),
++                card.size + Size::from((8., label_h + 10.)),
++            );
++            self.spread_panel(
++                ctx.renderer,
++                format!("{key}-border"),
++                wrapper,
++                if active { accent } else { muted },
++                if active { 2. } else { 1. },
++                12.,
++                alpha,
++                push,
++            );
++            self.spread_panel(
++                ctx.renderer,
++                format!("{key}-card"),
++                wrapper,
++                dark,
++                0.,
++                12.,
++                alpha,
++                push,
++            );
++        }
++    }
++
+     pub fn render_workspaces<R: NiriRenderer>(
+         &self,
+         mut ctx: RenderCtx<R>,
+diff --git a/src/layout/spread.rs b/src/layout/spread.rs
+new file mode 100644
+index 00000000..1e422a18
+--- /dev/null
++++ b/src/layout/spread.rs
+@@ -0,0 +1,178 @@
++use smithay::utils::{Logical, Point, Rectangle, Size};
++
++/// Presentation geometry only: never mutates workspace layout or sizes.
++pub(super) struct SpreadGeometry {
++    pub rail: Vec<Rectangle<f64, Logical>>,
++    pub panel: Rectangle<f64, Logical>,
++    pub cards: Vec<Rectangle<f64, Logical>>,
++}
++
++pub(super) fn fit(
++    size: Size<f64, Logical>,
++    bounds: Rectangle<f64, Logical>,
++) -> Rectangle<f64, Logical> {
++    let factor = (bounds.size.w / size.w.max(1.))
++        .min(bounds.size.h / size.h.max(1.))
++        .min(1.)
++        .max(0.001);
++    let scaled = size.upscale(factor);
++    let origin = bounds.loc + (bounds.size.to_point() - scaled.to_point()).downscale(2.);
++    Rectangle::new(origin, scaled)
++}
++
++pub(super) fn interpolate(
++    from: Rectangle<f64, Logical>,
++    to: Rectangle<f64, Logical>,
++    t: f64,
++) -> Rectangle<f64, Logical> {
++    let t = t.clamp(0., 1.);
++    Rectangle::new(
++        from.loc + (to.loc - from.loc).upscale(t),
++        Size::from((
++            from.size.w + (to.size.w - from.size.w) * t,
++            from.size.h + (to.size.h - from.size.h) * t,
++        )),
++    )
++}
++
++pub(super) fn layout(
++    view: Size<f64, Logical>,
++    count: usize,
++    sizes: &[Size<f64, Logical>],
++    origins: &[Point<f64, Logical>],
++    progress: f64,
++) -> SpreadGeometry {
++    let p = progress.clamp(0., 1.);
++    let w = view.w.max(1.);
++    let h = view.h.max(1.);
++    let margin = (w.min(h) * 0.035).clamp(4., 24.);
++    let header = (h * 0.07).clamp(12., 56.);
++    let footer = margin;
++    let rail_w = (w * 0.19).min(220.).max(40.).min(w * 0.30);
++    let usable_height = (h - header - footer).max(1.);
++    let rail_padding = (rail_w * 0.055).clamp(2., 12.);
++    let n = count.max(1) as f64;
++    let gap = (rail_w * 0.055)
++        .clamp(2., 12.)
++        .min(((usable_height - rail_padding * 2.) / (2. * n)).max(0.));
++    let available = (usable_height - rail_padding * 2. - gap * (n - 1.)).max(1.);
++    let max_mini_h = (rail_w - 2. * rail_padding) * h / w;
++    let row_h = (available / n).min(max_mini_h + 22.).max(0.01);
++    let total_h = row_h * n + gap * (n - 1.);
++    let panel_x = -rail_w - margin + (rail_w + 2. * margin) * p;
++    let panel = Rectangle::new(
++        Point::from((panel_x, header)),
++        Size::from((rail_w, usable_height)),
++    );
++    let rail_top = header + ((usable_height - total_h) / 2.).max(rail_padding);
++    let rail = (0..count)
++        .map(|i| {
++            Rectangle::new(
++                Point::from((panel_x + rail_padding, rail_top + i as f64 * (row_h + gap))),
++                Size::from(((rail_w - rail_padding * 2.).max(1.), row_h)),
++            )
++        })
++        .collect();
++    let content_x = 2. * margin + rail_w;
++    let content_w = (w - content_x - margin).max(1.);
++    let content: Rectangle<f64, Logical> = Rectangle::new(
++        Point::from((content_x, header)),
++        Size::from((content_w, usable_height)),
++    );
++    let gap = (w.min(h) * 0.024).clamp(2., 20.);
++    let title = 25.0_f64.min(usable_height * 0.08);
++    let mut best = (0., 1usize, 1usize);
++    if !sizes.is_empty() {
++        for cols in 1..=sizes.len() {
++            let rows = sizes.len().div_ceil(cols);
++            let cw = ((content.size.w - gap * (cols - 1) as f64) / cols as f64).max(1.);
++            let ch = ((content.size.h - gap * (rows - 1) as f64) / rows as f64 - title).max(1.);
++            let score: f64 = sizes
++                .iter()
++                .map(|size| {
++                    let s = fit(*size, Rectangle::from_size(Size::from((cw, ch)))).size;
++                    s.w * s.h
++                })
++                .sum();
++            if score > best.0 {
++                best = (score, cols, rows);
++            }
++        }
++    }
++    let (_, cols, rows) = best;
++    let cw = ((content.size.w - gap * (cols - 1) as f64) / cols as f64).max(1.);
++    let ch = ((content.size.h - gap * (rows - 1) as f64) / rows as f64).max(1.);
++    let cards = sizes
++        .iter()
++        .enumerate()
++        .map(|(i, size)| {
++            let row = i / cols;
++            let col = i % cols;
++            let row_count = (sizes.len() - row * cols).min(cols);
++            let row_w = row_count as f64 * cw + (row_count - 1) as f64 * gap;
++            let x = content.loc.x + (content.size.w - row_w) / 2. + col as f64 * (cw + gap);
++            let y = content.loc.y + row as f64 * (ch + gap);
++            let slot = Rectangle::new(Point::from((x, y)), Size::from((cw, (ch - title).max(1.))));
++            let target = fit(*size, slot);
++            let origin = origins.get(i).copied().unwrap_or_default();
++            interpolate(Rectangle::new(origin, *size), target, p)
++        })
++        .collect();
++    SpreadGeometry { rail, panel, cards }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    #[test]
++    fn fit_flat_cards_and_rail() {
++        for (w, h) in [(1280., 800.), (1463., 919.), (800., 1280.), (640., 360.)] {
++            for n in 1..=36 {
++                let view = Size::from((w, h));
++                let sizes = vec![Size::from((760., 470.)); n];
++                let origins = vec![Point::from((0., 0.)); n];
++                let rail_count = n.max(6);
++                let result = layout(view, rail_count, &sizes, &origins, 1.);
++                assert_eq!(result.cards.len(), n);
++                assert_eq!(result.rail.len(), rail_count);
++                let out = Rectangle::from_size(view);
++                for (i, c) in result.cards.iter().enumerate() {
++                    assert!(c.loc.x >= result.panel.loc.x + result.panel.size.w);
++                    assert!(
++                        c.loc.x >= -1e-6
++                            && c.loc.y >= -1e-6
++                            && c.loc.x + c.size.w <= out.size.w + 1e-6
++                            && c.loc.y + c.size.h <= out.size.h + 1e-6,
++                        "card outside {:?}: {:?}",
++                        out,
++                        c
++                    );
++                    assert!(c.size.w <= sizes[i].w && c.size.h <= sizes[i].h);
++                    for d in &result.cards[..i] {
++                        assert!(c
++                            .intersection(*d)
++                            .is_none_or(|r| r.size.w < 1e-6 || r.size.h < 1e-6));
++                    }
++                }
++                for (i, c) in result.rail.iter().enumerate() {
++                    assert!(
++                        c.loc.x >= -1e-6
++                            && c.loc.y >= -1e-6
++                            && c.loc.x + c.size.w <= out.size.w + 1e-6
++                            && c.loc.y + c.size.h <= out.size.h + 1e-6,
++                        "card outside {:?}: {:?}",
++                        out,
++                        c
++                    );
++                    for d in &result.rail[..i] {
++                        assert!(c
++                            .intersection(*d)
++                            .is_none_or(|r| r.size.w < 1e-6 || r.size.h < 1e-6));
++                    }
++                }
++                let starting = layout(view, 6, &sizes, &origins, 0.);
++                assert_eq!(starting.cards[0], Rectangle::new(origins[0], sizes[0]));
++            }
++        }
++    }
++}
+diff --git a/src/niri.rs b/src/niri.rs
+index 01cf14ad..f175cab6 100644
+--- a/src/niri.rs
++++ b/src/niri.rs
+@@ -4801,7 +4801,11 @@ impl Niri {
+ 
+         // When rendering above the top layer, we put the regular monitor elements first.
+         // Otherwise, we will render all layer-shell pop-ups and the top layer on top.
+-        if mon.render_above_top_layer() {
++        if mon.spread_active() {
++            push_popups_from_layer!(Layer::Top);
++            push_normal_from_layer!(Layer::Top);
++            mon.render_spread(ctx.r(), &mut |elem| push(elem.into()));
++        } else if mon.render_above_top_layer() {
+             self.layout
+                 .render_interactive_move_for_output(ctx.r(), output, &mut |elem| push(elem.into()));
+ 
+@@ -4868,7 +4872,9 @@ impl Niri {
+             }
+         }
+ 
+-        mon.render_workspace_shadows(ctx.renderer, &mut |elem| push(elem.into()));
++        if !mon.spread_active() {
++            mon.render_workspace_shadows(ctx.renderer, &mut |elem| push(elem.into()));
++        }
+ 
+         // Then the backdrop.
+         push_popups_from_layer!(Layer::Background, true);
+diff --git a/src/ui/mru.rs b/src/ui/mru.rs
+index d8ec6de1..75c53647 100644
+--- a/src/ui/mru.rs
++++ b/src/ui/mru.rs
+@@ -185,11 +185,11 @@ struct MoveAnimation {
+     from: f64,
+ }
+ 
+-type MruTexture = TextureBuffer<GlesTexture>;
++pub(crate) type MruTexture = TextureBuffer<GlesTexture>;
+ 
+ /// Cached title texture.
+ #[derive(Debug, Default)]
+-struct TitleTexture {
++pub(crate) struct TitleTexture {
+     title: String,
+     scale: f64,
+     texture: Option<Option<MruTexture>>,
+@@ -1632,7 +1632,12 @@ impl Inner {
+ }
+ 
+ impl TitleTexture {
+-    fn get(&mut self, renderer: &mut GlesRenderer, title: &str, scale: f64) -> Option<MruTexture> {
++    pub(crate) fn get(
++        &mut self,
++        renderer: &mut GlesRenderer,
++        title: &str,
++        scale: f64,
++    ) -> Option<MruTexture> {
+         if self.title != title || self.scale != scale {
+             self.texture = None;
+             self.title = title.to_owned();
+diff --git a/src/window/mapped.rs b/src/window/mapped.rs
+index 3db1f66c..ca491700 100644
+--- a/src/window/mapped.rs
++++ b/src/window/mapped.rs
+@@ -626,6 +626,12 @@ impl LayoutElement for Mapped {
+         &self.window
+     }
+ 
++    fn overview_title(&self) -> Option<String> {
++        crate::utils::with_toplevel_role(self.toplevel(), |role| {
++            role.title.clone().or_else(|| role.app_id.clone())
++        })
++    }
++
+     fn update_config(&mut self, blur_config: niri_config::Blur) {
+         self.blur_config = blur_config;
+     }

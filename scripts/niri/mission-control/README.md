@@ -35,14 +35,30 @@ gestures {
   including an internal scratchpad/minimize workspace if present. To restore stock gestures, set
   `three-finger-overview false`.
 
+## Umbriel-inspired Spread Overview (opt-in)
+
+The reference is [Umbriel's Spread Overview](https://github.com/noctalia-dev/umbriel/blob/main/docs/user/spread-overview.md), not its vertically scrolling workspace overview. This implementation renders an independent, flat view using Niri's own compositor surfaces. The current laptop display gets a compact left column of live workspace miniatures with names and active indication; all its ordinary workspaces' windows are spread in a responsive grid of rounded cards with a title and focus ring. The surface geometry and workspace ordering remain untouched. There is no screenshot daemon or QML capture process. Window title labels are cached only while the overview is visible, and the same Niri screen-capture block-out rules still apply.
+
+Enable the optional mode after the existing three-finger setting with:
+
+```kdl
+overview {
+    spread true
+}
+```
+
+Alternatively include `spread-control.kdl`. Three-finger upward swipes and keyboard/IPC overview commands now open the grid, and three-finger downward swipes or Escape/Enter close it. Four-finger swipes still open the classic native vertical workspace overview. Horizontal gestures and the existing magnifier remain unchanged. Set `spread false` to return to the original behavior. The names `zzz-term-scratchpad` and `zzz-minimized` are explicitly excluded from the grid and rail; their actual workspaces/windows are not altered.
+
+Click a main card to focus its window and exit the grid; click a workspace miniature to enter that workspace. Middle-click a main card sends its window a close request. This first mode is per-output, so on multi-output systems each screen shows its own windows; cross-output gathering and drag-to-workspace are intentionally not implemented rather than reusing the classic filmstrip drag coordinates incorrectly. The native classic overview still supports its existing drag-to-workspace behavior.
+
 ## Build and installation
 
 The patches target the exact native magnifier fork snapshot
 [`6253a42509bae3f16d86357e7a870fc955f29636`](https://github.com/Atan-D-RP4/niri/tree/6253a42509bae3f16d86357e7a870fc955f29636)
-(GPL-3.0-or-later). Apply both in order to retain the previously installed
+(GPL-3.0-or-later). Apply all three in order to retain the previously installed
 momentary touchpad magnifier and optional pointer refocus behavior.
 The first patch is the previously tested momentary-focus change; the second
-adds the opt-in gesture. The upstream source and its license are not copied
+adds the opt-in gesture; the third adds the independent Spread UI. The upstream source and its license are not copied
 into this shell repository.
 
 Build from a local Git checkout which contains that revision, with the
@@ -75,7 +91,7 @@ patched-only option before changing its binary.
 
 The build helper runs the production direction/axis state machine tests.
 Niri's config tests additionally cover the default, explicit enable and
-explicit disable. For native-layout tests see `qa-layout.rs`. Hardware
+explicit disable. For native-layout tests see `qa-layout.rs` and `qa-spread-mode.rs`. The spread geometry test checks 144 combinations of screen dimensions and window/workspace counts. Hardware
 validation requires a real touchpad: in a separate test session verify
 up/down, short cancelled swipes, three-finger horizontal scroll, four-finger
 overview, and existing three-finger pinch-to-magnify. No screenshot service

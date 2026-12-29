@@ -1,0 +1,4 @@
+// Optional on the patched Niri build, with the three-finger router enabled.
+overview {
+    spread true
+}
