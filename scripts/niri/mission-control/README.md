@@ -51,14 +51,20 @@ Alternatively include `spread-control.kdl`. Three-finger upward swipes and keybo
 
 Click a main card to focus its window and exit the grid; click a workspace miniature to enter that workspace. Middle-click a main card sends its window a close request. This first mode is per-output, so on multi-output systems each screen shows its own windows; cross-output gathering and drag-to-workspace are intentionally not implemented rather than reusing the classic filmstrip drag coordinates incorrectly. The native classic overview still supports its existing drag-to-workspace behavior.
 
+### Adaptive grid and overflow
+
+The spread selects the row/column arrangement with the largest aggregate live preview area, preserving each window's aspect ratio and never enlarging it. On a normal laptop viewport, ten windows fit together in one grid; the arrangement adapts to viewport and window proportions rather than hard-coding five windows per row.
+
+Only when a readable all-fit grid is impossible, windows are split into consecutive pages. Multi-window pages retain at least a 104-logical-pixel short edge (or the original short edge of a smaller native window); a single unusually narrow window receives its own best-fit page. The current window's page is selected initially. The left workspace rail stays fixed and reflects the same workspaces; no window is moved or omitted. Page buttons and page counter appear only when necessary. Use the buttons, wheel/two-finger scroll, PageUp/PageDown, or swipe horizontally with two or three fingers **while Spread is open** (physical right opens the next page, left opens the previous; natural scrolling does not reverse horizontal page direction). Pagination is clamped at either end. Outside Spread, the native horizontal layout gesture and classic four-finger workspace overview retain their original behaviors. Cached page geometry and labels are released on close.
+
 ## Build and installation
 
 The patches target the exact native magnifier fork snapshot
 [`6253a42509bae3f16d86357e7a870fc955f29636`](https://github.com/Atan-D-RP4/niri/tree/6253a42509bae3f16d86357e7a870fc955f29636)
-(GPL-3.0-or-later). Apply all three in order to retain the previously installed
+(GPL-3.0-or-later). Apply all four in order to retain the previously installed
 momentary touchpad magnifier and optional pointer refocus behavior.
 The first patch is the previously tested momentary-focus change; the second
-adds the opt-in gesture; the third adds the independent Spread UI. The upstream source and its license are not copied
+adds the opt-in gesture; the third adds the independent Spread UI, and the fourth adds readable overflow pagination. The upstream source and its license are not copied
 into this shell repository.
 
 Build from a local Git checkout which contains that revision, with the
@@ -91,7 +97,7 @@ patched-only option before changing its binary.
 
 The build helper runs the production direction/axis state machine tests.
 Niri's config tests additionally cover the default, explicit enable and
-explicit disable. For native-layout tests see `qa-layout.rs` and `qa-spread-mode.rs`. The spread geometry test checks 144 combinations of screen dimensions and window/workspace counts. Hardware
+explicit disable. For native-layout tests see `qa-layout.rs` and `qa-spread-mode.rs`. The spread geometry test checks 144 combinations of screen dimensions and window/workspace counts, plus 60 pagination combinations (small and laptop viewports, up to 64 windows). Hardware
 validation requires a real touchpad: in a separate test session verify
 up/down, short cancelled swipes, three-finger horizontal scroll, four-finger
 overview, and existing three-finger pinch-to-magnify. No screenshot service

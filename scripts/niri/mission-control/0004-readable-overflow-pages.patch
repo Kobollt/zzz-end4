@@ -1,0 +1,796 @@
+diff --git a/src/input/mission_control.rs b/src/input/mission_control.rs
+index 899c1b96..1f25519c 100644
+--- a/src/input/mission_control.rs
++++ b/src/input/mission_control.rs
+@@ -58,6 +58,20 @@ impl MissionControlSwipe {
+     }
+ }
+ 
++/// Convert a dominant scroll axis into a page direction. Libinput has already
++/// inverted finger scroll for natural scrolling. Horizontal Spread navigation
++/// follows physical finger movement instead: right is next, left is previous.
++/// Vertical scroll keeps the usual configured direction.
++pub fn spread_page_delta(horizontal: f64, vertical: f64, natural_finger: bool) -> f64 {
++    if vertical.abs() >= horizontal.abs() {
++        vertical
++    } else if natural_finger {
++        -horizontal
++    } else {
++        horizontal
++    }
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+@@ -104,4 +118,13 @@ mod tests {
+         let mut swipe = MissionControlSwipe::new(true);
+         assert_eq!(swipe.motion(0., -100., false), SwipeMotion::Wait);
+     }
++    #[test]
++    fn spread_horizontal_is_physical_right_even_with_natural_scroll() {
++        assert_eq!(spread_page_delta(90., 0., false), 90.);
++        assert_eq!(spread_page_delta(-90., 0., true), 90.);
++        assert_eq!(spread_page_delta(90., 0., true), -90.);
++        assert_eq!(spread_page_delta(-90., 0., false), -90.);
++        assert_eq!(spread_page_delta(-10., 90., true), 90.);
++        assert_eq!(spread_page_delta(10., -90., true), -90.);
++    }
+ }
+diff --git a/src/input/mod.rs b/src/input/mod.rs
+index 0643f26a..0b2f552f 100644
+--- a/src/input/mod.rs
++++ b/src/input/mod.rs
+@@ -41,7 +41,7 @@ use smithay::wayland::keyboard_shortcuts_inhibit::KeyboardShortcutsInhibitor;
+ use smithay::wayland::pointer_constraints::{with_pointer_constraint, PointerConstraint};
+ use touch_overview_grab::TouchOverviewGrab;
+ 
+-use self::mission_control::{MissionControlSwipe, SwipeMotion};
++use self::mission_control::{spread_page_delta, MissionControlSwipe, SwipeMotion};
+ use self::move_grab::MoveGrab;
+ use self::pick_color_grab::PickColorGrab;
+ use self::pick_window_grab::PickWindowGrab;
+@@ -602,6 +602,25 @@ impl State {
+                 if matches!(res, FilterResult::Forward) {
+                     // If we didn't find any bind, try other hardcoded keys.
+                     if this.niri.keyboard_focus.is_overview() && pressed {
++                        if this.niri.layout.is_spread_overview() && modifiers.is_empty() {
++                            let direction = match raw {
++                                Some(Keysym::Page_Up) => Some(-1),
++                                Some(Keysym::Page_Down) => Some(1),
++                                _ => None,
++                            };
++                            if let Some(direction) = direction {
++                                if this
++                                    .niri
++                                    .layout
++                                    .active_monitor_ref()
++                                    .is_some_and(|mon| mon.spread_page_step(direction))
++                                {
++                                    this.niri.queue_redraw_all();
++                                }
++                                this.niri.suppressed_keys.insert(key_code);
++                                return FilterResult::Intercept(None);
++                            }
++                        }
+                         if let Some(bind) = raw.and_then(|raw| hardcoded_overview_bind(raw, *mods))
+                         {
+                             this.niri.suppressed_keys.insert(key_code);
+@@ -3012,6 +3031,24 @@ impl State {
+                 && self.niri.pointer_contents.layer.is_none()
+             {
+                 if button == Some(MouseButton::Left) {
++                    let pos = self.niri.effective_cursor_pos(pointer.current_location());
++                    let nav = self.niri.output_under(pos).and_then(|(output, pos)| {
++                        let mon = self.niri.layout.monitor_for_output(output)?;
++                        mon.spread_nav_direction(pos)
++                            .map(|direction| (output.clone(), direction))
++                    });
++                    if let Some((output, direction)) = nav {
++                        if self
++                            .niri
++                            .layout
++                            .monitor_for_output(&output)
++                            .is_some_and(|mon| mon.spread_page_step(direction))
++                        {
++                            self.niri.queue_redraw(&output);
++                        }
++                        self.niri.suppressed_buttons.insert(button_code);
++                        return;
++                    }
+                     if let Some(mapped) = self.niri.window_under_cursor() {
+                         let window = mapped.window.clone();
+                         self.niri.layout.activate_window(&window);
+@@ -3292,7 +3329,10 @@ impl State {
+         pointer.frame(self);
+     }
+ 
+-    fn on_pointer_axis<I: InputBackend>(&mut self, event: I::PointerAxisEvent) {
++    fn on_pointer_axis<I: InputBackend + 'static>(&mut self, event: I::PointerAxisEvent)
++    where
++        I::Device: 'static,
++    {
+         let pointer = &self.niri.seat.get_pointer().unwrap();
+ 
+         let source = event.source();
+@@ -3332,6 +3372,50 @@ impl State {
+             false
+         };
+ 
++        if should_handle_in_overview && self.niri.layout.is_spread_overview() {
++            let mods = self.niri.seat.get_keyboard().unwrap().modifier_state();
++            if modifiers_from_state(mods).is_empty() {
++                let (x, y, threshold, ended) = if source == AxisSource::Wheel {
++                    (
++                        horizontal_amount_v120.unwrap_or(0.),
++                        vertical_amount_v120.unwrap_or(0.),
++                        120.,
++                        false,
++                    )
++                } else {
++                    let x = event.amount(Axis::Horizontal);
++                    let y = event.amount(Axis::Vertical);
++                    (
++                        x.unwrap_or(0.),
++                        y.unwrap_or(0.),
++                        85.,
++                        (x == Some(0.) || y == Some(0.))
++                            && x.unwrap_or(0.) == 0.
++                            && y.unwrap_or(0.) == 0.,
++                    )
++                };
++                let device = event.device();
++                let natural_finger = source == AxisSource::Finger
++                    && (&device as &dyn Any)
++                        .downcast_ref::<input::Device>()
++                        .is_some_and(|d| d.config_scroll_natural_scroll_enabled());
++                let delta = spread_page_delta(x, y, natural_finger);
++                if let Some(output) = self.niri.output_under_cursor() {
++                    if self
++                        .niri
++                        .layout
++                        .monitor_for_output(&output)
++                        .is_some_and(|mon| mon.spread_scroll(delta, threshold, ended))
++                    {
++                        self.niri.queue_redraw(&output);
++                    }
++                }
++                // Spread is a transient view; normal scrolling must not pan
++                // the underlying workspaces or change their focused window.
++                return;
++            }
++        }
++
+         let is_mru_open = self.niri.window_mru_ui.is_open();
+ 
+         // Handle wheel scroll bindings.
+@@ -4197,6 +4281,21 @@ impl State {
+                 match motion {
+                     SwipeMotion::Wait => (),
+                     SwipeMotion::BeginHorizontal | SwipeMotion::Horizontal => {
++                        if self.niri.layout.is_spread_overview() {
++                            if let Some(output) = self.niri.output_under_cursor() {
++                                if self
++                                    .niri
++                                    .layout
++                                    .monitor_for_output(&output)
++                                    .is_some_and(|mon| {
++                                        mon.spread_scroll(uninverted_delta_x, 85., false)
++                                    })
++                                {
++                                    self.niri.queue_redraw(&output);
++                                }
++                            }
++                            return;
++                        }
+                         if motion == SwipeMotion::BeginHorizontal {
+                             self.begin_three_finger_horizontal(is_overview_open);
+                         }
+@@ -4323,6 +4422,14 @@ impl State {
+         if let Some(swipe) = self.niri.mission_control_swipe.take() {
+             match swipe {
+                 MissionControlSwipe::Horizontal => {
++                    if self.niri.layout.is_spread_overview() {
++                        if let Some(output) = self.niri.output_under_cursor() {
++                            if let Some(mon) = self.niri.layout.monitor_for_output(&output) {
++                                mon.spread_scroll(0., 85., true);
++                            }
++                        }
++                        return;
++                    }
+                     if let Some(output) = self.niri.layout.view_offset_gesture_end(Some(true)) {
+                         self.niri.queue_redraw(&output);
+                     }
+diff --git a/src/layout/monitor.rs b/src/layout/monitor.rs
+index 3f6bd388..ea0dc81a 100644
+--- a/src/layout/monitor.rs
++++ b/src/layout/monitor.rs
+@@ -1,7 +1,8 @@
+-use std::cell::RefCell;
++use std::cell::{Cell, RefCell};
+ use std::cmp::min;
+ use std::collections::HashMap;
+ use std::iter::zip;
++use std::ops::Range;
+ use std::rc::Rc;
+ use std::time::Duration;
+ 
+@@ -92,6 +93,15 @@ pub struct Monitor<W: LayoutElement> {
+     pub(super) spread_mode: bool,
+     spread_labels: RefCell<HashMap<String, TitleTexture>>,
+     spread_borders: RefCell<HashMap<String, BorderRenderElement>>,
++    spread_page: Cell<Option<usize>>,
++    spread_scroll_delta: Cell<f64>,
++    spread_pages: RefCell<
++        Option<(
++            Size<f64, Logical>,
++            Vec<Size<f64, Logical>>,
++            Vec<Range<usize>>,
++        )>,
++    >,
+     /// Progress of the overview zoom animation, 1 is fully in overview.
+     overview_progress: Option<OverviewProgress>,
+     /// Clock for driving animations.
+@@ -361,6 +371,9 @@ impl<W: LayoutElement> Monitor<W> {
+             spread_mode: false,
+             spread_labels: RefCell::default(),
+             spread_borders: RefCell::default(),
++            spread_page: Cell::new(None),
++            spread_scroll_delta: Cell::new(0.),
++            spread_pages: RefCell::default(),
+             overview_progress: None,
+             workspace_switch: None,
+             clock,
+@@ -1402,6 +1415,9 @@ impl<W: LayoutElement> Monitor<W> {
+         if self.overview_progress.is_none() {
+             self.spread_labels.get_mut().clear();
+             self.spread_borders.get_mut().clear();
++            self.spread_page.set(None);
++            self.spread_scroll_delta.set(0.);
++            self.spread_pages.get_mut().take();
+         }
+         let new_render_idx = self.workspace_render_idx();
+ 
+@@ -1790,10 +1806,101 @@ impl<W: LayoutElement> Monitor<W> {
+             .as_ref()
+             .map_or(0., |p| p.clamped_value())
+             .clamp(0., 1.);
+-        let geo = spread::layout(self.view_size, workspaces.len(), &sizes, &origins, p);
++        let mut cache = self.spread_pages.borrow_mut();
++        if cache
++            .as_ref()
++            .is_none_or(|(view, old, _)| *view != self.view_size || *old != sizes)
++        {
++            let pages = spread::page_ranges(self.view_size, &sizes);
++            *cache = Some((self.view_size, sizes.clone(), pages));
++        }
++        let pages = &cache.as_ref().unwrap().2;
++        let page = self
++            .spread_page
++            .get()
++            .unwrap_or_else(|| {
++                // Start with the focused window's page, not an arbitrary earlier
++                // workspace, then preserve page index as windows change.
++                self.active_workspace_ref()
++                    .active_window()
++                    .and_then(|win| {
++                        entries
++                            .iter()
++                            .position(|(_, tile, _)| tile.window().id() == win.id())
++                    })
++                    .and_then(|idx| pages.iter().position(|range| range.contains(&idx)))
++                    .unwrap_or(0)
++            })
++            .min(pages.len().saturating_sub(1));
++        self.spread_page.set(Some(page));
++        let range = pages[page].clone();
++        let geo = spread::layout_page(
++            self.view_size,
++            workspaces.len(),
++            &sizes[range.clone()],
++            &origins[range.clone()],
++            p,
++            page,
++            pages.len(),
++            true,
++        );
++        let entries = entries[range].to_vec();
+         (workspaces, entries, geo)
+     }
+ 
++    pub fn spread_page_step(&self, direction: i32) -> bool {
++        if !self.spread_active() {
++            return false;
++        }
++        let (_, _, geo) = self.spread_scene();
++        let next = spread::step_page(geo.page_index, geo.page_count, direction);
++        if next == geo.page_index {
++            return false;
++        }
++        self.spread_page.set(Some(next));
++        true
++    }
++
++    pub fn spread_nav_direction(&self, pos: Point<f64, Logical>) -> Option<i32> {
++        if !self.spread_active() {
++            return None;
++        }
++        let (_, _, geo) = self.spread_scene();
++        let controls = geo.controls?;
++        if controls.prev.contains(pos) {
++            Some(-1)
++        } else if controls.next.contains(pos) {
++            Some(1)
++        } else if controls.label.contains(pos) {
++            Some(0)
++        } else {
++            None
++        }
++    }
++
++    pub fn spread_scroll(&self, delta: f64, threshold: f64, ended: bool) -> bool {
++        if ended {
++            self.spread_scroll_delta.set(0.);
++            return false;
++        }
++        if !delta.is_finite() || delta == 0. || threshold <= 0. {
++            return false;
++        }
++        let old = self.spread_scroll_delta.get();
++        let sum = if old.signum() != delta.signum() {
++            delta
++        } else {
++            old + delta
++        };
++        if sum.abs() >= threshold {
++            self.spread_scroll_delta.set(0.);
++            self.spread_page_step(if sum > 0. { 1 } else { -1 })
++        } else {
++            self.spread_scroll_delta.set(sum);
++            false
++        }
++    }
++
+     fn spread_element<R: NiriRenderer>(
+         &self,
+         elem: MonitorInnerRenderElement<R>,
+@@ -2006,6 +2113,61 @@ impl<W: LayoutElement> Monitor<W> {
+             alpha,
+             push,
+         );
++        if let Some(nav) = geo.controls {
++            let prev_enabled = geo.page_index > 0;
++            let next_enabled = geo.page_index + 1 < geo.page_count;
++            self.spread_label(
++                ctx.r(),
++                "spread-nav-prev-label".into(),
++                "‹",
++                nav.prev,
++                if prev_enabled { alpha } else { alpha * 0.35 },
++                push,
++            );
++            self.spread_label(
++                ctx.r(),
++                "spread-nav-next-label".into(),
++                "›",
++                nav.next,
++                if next_enabled { alpha } else { alpha * 0.35 },
++                push,
++            );
++            let label = format!("Page {} / {}", geo.page_index + 1, geo.page_count);
++            self.spread_label(
++                ctx.r(),
++                "spread-nav-label".into(),
++                &label,
++                nav.label,
++                alpha,
++                push,
++            );
++            for (key, rect, enabled) in [
++                ("spread-nav-prev", nav.prev, prev_enabled),
++                ("spread-nav-next", nav.next, next_enabled),
++            ] {
++                self.spread_panel(
++                    ctx.renderer,
++                    format!("{key}-border"),
++                    rect,
++                    if enabled { accent } else { muted },
++                    1.,
++                    8.,
++                    alpha,
++                    push,
++                );
++                self.spread_panel(ctx.renderer, key.into(), rect, dark, 0., 8., alpha, push);
++            }
++            self.spread_panel(
++                ctx.renderer,
++                "spread-nav-label-bg".into(),
++                nav.label,
++                dark,
++                0.,
++                8.,
++                alpha,
++                push,
++            );
++        }
+         // Flat card grid: each tile is rendered once from its own live Wayland surface.
+         // Render after the rail, so tile offscreen/animation state belongs to this main card.
+         for ((ws_idx, tile, _), card) in entries.iter().zip(geo.cards.iter()) {
+diff --git a/src/layout/spread.rs b/src/layout/spread.rs
+index 1e422a18..97c244d2 100644
+--- a/src/layout/spread.rs
++++ b/src/layout/spread.rs
+@@ -1,10 +1,24 @@
+ use smithay::utils::{Logical, Point, Rectangle, Size};
++use std::ops::Range;
++
++// Do not squeeze a normal window preview below this logical short edge.
++pub(super) const MIN_PREVIEW_SHORT: f64 = 104.;
++
++#[derive(Debug, Clone, Copy)]
++pub(super) struct PageControls {
++    pub prev: Rectangle<f64, Logical>,
++    pub label: Rectangle<f64, Logical>,
++    pub next: Rectangle<f64, Logical>,
++}
+ 
+ /// Presentation geometry only: never mutates workspace layout or sizes.
+ pub(super) struct SpreadGeometry {
+     pub rail: Vec<Rectangle<f64, Logical>>,
+     pub panel: Rectangle<f64, Logical>,
+     pub cards: Vec<Rectangle<f64, Logical>>,
++    pub page_index: usize,
++    pub page_count: usize,
++    pub controls: Option<PageControls>,
+ }
+ 
+ pub(super) fn fit(
+@@ -35,30 +49,166 @@ pub(super) fn interpolate(
+     )
+ }
+ 
++#[derive(Clone, Copy)]
++struct Metrics {
++    w: f64,
++    h: f64,
++    margin: f64,
++    header: f64,
++    rail_w: f64,
++    usable_height: f64,
++    content: Rectangle<f64, Logical>,
++    gap: f64,
++    title: f64,
++}
++
++fn metrics(view: Size<f64, Logical>, paginated: bool) -> Metrics {
++    let w = view.w.max(1.);
++    let h = view.h.max(1.);
++    let margin = (w.min(h) * 0.035).clamp(4., 24.);
++    let header = (h * 0.07).clamp(12., 56.);
++    let footer = if paginated { margin.max(36.) } else { margin };
++    let rail_w = (w * 0.19).min(220.).max(40.).min(w * 0.30);
++    let usable_height = (h - header - footer).max(1.);
++    let content_x = 2. * margin + rail_w;
++    let content_w = (w - content_x - margin).max(1.);
++    let content = Rectangle::new(
++        Point::from((content_x, header)),
++        Size::from((content_w, usable_height)),
++    );
++    let gap = (w.min(h) * 0.024).clamp(2., 20.);
++    let title = if paginated {
++        28.0_f64.min(usable_height * 0.25)
++    } else {
++        25.0_f64.min(usable_height * 0.08)
++    };
++    Metrics {
++        w,
++        h,
++        margin,
++        header,
++        rail_w,
++        usable_height,
++        content,
++        gap,
++        title,
++    }
++}
++
++fn grid_choice(m: Metrics, sizes: &[Size<f64, Logical>], readable: bool) -> Option<(usize, usize)> {
++    if sizes.is_empty() {
++        return Some((1, 1));
++    }
++    let mut best: Option<(f64, usize, usize)> = None;
++    for cols in 1..=sizes.len() {
++        let rows = sizes.len().div_ceil(cols);
++        let cw = ((m.content.size.w - m.gap * (cols - 1) as f64) / cols as f64).max(1.);
++        let ch = ((m.content.size.h - m.gap * (rows - 1) as f64) / rows as f64 - m.title).max(1.);
++        let mut score = 0.;
++        let mut good = true;
++        for size in sizes {
++            let fit = fit(*size, Rectangle::from_size(Size::from((cw, ch)))).size;
++            let minimum = MIN_PREVIEW_SHORT.min(size.w.min(size.h));
++            if readable && fit.w.min(fit.h) + 1e-6 < minimum {
++                good = false;
++                break;
++            }
++            score += fit.w * fit.h;
++        }
++        if good && best.is_none_or(|(old, _, _)| score > old) {
++            best = Some((score, cols, rows));
++        }
++    }
++    best.map(|(_, cols, rows)| (cols, rows))
++}
++
++/// Stable consecutive ranges cover every live window exactly once. Preserve
++/// the original all-fit grid whenever its previews are readable; only reserve
++/// a footer when overflow actually requires another page.
++pub(super) fn page_ranges(
++    view: Size<f64, Logical>,
++    sizes: &[Size<f64, Logical>],
++) -> Vec<Range<usize>> {
++    if grid_choice(metrics(view, false), sizes, true).is_some() || sizes.len() <= 1 {
++        return vec![0..sizes.len()];
++    }
++    let m = metrics(view, true);
++    let mut ranges = Vec::new();
++    let mut start = 0;
++    while start < sizes.len() {
++        let mut lo = 1usize;
++        let mut hi = sizes.len() - start;
++        // Feasibility is monotone: deleting a suffix never increases rows/cols.
++        // A single pathological/native small-aspect window gets its own best-fit
++        // page instead of becoming inaccessible.
++        while lo < hi {
++            let mid = (lo + hi + 1) / 2;
++            if grid_choice(m, &sizes[start..start + mid], true).is_some() {
++                lo = mid;
++            } else {
++                hi = mid - 1;
++            }
++        }
++        ranges.push(start..start + lo);
++        start += lo;
++    }
++    ranges
++}
++
++pub(super) fn step_page(current: usize, count: usize, direction: i32) -> usize {
++    if direction < 0 {
++        current.saturating_sub(1)
++    } else if direction > 0 {
++        current.saturating_add(1).min(count.saturating_sub(1))
++    } else {
++        current
++    }
++}
++
++#[cfg(test)]
+ pub(super) fn layout(
+     view: Size<f64, Logical>,
+     count: usize,
+     sizes: &[Size<f64, Logical>],
+     origins: &[Point<f64, Logical>],
+     progress: f64,
++) -> SpreadGeometry {
++    // Unbounded legacy layout used by geometry regression, not live pagination.
++    layout_page(view, count, sizes, origins, progress, 0, 1, false)
++}
++
++pub(super) fn layout_page(
++    view: Size<f64, Logical>,
++    count: usize,
++    sizes: &[Size<f64, Logical>],
++    origins: &[Point<f64, Logical>],
++    progress: f64,
++    page_index: usize,
++    page_count: usize,
++    readable: bool,
+ ) -> SpreadGeometry {
+     let p = progress.clamp(0., 1.);
+-    let w = view.w.max(1.);
+-    let h = view.h.max(1.);
+-    let margin = (w.min(h) * 0.035).clamp(4., 24.);
+-    let header = (h * 0.07).clamp(12., 56.);
+-    let footer = margin;
+-    let rail_w = (w * 0.19).min(220.).max(40.).min(w * 0.30);
+-    let usable_height = (h - header - footer).max(1.);
++    let m = metrics(view, page_count > 1);
++    let Metrics {
++        w,
++        h,
++        margin,
++        header,
++        rail_w,
++        usable_height,
++        content,
++        gap,
++        title,
++    } = m;
+     let rail_padding = (rail_w * 0.055).clamp(2., 12.);
+     let n = count.max(1) as f64;
+-    let gap = (rail_w * 0.055)
++    let rail_gap = (rail_w * 0.055)
+         .clamp(2., 12.)
+         .min(((usable_height - rail_padding * 2.) / (2. * n)).max(0.));
+-    let available = (usable_height - rail_padding * 2. - gap * (n - 1.)).max(1.);
++    let available = (usable_height - rail_padding * 2. - rail_gap * (n - 1.)).max(1.);
+     let max_mini_h = (rail_w - 2. * rail_padding) * h / w;
+     let row_h = (available / n).min(max_mini_h + 22.).max(0.01);
+-    let total_h = row_h * n + gap * (n - 1.);
++    let total_h = row_h * n + rail_gap * (n - 1.);
+     let panel_x = -rail_w - margin + (rail_w + 2. * margin) * p;
+     let panel = Rectangle::new(
+         Point::from((panel_x, header)),
+@@ -68,38 +218,17 @@ pub(super) fn layout(
+     let rail = (0..count)
+         .map(|i| {
+             Rectangle::new(
+-                Point::from((panel_x + rail_padding, rail_top + i as f64 * (row_h + gap))),
++                Point::from((
++                    panel_x + rail_padding,
++                    rail_top + i as f64 * (row_h + rail_gap),
++                )),
+                 Size::from(((rail_w - rail_padding * 2.).max(1.), row_h)),
+             )
+         })
+         .collect();
+-    let content_x = 2. * margin + rail_w;
+-    let content_w = (w - content_x - margin).max(1.);
+-    let content: Rectangle<f64, Logical> = Rectangle::new(
+-        Point::from((content_x, header)),
+-        Size::from((content_w, usable_height)),
+-    );
+-    let gap = (w.min(h) * 0.024).clamp(2., 20.);
+-    let title = 25.0_f64.min(usable_height * 0.08);
+-    let mut best = (0., 1usize, 1usize);
+-    if !sizes.is_empty() {
+-        for cols in 1..=sizes.len() {
+-            let rows = sizes.len().div_ceil(cols);
+-            let cw = ((content.size.w - gap * (cols - 1) as f64) / cols as f64).max(1.);
+-            let ch = ((content.size.h - gap * (rows - 1) as f64) / rows as f64 - title).max(1.);
+-            let score: f64 = sizes
+-                .iter()
+-                .map(|size| {
+-                    let s = fit(*size, Rectangle::from_size(Size::from((cw, ch)))).size;
+-                    s.w * s.h
+-                })
+-                .sum();
+-            if score > best.0 {
+-                best = (score, cols, rows);
+-            }
+-        }
+-    }
+-    let (_, cols, rows) = best;
++    let (cols, rows) = grid_choice(m, sizes, readable)
++        .or_else(|| grid_choice(m, sizes, false))
++        .unwrap_or((1, 1));
+     let cw = ((content.size.w - gap * (cols - 1) as f64) / cols as f64).max(1.);
+     let ch = ((content.size.h - gap * (rows - 1) as f64) / rows as f64).max(1.);
+     let cards = sizes
+@@ -118,7 +247,36 @@ pub(super) fn layout(
+             interpolate(Rectangle::new(origin, *size), target, p)
+         })
+         .collect();
+-    SpreadGeometry { rail, panel, cards }
++    let controls = if page_count > 1 {
++        let center = content.loc.x + content.size.w / 2.;
++        let width = (content.size.w * 0.28).clamp(60., 136.);
++        let button_w = 28.;
++        let y = header + usable_height + 4.;
++        let height = (h - y - 4.).max(1.).min(28.);
++        let label = Rectangle::new(
++            Point::from((center - width / 2., y)),
++            Size::from((width, height)),
++        );
++        let prev = Rectangle::new(
++            Point::from((label.loc.x - button_w - 8., y)),
++            Size::from((button_w, height)),
++        );
++        let next = Rectangle::new(
++            Point::from((label.loc.x + width + 8., y)),
++            Size::from((button_w, height)),
++        );
++        Some(PageControls { prev, label, next })
++    } else {
++        None
++    };
++    SpreadGeometry {
++        rail,
++        panel,
++        cards,
++        page_index,
++        page_count,
++        controls,
++    }
+ }
+ 
+ #[cfg(test)]
+@@ -175,4 +333,87 @@ mod tests {
+             }
+         }
+     }
++    #[test]
++    fn readable_pages_cover_every_window_and_preserve_ten() {
++        for (w, h) in [(1463., 951.), (1280., 800.), (920., 575.), (640., 360.)] {
++            for n in [1, 10, 20, 36, 64] {
++                for (sw, sh) in [(1000., 700.), (560., 766.), (1200., 900.)] {
++                    let view = Size::from((w, h));
++                    let sizes = vec![Size::from((sw, sh)); n];
++                    let ranges = page_ranges(view, &sizes);
++                    if (w >= 1280. && n == 10) || n == 1 {
++                        assert_eq!(ranges.len(), 1);
++                    }
++                    if w == 640. && n >= 10 {
++                        assert!(ranges.len() > 1);
++                    }
++                    let mut covered = vec![];
++                    for (i, range) in ranges.iter().enumerate() {
++                        assert!(!range.is_empty());
++                        covered.extend(range.clone());
++                        let chunk = &sizes[range.clone()];
++                        let geo = layout_page(
++                            view,
++                            3,
++                            chunk,
++                            &vec![Point::default(); chunk.len()],
++                            1.,
++                            i,
++                            ranges.len(),
++                            true,
++                        );
++                        assert_eq!(geo.cards.len(), range.len());
++                        assert_eq!(geo.controls.is_some(), ranges.len() > 1);
++                        for (j, c) in geo.cards.iter().enumerate() {
++                            if chunk.len() > 1 {
++                                assert!(c.size.w.min(c.size.h) + 1e-6 >= MIN_PREVIEW_SHORT);
++                            }
++                            assert!(
++                                c.loc.x >= 0.
++                                    && c.loc.y >= 0.
++                                    && c.loc.x + c.size.w <= w + 1e-6
++                                    && c.loc.y + c.size.h <= h + 1e-6
++                            );
++                            for prev in &geo.cards[..j] {
++                                assert!(c
++                                    .intersection(*prev)
++                                    .is_none_or(|r| r.size.w < 1e-6 || r.size.h < 1e-6));
++                            }
++                        }
++                        if let Some(nav) = geo.controls {
++                            for r in [nav.prev, nav.label, nav.next] {
++                                assert!(
++                                    r.loc.x >= 0.
++                                        && r.loc.y >= 0.
++                                        && r.loc.x + r.size.w <= w + 1e-6
++                                        && r.loc.y + r.size.h <= h + 1e-6
++                                );
++                            }
++                        }
++                    }
++                    assert_eq!(covered, (0..n).collect::<Vec<_>>());
++                    assert_eq!(step_page(0, ranges.len(), -1), 0);
++                    assert_eq!(
++                        step_page(ranges.len() - 1, ranges.len(), 1),
++                        ranges.len() - 1
++                    );
++                    println!(
++                        "{w}x{h} {n} windows {sw}x{sh}: {} pages, {:?}",
++                        ranges.len(),
++                        ranges
++                    );
++                }
++            }
++        }
++        let sizes = vec![
++            Size::from((100., 40.)),
++            Size::from((4000., 100.)),
++            Size::from((600., 900.)),
++        ];
++        let ranges = page_ranges(Size::from((640., 360.)), &sizes);
++        assert_eq!(
++            ranges.iter().flat_map(|x| x.clone()).collect::<Vec<_>>(),
++            vec![0, 1, 2]
++        );
++    }
+ }

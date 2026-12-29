@@ -17,7 +17,7 @@ test ! -e "$destination" || { echo "Build destination exists: $destination" >&2;
 git -C "$source" cat-file -e "$base^{commit}"
 git clone --local --no-hardlinks --no-checkout "$source" "$destination"
 git -C "$destination" checkout --detach "$base"
-for patch in "$root/0001-momentary-focus.patch" "$root/0002-three-finger-overview.patch" "$root/0003-native-spread-overview.patch"; do
+for patch in "$root/0001-momentary-focus.patch" "$root/0002-three-finger-overview.patch" "$root/0003-native-spread-overview.patch" "$root/0004-readable-overflow-pages.patch"; do
     git -C "$destination" apply --check "$patch"
     git -C "$destination" apply "$patch"
 done
