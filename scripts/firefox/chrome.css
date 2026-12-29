@@ -157,8 +157,18 @@
      titles instead of forcing a single ellipsized line. The native panel
      still decides when a thumbnail is permitted and available. */
   #tab-preview-panel {
-    --panel-width: 300px !important;
+    --panel-width: min(300px, calc(100vw - 16px)) !important;
     --panel-border-radius: 11px !important;
+    /* Do not fix the XUL popup's outer width or minimum width:
+       Gecko/Wayland must retain the freedom to flip it at screen edges. */
+  }
+  /* Stabilise the intrinsic content width without overriding the outer
+     native popup geometry. User-origin CSS can match the shadow slot. */
+  #tab-preview-panel slot[part="content"] {
+    min-width: min(264px, calc(100vw - 32px)) !important;
+  }
+  #tab-preview-panel :is(.tab-preview-content-main, .tab-preview-text-container) {
+    min-width: 0 !important;
   }
   #tab-preview-panel .tab-preview-title {
     display: -webkit-box !important;
@@ -170,8 +180,21 @@
     font: 600 13px/1.35 "Inter", "Noto Sans", sans-serif !important;
     color: var(--zzz-on-surface) !important;
   }
+  /* Native tab preview updates replace the canvas asynchronously. Keep
+     loaded-tab popup height stable while a new capture arrives, and when
+     switching between short and long titles. Do not expose hidden previews
+     for the selected or unloaded tab, which Firefox intentionally hides. */
+  #tab-preview-panel .tab-preview-content-main:has(.tab-preview-thumbnail-container:not(.hide-thumbnail)) .tab-preview-title {
+    min-block-size: 3lh !important;
+  }
+  #tab-preview-panel .tab-preview-thumbnail-container:not(.hide-thumbnail) {
+    min-block-size: 133px !important;
+  }
   #tab-preview-panel .tab-preview-thumbnail-container {
-    width: 100% !important;
+    /* Match Firefox's intrinsic thumbnail width rather than making it
+       depend circularly on a potentially constrained popup width. */
+    width: 264px !important;
+    max-width: 100% !important;
   }
   #tab-preview-panel .tab-preview-thumbnail-container > canvas {
     border-radius: 8px !important;
