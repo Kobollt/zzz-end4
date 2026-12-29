@@ -136,6 +136,9 @@ Scope {
             artworkSource: Qt.resolvedUrl("OptionsBackdrop.svg")
             retainArtwork: true
             decodeWidth: 1920
+            // The opaque Options artwork includes the existing scrim, baked
+            // into its SVG. Avoid compositing three fullscreen draws each frame.
+            precompositedArtwork: true
             darken: "#45080a0c"
         }
         MouseArea {

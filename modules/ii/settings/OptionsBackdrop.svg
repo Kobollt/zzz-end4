@@ -25,4 +25,5 @@
   <path fill="url(#dots)" d="M0 285 233 188 269 254 0 385zM993 653 1100 603V739l-107 11z" opacity=".65"/>
   <!-- Thin foil registration accents are distinct at small scales. -->
   <path fill="none" stroke="#53535a" stroke-width="2" opacity=".75" d="M-6 538 289 403M0 551 195 461M580 746 1100 501"/>
+  <rect width="1100" height="750" fill="#080a0c" opacity="0.27058823529411763"/>
 </svg>

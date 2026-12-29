@@ -9,6 +9,10 @@ Item {
     property bool active: true
     property bool retainArtwork: false
     property int decodeWidth: 2560
+    // Only use this for opaque artwork that contains the exact scrim.
+    // While loading or on failure, retain the original background/fallback.
+    property bool precompositedArtwork: false
+    readonly property bool opaqueArtReady: precompositedArtwork && backdrop.status === Image.Ready && backdrop.opacity === 1
     property color darken: "#78080a0c"
     readonly property bool artReady: !active || backdrop.status === Image.Ready || backdrop.status === Image.Error
 
@@ -18,6 +22,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         color: "#101215"
+        visible: !root.opaqueArtReady
     }
     Image {
         id: backdrop
@@ -34,5 +39,6 @@ Item {
     Rectangle {
         anchors.fill: parent
         color: root.darken
+        visible: root.darken.a > 0 && !root.opaqueArtReady
     }
 }

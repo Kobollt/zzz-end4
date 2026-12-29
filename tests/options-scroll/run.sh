@@ -4,9 +4,9 @@ set -euo pipefail
 repo=$(realpath "$(dirname "$0")/../..")
 render=${ZZZ_QA_RENDER_NODE:-/dev/dri/renderD128}
 fixture=${1:-scroll}
-case "$fixture" in scroll|search) ;; *) exit 2 ;; esac
+case "$fixture" in scroll|search|artwork|osd-search) ;; *) exit 2 ;; esac
 work=$(mktemp -d /tmp/zzz-overview-gpu.XXXXXX)
-trap 'rm -rf -- "$work"' EXIT
+trap 'if [[ -n ${ZZZ_QA_LOG_PATH:-} && -f "$work/qs.log" ]]; then cp "$work/qs.log" "$ZZZ_QA_LOG_PATH"; fi; if [[ -n ${ZZZ_QA_ARTWORK_DIR:-} && -f "$work/baked.png" ]]; then cp "$work"/{legacy,baked}.png "$ZZZ_QA_ARTWORK_DIR/"; fi; rm -rf -- "$work"' EXIT
 mkdir -p "$work"/{config/illogical-impulse,config/niri,state,cache,data,home,run,fixture,project,bin}
 chmod 700 "$work/run"
 printf '{}\n' > "$work/config/illogical-impulse/config.json"
@@ -23,6 +23,12 @@ for file in "$repo"/*.qml; do
 done
 if [[ "$fixture" == search ]]; then
     cp "$repo/tests/settings-search/inline-options.qml" "$work/fixture/shell.qml"
+elif [[ "$fixture" == osd-search ]]; then
+    cp "$repo/tests/options-scroll/osd-search.qml" "$work/fixture/shell.qml"
+elif [[ "$fixture" == artwork ]]; then
+    cp "$repo/tests/options-scroll/artwork.qml" "$work/fixture/shell.qml"
+    # Undo the last compositing rectangle, leaving exactly the original SVG.
+    sed '/<rect width="1100" height="750" fill="#080a0c" opacity="0.27058823529411763"/d' "$repo/modules/ii/settings/OptionsBackdrop.svg" > "$work/legacy.svg"
 else
     cp "$repo/tests/options-scroll/entrypoint.qml" "$work/fixture/shell.qml"
 fi
@@ -56,12 +62,37 @@ bwrap --unshare-all --die-with-parent --ro-bind / / --proc /proc --dev /dev --di
             grep -q "QA_PASS_REAL_OPTIONS" /tmp/qa/qs.log
             exit
         fi
+        if [[ "$QA_FIXTURE" == osd-search ]]; then
+            grep -q "QA_PASS_OSD_SEARCH" /tmp/qa/qs.log
+            exit
+        fi
+        if [[ "$QA_FIXTURE" == artwork ]]; then
+            grep -q "QA_PASS_ARTWORK" /tmp/qa/qs.log
+            python3 - /tmp/qa/legacy.png /tmp/qa/baked.png <<"PY"
+from PIL import Image,ImageChops
+import sys
+old,new=[Image.open(path).convert("RGBA") for path in sys.argv[1:]]
+assert old.size==new.size
+hist=ImageChops.difference(old,new).histogram()
+for channel,counts in zip("RGBA",[hist[i:i+256] for i in range(0,len(hist),256)]):
+    n=sum(counts); mean=sum(i*c for i,c in enumerate(counts))/n
+    upper=max(i for i,c in enumerate(counts) if c)
+    over3=sum(counts[4:])/n
+    print("QA_ARTWORK_DELTA",channel,"mean",round(mean,4),"max",upper,"over3",round(over3,6))
+    assert mean <= 1.0 and over3 < .002
+PY
+            exit
+        fi
         grep -q "QA_PASS_OPTIONS_SCROLL" /tmp/qa/qs.log
         python3 - /tmp/qa/qs.log <<"PY"
 import re,sys
 data=open(sys.argv[1]).read()
 for page,section in re.findall(r"QA_SCROLL_BEGIN (\w+)[^\n]*\n(.*?)QA_SCROLL_END \1",data,re.S):
-    frames=[int(v) for v in re.findall(r"frame rendered in (\d+)ms",section)]
-    if frames: print("QA_GPU_FRAMES",page,"count",len(frames),"p95",sorted(frames)[int(len(frames)*.95)],"max",max(frames))
+    frames=[tuple(map(int,m)) for m in re.findall(r"frame rendered in (\d+)ms, sync=(\d+), render=(\d+), swap=(\d+)",section)]
+    if frames:
+        def p95(values): return sorted(values)[int(len(values)*.95)]
+        totals=[f[0] for f in frames]
+        print("QA_GPU_FRAMES",page,"count",len(frames),"p95",p95(totals),"max",max(totals),
+              "sync_p95",p95([f[1] for f in frames]),"render_p95",p95([f[2] for f in frames]),"swap_p95",p95([f[3] for f in frames]))
 PY
     '

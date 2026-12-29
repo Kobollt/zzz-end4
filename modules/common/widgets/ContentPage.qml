@@ -113,6 +113,10 @@ Item {
         id: view
         anchors { top: parent.top; bottom: parent.bottom; left: parent.left; right: parent.right; rightMargin: root.scrollbarClearance }
         clip: true
+        // The entire page used to revisit every section/row for every
+        // touchpad sample, even if none was approaching the viewport.
+        readonly property real optionsCullBandSize: 64
+        readonly property real optionsCullBand: Math.floor(contentY / optionsCullBandSize) * optionsCullBandSize
         contentHeight: contentColumn.implicitHeight + root.bottomContentPadding
         contentWidth: Math.max(width, contentColumn.width + 2 * root.contentPadding, contentColumn.implicitWidth + 2 * root.contentPadding)
         flickableDirection: Flickable.AutoFlickIfNeeded

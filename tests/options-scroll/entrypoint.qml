@@ -42,7 +42,7 @@ ShellRoot {
                     if(p.y+item.height>=view.contentY && p.y<=view.contentY+view.height) {
                         check(item.opacity===1,"visible section lost: "+item.title)
                         shown++
-                    } else if(p.y+item.height<view.contentY-180 || p.y>view.contentY+view.height+180) {
+                    } else if(p.y+item.height<view.contentY-244 || p.y>view.contentY+view.height+244) {
                         check(item.opacity===0,"offscreen section drawn: "+item.title)
                         culled++
                     }
@@ -74,6 +74,17 @@ ShellRoot {
                     handler.view.contentY=0
                     originalHeight=handler.view.contentHeight
                     verifyViewport()
+                    // Quantization may only change culling when crossing a
+                    // band. A one-pixel gesture must still move content.
+                    if (handler.view.optionsCullBand !== undefined) {
+                        handler.view.contentY=63; check(handler.view.optionsCullBand===0,"early band shift")
+                        handler.view.contentY=64; check(handler.view.optionsCullBand===64,"band shift delayed")
+                        verifyViewport()
+                        handler.view.contentY=0
+                    }
+                    const detent={phase:Qt.NoScrollPhase,pixelDelta:Qt.point(0,0),angleDelta:Qt.point(0,-120)}
+                    handler.handleWheel(detent,Date.now())
+                    check(!detent.accepted && handler.view.contentY===0,"mouse wheel was swallowed")
                     send(Qt.ScrollBegin,0)
                     initial=handler.view.contentY;expected=initial
                     for(let i=0;i<5;i++){expected+=2*handler.gain;send(Qt.ScrollUpdate,-2)}
@@ -85,12 +96,13 @@ ShellRoot {
                     const now=Date.now();gaps.push(now-last);last=now
                     // Two input samples per display tick simulate a modern
                     // high-rate touchpad; include reversing and small deltas.
-                    if(sample<40){
-                        const delta=sample<26?-5:3
-                        for(let i=0;i<2;i++){send(Qt.ScrollUpdate,delta);expected-=delta*handler.gain}
+                    if(sample<70){
+                        const delta=sample<45?-27:13
+                        for(let i=0;i<2;i++){send(Qt.ScrollUpdate,delta);expected=Math.max(0,Math.min(handler.view.contentHeight-handler.view.height,expected-delta*handler.gain))}
                         sample++
                     }else{
-                        send(Qt.ScrollMomentum,-3);expected+=3*handler.gain
+                        verifyViewport()
+                        send(Qt.ScrollMomentum,-3);expected=Math.min(handler.view.contentHeight-handler.view.height,expected+3*handler.gain)
                         send(Qt.ScrollEnd,0)
                         check(Math.abs(handler.view.contentY-expected)<1,"gesture distance "+handler.view.contentY+" vs "+expected)
                         const sorted=gaps.slice().sort((a,b)=>a-b)

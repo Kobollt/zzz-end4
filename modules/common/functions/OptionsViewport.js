@@ -17,6 +17,8 @@ function near(item, viewport) {
     for (; ancestor && ancestor !== viewport.contentItem; ancestor = ancestor.parent) y += ancestor.y
     if (!ancestor) return true
     const overscan = 180
-    return y + item.height >= viewport.contentY - overscan
-        && y <= viewport.contentY + viewport.height + overscan
+    const top = viewport.optionsCullBand ?? viewport.contentY
+    const bandSize = viewport.optionsCullBandSize ?? 0
+    return y + item.height >= top - overscan
+        && y <= top + bandSize + viewport.height + overscan
 }
