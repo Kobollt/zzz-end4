@@ -9,7 +9,7 @@ if (( $+commands[fastfetch] )) && [[ $- == *i* ]]; then
         local -i cols=${COLUMNS:-80} rows=${LINES:-24} width reserve=65 max_photo=38 compact=0
         local -a logo_args=(--logo-type none)
         local wm_config="" niri_version="" version_info="" wm_protocol=" ({protocol-name})"
-        local -a banner=()
+        local -a profile_args=()
         local -a photos
 
         [[ -r "$config" ]] || { command fastfetch; return; }
@@ -21,31 +21,6 @@ if (( $+commands[fastfetch] )) && [[ $- == *i* ]]; then
             compact=1
             max_photo=18
             wm_protocol=""
-            # Four rows of half-block pixels preserve all seven letters.
-            # The photo then sits beside the short three-pair stats below.
-            if (( cols >= 43 && rows >= 19 )); then
-                # Preserve the six-row outlined PC style whenever the
-                # stacked layout has enough space for its whole wordmark.
-                banner=(
-                        '█╗ █╗  ██╗  ███╗   ██╗  █╗    █╗    ████╗'
-                        '█║█╔╝ █╔═█╗ █╔═█╗ █╔═█╗ █║    █║    ╚═█╔╝'
-                        '██╔╝  █║ █║ ███╔╝ █║ █║ █║    █║      █║'
-                        '█╔█╗  █║ █║ █╔═█╗ █║ █║ █║    █║      █║'
-                        '█║ █╗ ╚██╔╝ ███╔╝ ╚██╔╝ ████╗ ████╗   █║'
-                        '╚╝ ╚╝  ╚═╝  ╚══╝   ╚═╝  ╚═══╝ ╚═══╝   ╚╝')
-            elif (( cols >= 35 )); then
-                banner=('█ ▄▀ ▄▀▀▄ █▀▀▄ ▄▀▀▄ █    █    ▀██▀'
-                        '█▀   █  █ █▄▄▀ █  █ █    █     ██ '
-                        '█▀▄  █  █ █  █ █  █ █    █     ██ '
-                        '▀  ▀  ▀▀  ▀▀▀   ▀▀  ▀▀▀▀ ▀▀▀▀  ▀▀ ')
-            elif (( cols >= 28 )); then
-                banner=('█ █ ▄▀▄ █▀▄ ▄▀▄ █   █   ▀█▀'
-                        '█▀  █ █ █▄▀ █ █ █   █    █ '
-                        '█▀▄ █ █ █ █ █ █ █   █    █ '
-                        '▀ ▀  ▀  ▀▀   ▀  ▀▀▀ ▀▀▀  ▀ ')
-            else
-                banner=('KOBOLLT')
-            fi
         elif (( cols < 90 )); then
             [[ -r "$ff_dir/presets/medium.jsonc" ]] && config="$ff_dir/presets/medium.jsonc"
             reserve=45
@@ -55,7 +30,16 @@ if (( $+commands[fastfetch] )) && [[ $- == *i* ]]; then
             # Desktop reference uses a square photo 19 rows tall (~38 cells).
             # Shrink only to avoid wrapping in narrower terminal windows.
             (( width > max_photo )) && width=$max_photo
-            if (( compact && rows < 18 && width > 14 )); then width=14; fi
+            if (( compact )); then
+                # Preserve a square photo as large as possible next to the
+                # scaled wordmark and the original three groups of stats.
+                if (( cols >= 55 )); then
+                    width=$(( (cols - 2) * 38 / 100 ))
+                    (( width > 38 )) && width=38
+                    (( width > (rows - 4) * 2 )) && width=$(( (rows - 4) * 2 ))
+                fi
+                (( width > cols - 18 )) && width=$(( cols - 18 ))
+            fi
             if [[ ! -r "${_ZZZ_FASTFETCH_PHOTO:-}" ]]; then
                 photos=("$ff_dir"/images/random/*.jpg(N.) "$ff_dir"/images/random/*.jpeg(N.) "$ff_dir"/images/random/*.png(N.))
                 if (( ${#photos} )); then
@@ -66,28 +50,35 @@ if (( $+commands[fastfetch] )) && [[ $- == *i* ]]; then
                 logo_args=(--logo "$_ZZZ_FASTFETCH_PHOTO" --logo-type kitty --logo-width "$width")
             fi
         fi
-        # The patched executable is niri-zoom, but this is the Niri compositor,
-        # not a different window manager. Keep its actual reported version.
+        # The patched executable is niri-zoom, but this is the Niri compositor.
         if [[ "${XDG_CURRENT_DESKTOP:l}" == niri || -n "${NIRI_SOCKET:-}" ]]; then
-            # Fastfetch 2.72 removed per-module CLI flags. A private config
-            # copy avoids mutating shared presets or printing niri-zoom.
-            wm_config=$(mktemp "${TMPDIR:-/tmp}/zzz-fastfetch.XXXXXX.jsonc") || return
             if (( $+commands[niri] )); then
                 version_info=$(command niri --version 2>/dev/null)
                 niri_version="${${(z)version_info}[2]}"
                 [[ "$niri_version" =~ '^[0-9][0-9A-Za-z._+-]*$' ]] || niri_version=""
             fi
+            profile_args=(--niri "$niri_version")
+        fi
+        if (( compact )) && [[ -t 1 && ( "$TERM" == xterm-kitty || -n "${KITTY_WINDOW_ID:-}" ) ]] && (( $+commands[python3] )) && [[ -r "$ff_dir/compact-profile.py" ]]; then
+            # The original six-row 3D wordmark is composited at the same
+            # right-hand position as native Fastfetch; no stacked title,
+            # missing letters or change to the terminal's font size.
+            local -i photo_width=0
+            [[ "${logo_args[1]}" == --logo ]] && photo_width=$width
+            wm_config=$(mktemp "${TMPDIR:-/tmp}/zzz-fastfetch.XXXXXX.jsonc") || return
+            if command python3 "$ff_dir/compact-profile.py" --base "$config" --wordmark "$ff_dir/presets/custom.jsonc" --output "$wm_config" --columns "$cols" --rows "$rows" --photo-width "$photo_width" "${profile_args[@]}"; then
+                config="$wm_config"
+            else
+                rm -f -- "$wm_config"
+                wm_config=""
+            fi
+        elif (( ${#profile_args} )); then
+            # Fastfetch 2.72 removed per-module CLI flags. A private config
+            # copy avoids mutating shared presets or printing niri-zoom.
+            wm_config=$(mktemp "${TMPDIR:-/tmp}/zzz-fastfetch.XXXXXX.jsonc") || return
             if sed "/\"type\": \"wm\"/,/}/s/\"format\": .*/\"format\": \"niri${niri_version:+ $niri_version}${wm_protocol}\"/" "$config" > "$wm_config"; then
                 config="$wm_config"
             fi
-        fi
-        if (( compact )); then
-            if [[ -t 1 && "$TERM" != dumb && -z "${NO_COLOR:-}" ]]; then
-                printf '\e[34m%s\e[0m\n' "${banner[@]}"
-            else
-                printf '%s\n' "${banner[@]}"
-            fi
-            printf '\n'
         fi
         {
             command fastfetch --config "$config" "${logo_args[@]}"

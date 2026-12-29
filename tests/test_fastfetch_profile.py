@@ -23,15 +23,19 @@ class FastfetchProfile(unittest.TestCase):
         self.bin.mkdir()
         self.log = self.home / "calls.jsonl"
         stub = self.bin / "fastfetch"
-        stub.write_text("#!/usr/bin/env python3\nimport json, os, sys\n"
+        stub.write_text("#!/usr/bin/env python3\nimport json, os, sys\nfrom pathlib import Path\n"
                         "with open(os.environ['FF_LOG'], 'a') as f:\n"
-                        "    f.write(json.dumps(sys.argv[1:]) + '\\n')\n")
+                        "    args=sys.argv[1:]\n"
+                        "    if '--config' in args and 'zzz-fastfetch.' in args[1]:\n"
+                        "        source=Path(args[1]); args[1]='GENERATED'; args.append(json.loads(source.read_text()))\n"
+                        "    f.write(json.dumps(args) + '\\n')\n")
         stub.chmod(0o755)
         self.data = self.home / ".local/share/fastfetch"
         self.presets = self.data / "presets"
         self.presets.mkdir(parents=True)
         for name in ("custom.jsonc", "medium.jsonc", "compact.jsonc"):
             shutil.copy(PRESETS / name, self.presets / name)
+        shutil.copy(PRESETS.parent / "compact-profile.py", self.data / "compact-profile.py")
         photos = self.data / "images/random"
         photos.mkdir(parents=True)
         for i in range(1, 6):
@@ -78,16 +82,19 @@ class FastfetchProfile(unittest.TestCase):
 
     def test_narrow_and_short_fallbacks(self):
         for cols, rows, expected in ((32, 24, 14), (37, 24, 18), (40, 24, 18),
-                                      (45, 24, 18), (49, 24, 18), (100, 16, 14)):
+                                      (45, 24, 18), (49, 24, 18), (100, 16, 24)):
             with self.subTest(columns=cols, rows=rows):
                 call = self.start(cols, rows)
-                self.assertEqual(call[1], str(self.presets / "compact.jsonc"))
+                self.assertEqual(call[1], "GENERATED")
+                module = call[-1]["modules"][0]
+                self.assertIn("\x1b_Ga=T,f=100", module["format"])
+                self.assertNotIn("KOBOLLT", [m.get("key") for m in call[-1]["modules"] if isinstance(m,dict)])
                 self.assertEqual(call[call.index("--logo-type") + 1], "kitty")
                 self.assertEqual(call[call.index("--logo-width") + 1], str(expected))
                 self.assertLessEqual(expected + 18, cols)
         call = self.start(24, 24)
-        self.assertEqual(call[1], str(self.presets / "compact.jsonc"))
-        self.assertEqual(call[2:], ["--logo-type", "none"])
+        self.assertEqual(call[1], "GENERATED")
+        self.assertEqual(call[2:4], ["--logo-type", "none"])
 
     def test_no_graphics_or_missing_photos(self):
         for term, photo in (("foot", True), ("xterm-kitty", False)):
