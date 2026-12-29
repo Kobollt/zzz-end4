@@ -684,8 +684,9 @@ window.nautilus-window .top-bar {
     color: var(--zzz-paper);
     border-color: transparent;
 }
-window.nautilus-window headerbar,
-window.nautilus-window .top-bar {
+/* Keep the sidebar's subtle baseline, but no divider under the search/path bar. */
+window.nautilus-window .sidebar-pane headerbar,
+window.nautilus-window .sidebar-pane .top-bar {
     background-image: linear-gradient(to right, transparent 0%, alpha(var(--zzz-paper), .075) 24%, alpha(var(--zzz-paper), .075) 76%, transparent 100%);
     background-size: 100% 1px;
     background-repeat: no-repeat;
