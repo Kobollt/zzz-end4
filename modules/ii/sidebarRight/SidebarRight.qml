@@ -9,9 +9,10 @@ import Quickshell.Hyprland
 
 Scope {
     id: root
-    readonly property bool presented: panelWindow.visible
+    readonly property bool presented: panelWindow.reallyVisible && panelWindow.visible
     readonly property bool transitionMounted: panelWindow.reallyVisible
     readonly property bool contentReady: sidebarContentLoader.status === Loader.Ready
+    readonly property Item entranceItem: entranceWrapper
     readonly property bool animatedEntrance: panelWindow.animatedEntrance
     property int sidebarWidth: Appearance.sizes.sidebarWidth
     readonly property bool centerOnly: Config.options.bar.layouts.leftLayout.length === 0 && Config.options.bar.layouts.rightLayout.length === 0 && !Config.options.bar.vertical
@@ -21,39 +22,49 @@ Scope {
 
         readonly property bool animatedEntrance: WM.compositor !== "hyprland"
         property bool reallyVisible: false
-        visible: !GlobalStates.screenLocked && reallyVisible && (animatedEntrance || sidebarContentLoader.status === Loader.Ready)
+        property bool entranceReady: false
+        readonly property bool warmRenderer: WM.compositor === "niri" && Config.ready
+        readonly property bool inputAllowed: visible && reallyVisible && GlobalStates.sidebarRightOpen && !GlobalStates.screenLocked
+        visible: !GlobalStates.screenLocked && (warmRenderer || (reallyVisible && (animatedEntrance || sidebarContentLoader.status === Loader.Ready)))
+
+        onReallyVisibleChanged: if (!reallyVisible) entranceReady = false
 
         Component.onCompleted: reallyVisible = GlobalStates.sidebarRightOpen
 
         Connections {
             target: GlobalStates
             function onScreenLockedChanged() {
-                if (GlobalStates.screenLocked) GlobalStates.sidebarRightOpen = false
+                if (GlobalStates.screenLocked) {
+                    GlobalStates.sidebarRightOpen = false
+                    panelWindow.reallyVisible = false
+                }
             }
             function onSidebarRightOpenChanged() {
                 if (GlobalStates.sidebarRightOpen) {
-                    closeAnimTimer.stop();
+                    if (GlobalStates.screenLocked) {
+                        GlobalStates.sidebarRightOpen = false
+                        return
+                    }
                     panelWindow.reallyVisible = true;
-                } else if (panelWindow.animatedEntrance) {
-                    closeAnimTimer.restart();
                 } else {
-                    panelWindow.reallyVisible = false;
+                    Qt.callLater(panelWindow.finishClose)
                 }
             }
         }
 
-        Timer {
-            id: closeAnimTimer
-            interval: Appearance.animation.sidebarSlideExit.duration + 1
-            onTriggered: panelWindow.reallyVisible = false
+        function finishClose() {
+            if (!GlobalStates.sidebarRightOpen
+                    && (!animatedEntrance || entranceWrapper.entranceProgress <= 0.0001))
+                reallyVisible = false
         }
 
         function hide() {
             GlobalStates.sidebarRightOpen = false;
         }
 
-        onVisibleChanged: {
-            if (visible) {
+        Component.onDestruction: GlobalFocusGrab.removeDismissable(panelWindow)
+        onInputAllowedChanged: {
+            if (inputAllowed) {
                 GlobalFocusGrab.addDismissable(panelWindow);
             } else {
                 GlobalFocusGrab.removeDismissable(panelWindow);
@@ -68,9 +79,10 @@ Scope {
         }
 
         exclusiveZone: 0
-        implicitWidth: sidebarWidth
+        implicitWidth: reallyVisible || !warmRenderer ? sidebarWidth : 1
+        implicitHeight: reallyVisible || !warmRenderer ? 0 : 1
         WlrLayershell.namespace: "quickshell:sidebarRight"
-        WlrLayershell.keyboardFocus: GlobalStates.sidebarRightOpen && !GlobalStates.screenLocked
+        WlrLayershell.keyboardFocus: inputAllowed
             ? (WM.compositor === "niri" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand)
             : WlrKeyboardFocus.None
         color: "transparent"
@@ -78,8 +90,8 @@ Scope {
         anchors {
             top: true
             right: true
-            bottom: true
-            left: animatedEntrance
+            bottom: reallyVisible || !warmRenderer
+            left: animatedEntrance && (reallyVisible || !warmRenderer)
         }
 
         margins {
@@ -95,14 +107,28 @@ Scope {
             }
         }
 
+        mask: Region { item: panelWindow.inputAllowed ? hitRegion : null }
+
         Item {
+            id: hitRegion
             anchors.fill: parent
+
+            // Wait for the real compositor configure and one buffered frame.
+            // A warm one-pixel surface and a new surface both have provisional
+            // geometry: neither must advance the slide before it is on screen.
+            FrameAnimation {
+                running: panelWindow.animatedEntrance && panelWindow.inputAllowed && !panelWindow.entranceReady
+                    && hitRegion.width > 1 && hitRegion.height > 1 && sidebarContentLoader.status === Loader.Ready
+                property int readyFrames: 0
+                onRunningChanged: if (running) readyFrames = 0
+                onTriggered: if (++readyFrames >= 2) panelWindow.entranceReady = true
+            }
 
             MouseArea {
                 id: outsideClickArea
                 anchors.fill: parent
-                enabled: panelWindow.animatedEntrance
-                visible: panelWindow.animatedEntrance
+                enabled: panelWindow.animatedEntrance && panelWindow.inputAllowed
+                visible: panelWindow.animatedEntrance && panelWindow.reallyVisible
                 onClicked: panelWindow.hide()
             }
 
@@ -113,31 +139,24 @@ Scope {
                 width: sidebarWidth
                 clip: true
 
-                readonly property bool open: GlobalStates.sidebarRightOpen && sidebarContentLoader.status === Loader.Ready
-                property real cachedParentWidth: sidebarWidth
-                readonly property real restX: cachedParentWidth - width
-                x: panelWindow.animatedEntrance ? (open ? restX : cachedParentWidth) : restX
+                visible: panelWindow.reallyVisible
+                readonly property bool open: panelWindow.inputAllowed && panelWindow.entranceReady
+                // Anchor to the actual right edge; animate only local travel.
+                // Absolute x would animate from the 0/1px startup configure.
+                x: parent.width - width * entranceProgress
+                property real entranceProgress: !panelWindow.animatedEntrance || open ? 1 : 0
+                onEntranceProgressChanged: if (entranceProgress <= 0.0001) panelWindow.finishClose()
 
-                Connections {
-                    target: entranceWrapper.parent
-                    function onWidthChanged() {
-                        if (entranceWrapper.parent.width > 0)
-                            entranceWrapper.cachedParentWidth = entranceWrapper.parent.width;
-                    }
-                }
-
-                Behavior on x {
-                    enabled: panelWindow.animatedEntrance
+                Behavior on entranceProgress {
+                    id: slideBehavior
+                    enabled: panelWindow.animatedEntrance && !GlobalStates.screenLocked
                     NumberAnimation {
-                        duration: entranceWrapper.open
+                        duration: slideBehavior.targetValue > 0.5
                             ? Appearance.animation.sidebarSlideEnter.duration
                             : Appearance.animation.sidebarSlideExit.duration
-                        easing.type: entranceWrapper.open
-                            ? Appearance.animation.sidebarSlideEnter.type
-                            : Appearance.animation.sidebarSlideExit.type
-                        easing.bezierCurve: entranceWrapper.open
-                            ? Appearance.animation.sidebarSlideEnter.bezierCurve
-                            : Appearance.animation.sidebarSlideExit.bezierCurve
+                        // Cubic motion travels smoothly from the edge rather
+                        // than crossing a third of the sidebar width in one frame.
+                        easing.type: slideBehavior.targetValue > 0.5 ? Easing.OutCubic : Easing.InCubic
                     }
                 }
 

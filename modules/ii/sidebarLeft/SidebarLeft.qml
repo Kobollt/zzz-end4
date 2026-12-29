@@ -91,33 +91,42 @@ Scope { // Scope
             readonly property bool animatedEntrance: WM.compositor !== "hyprland"
 
             property bool reallyVisible: false
-            visible: reallyVisible && !GlobalStates.screenLocked
+            property bool entranceReady: false
+            readonly property bool warmRenderer: WM.compositor === "niri" && Config.ready
+            readonly property bool inputAllowed: visible && reallyVisible && GlobalStates.sidebarLeftOpen && !GlobalStates.screenLocked
+            visible: !GlobalStates.screenLocked && (reallyVisible || warmRenderer)
+
+            onReallyVisibleChanged: if (!reallyVisible) entranceReady = false
 
             Component.onCompleted: reallyVisible = GlobalStates.sidebarLeftOpen
 
             Connections {
                 target: GlobalStates
                 function onScreenLockedChanged() {
-                    if (GlobalStates.screenLocked && !root.pin) GlobalStates.sidebarLeftOpen = false
+                    if (GlobalStates.screenLocked && !root.pin) {
+                        GlobalStates.sidebarLeftOpen = false
+                        panelWindow.reallyVisible = false
+                    }
                 }
                 function onSidebarLeftOpenChanged() {
                     if (GlobalStates.sidebarLeftOpen) {
-                        closeAnimTimer.stop();
+                        if (GlobalStates.screenLocked) {
+                            GlobalStates.sidebarLeftOpen = false
+                            return
+                        }
                         panelWindow.reallyVisible = true;
                         if (WM.compositor === "niri" && !root.pin)
                             Qt.callLater(() => { if (GlobalStates.sidebarLeftOpen && !GlobalStates.screenLocked) sidebarLeftBackground.forceActiveFocus() })
-                    } else if (panelWindow.animatedEntrance) {
-                        closeAnimTimer.restart();
                     } else {
-                        panelWindow.reallyVisible = false;
+                        Qt.callLater(panelWindow.finishClose)
                     }
                 }
             }
 
-            Timer {
-                id: closeAnimTimer
-                interval: Appearance.animation.elementMoveExit.duration
-                onTriggered: panelWindow.reallyVisible = false
+            function finishClose() {
+                if (!GlobalStates.sidebarLeftOpen
+                        && (!animatedEntrance || sidebarLeftBackground.entranceProgress <= 0.0001))
+                    reallyVisible = false
             }
 
             property bool extend: false
@@ -129,11 +138,12 @@ Scope { // Scope
             }
 
             exclusionMode: ExclusionMode.Normal
-            exclusiveZone: root.pin ? sidebarWidth : 0
-            implicitWidth: Appearance.sizes.sidebarWidthExtended + Appearance.sizes.elevationMargin
+            exclusiveZone: root.pin && reallyVisible ? sidebarWidth : 0
+            implicitWidth: reallyVisible || !warmRenderer ? Appearance.sizes.sidebarWidthExtended + Appearance.sizes.elevationMargin : 1
+            implicitHeight: reallyVisible || !warmRenderer ? 0 : 1
             WlrLayershell.namespace: "quickshell:sidebarLeft"
             // Hyprland 0.49: OnDemand is Exclusive, Exclusive just breaks click-outside-to-close
-            WlrLayershell.keyboardFocus: GlobalStates.sidebarLeftOpen && !GlobalStates.screenLocked
+            WlrLayershell.keyboardFocus: inputAllowed
                 ? (WM.compositor === "niri" && !root.pin ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand)
                 : WlrKeyboardFocus.None
             color: "transparent"
@@ -141,7 +151,7 @@ Scope { // Scope
             anchors {
                 top: true
                 left: true
-                bottom: true
+                bottom: reallyVisible || !warmRenderer
             }
 
             margins {
@@ -158,11 +168,12 @@ Scope { // Scope
             }
 
             mask: Region {
-                item: panelWindow.animatedEntrance ? fullMaskArea : sidebarLeftBackground
+                item: panelWindow.inputAllowed ? (panelWindow.animatedEntrance ? fullMaskArea : sidebarLeftBackground) : null
             }
 
-            onVisibleChanged: {
-                if (visible) {
+            Component.onDestruction: GlobalFocusGrab.removeDismissable(panelWindow)
+            onInputAllowedChanged: {
+                if (inputAllowed) {
                     GlobalFocusGrab.addDismissable(panelWindow);
                 } else {
                     GlobalFocusGrab.removeDismissable(panelWindow);
@@ -184,13 +195,24 @@ Scope { // Scope
             MouseArea {
                 id: outsideClickArea
                 anchors.fill: parent
-                enabled: panelWindow.animatedEntrance
-                visible: panelWindow.animatedEntrance
+                enabled: panelWindow.animatedEntrance && panelWindow.inputAllowed
+                visible: panelWindow.animatedEntrance && panelWindow.reallyVisible
                 onClicked: panelWindow.hide()
+            }
+
+            // The one-pixel idle surface has no useful sidebar geometry.
+            // Start the slide only after the actual configured panel is ready.
+            FrameAnimation {
+                running: panelWindow.animatedEntrance && panelWindow.inputAllowed && !panelWindow.entranceReady
+                    && fullMaskArea.width > 1 && fullMaskArea.height > 1
+                property int readyFrames: 0
+                onRunningChanged: if (running) readyFrames = 0
+                onTriggered: if (++readyFrames >= 2) panelWindow.entranceReady = true
             }
 
             StyledRectangularShadow {
                 target: sidebarLeftBackground
+                visible: panelWindow.reallyVisible
                 radius: sidebarLeftBackground.radius
             }
             Rectangle {
@@ -205,21 +227,21 @@ Scope { // Scope
                 radius: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
 
                 readonly property bool animatedEntrance: panelWindow.animatedEntrance
-                readonly property bool sidebarOpen: GlobalStates.sidebarLeftOpen
-                x: Appearance.sizes.hyprlandGapsOut - (animatedEntrance && !sidebarOpen ? width : 0)
+                visible: panelWindow.reallyVisible
+                readonly property bool sidebarOpen: panelWindow.inputAllowed && panelWindow.entranceReady
+                x: Appearance.sizes.hyprlandGapsOut - (1 - entranceProgress)
+                    * (width + Appearance.sizes.hyprlandGapsOut + Appearance.sizes.elevationMargin)
+                property real entranceProgress: !animatedEntrance || sidebarOpen ? 1 : 0
+                onEntranceProgressChanged: if (entranceProgress <= 0.0001) panelWindow.finishClose()
 
-                Behavior on x {
-                    enabled: sidebarLeftBackground.animatedEntrance
+                Behavior on entranceProgress {
+                    id: slideBehavior
+                    enabled: sidebarLeftBackground.animatedEntrance && !GlobalStates.screenLocked
                     NumberAnimation {
-                        duration: sidebarLeftBackground.sidebarOpen
+                        duration: slideBehavior.targetValue > 0.5
                             ? Appearance.animation.elementMoveEnter.duration
                             : Appearance.animation.elementMoveExit.duration
-                        easing.type: sidebarLeftBackground.sidebarOpen
-                            ? Appearance.animation.elementMoveEnter.type
-                            : Appearance.animation.elementMoveExit.type
-                        easing.bezierCurve: sidebarLeftBackground.sidebarOpen
-                            ? Appearance.animation.elementMoveEnter.bezierCurve
-                            : Appearance.animation.elementMoveExit.bezierCurve
+                        easing.type: slideBehavior.targetValue > 0.5 ? Easing.OutCubic : Easing.InCubic
                     }
                 }
 
