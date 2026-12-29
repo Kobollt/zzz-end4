@@ -98,6 +98,20 @@
     --tab-min-width: 72px !important;
     --tab-max-width: 195px !important;
   }
+  /* Give the selected regular tab breathing room when tabs become compressed.
+     Keep pinned tabs, split views, wheel scrolling and selection reveal native. */
+  #tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab[selected][fadein]:not([pinned], [closing], tab-split-view-wrapper .tabbrowser-tab) {
+    min-width: calc(var(--tab-min-width-pref, var(--tab-min-width)) + var(--tab-min-width-extra-icons, 0px) + var(--tab-min-width-uidensity, 0px) + 24px) !important;
+  }
+  /* User-origin Firefox CSS matches shadow-tree elements directly, not ::part().
+     Inherit a flag only from the two horizontal tab scrollboxes. */
+  #tabbrowser-arrowscrollbox[orient="horizontal"],
+  #pinned-tabs-container[orient="horizontal"] {
+    --zzz-tab-scroll-arrow-display: none;
+  }
+  toolbarbutton:is([part="scrollbutton-up"], [part="scrollbutton-down"]) {
+    display: var(--zzz-tab-scroll-arrow-display, revert) !important;
+  }
   #tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:not([pinned]) .tab-label {
     font-size: 13px !important;
     font-family: "Inter", "Noto Sans", sans-serif !important;

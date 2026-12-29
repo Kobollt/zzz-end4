@@ -61,7 +61,38 @@ print('base',d);assert d['tabs']>20 and d['css']=='#131412' and 'JetBrains' in d
 d=js('''for(let i=0;i<20;i++) gBrowser.addTab('about:blank',{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()}); gBrowser.selectedTab=gBrowser.tabs[gBrowser.tabs.length-1]; return {count:gBrowser.tabs.length,pref:Services.prefs.getBoolPref('browser.fullscreen.autohide'),vertical:Services.prefs.getBoolPref('sidebar.verticalTabs'),hidden:[...gBrowser.tabs].filter(t=>t.hidden).length};''')
 assert d['count']>=20 and not d['pref'] and not d['vertical'] and not d['hidden'],d;print('tabs',d)
 time.sleep(1)
+# Check actual scrollbox shadow parts and active tab geometry.
+measure = """let a=document.getElementById('tabbrowser-arrowscrollbox'), b=a.shadowRoot.querySelector('[part=scrollbox]'), t=gBrowser.selectedTab, others=[...gBrowser.tabs].filter(n=>n!==t && !n.pinned && !n.hidden);let r=b.getBoundingClientRect(),tr=t.getBoundingClientRect();return {overflow:a.hasAttribute('overflowing'),upWidth:a.shadowRoot.getElementById('scrollbutton-up').getBoundingClientRect().width,upVis:getComputedStyle(a.shadowRoot.getElementById('scrollbutton-up')).visibility,downWidth:a.shadowRoot.getElementById('scrollbutton-down').getBoundingClientRect().width,active:tr.width,inactive:others[0].getBoundingClientRect().width,up:getComputedStyle(a.shadowRoot.getElementById('scrollbutton-up')).display,down:getComputedStyle(a.shadowRoot.getElementById('scrollbutton-down')).display,scroll:b.scrollLeft,range:b.scrollWidth-b.clientWidth,visible:tr.left>=r.left-3&&tr.right<=r.right+3};"""
+for _ in range(50):
+    d=js(measure)
+    if d['overflow'] and d['active']>=94 and d['upWidth']==0 and d['visible']: break
+    time.sleep(.2)
+print('overflow selected',d);assert d['overflow'] and d['active']>=d['inactive']+20 and d['upWidth']==0 and d['downWidth']==0 and d['range']>0 and d['visible'],d
+js("let a=document.getElementById('tabbrowser-arrowscrollbox');a.scrollByPixels(-2000,true);return true;");time.sleep(1.3)
+js("gBrowser.selectedTab=gBrowser.tabs[0];gBrowser.selectedTab.focus();return true;")
+for _ in range(50):
+    d=js(measure)
+    if d['visible'] and d['scroll']<5 and d['active']>=d['inactive']+20: break
+    time.sleep(.2)
+print('selection scroll start',d);assert d['visible'] and d['scroll']<5 and d['active']>=d['inactive']+20,d
+js("let a=document.getElementById('tabbrowser-arrowscrollbox');for(let i=0;i<4;i++)a.dispatchEvent(new WheelEvent('wheel',{deltaX:90,deltaMode:0,bubbles:true,cancelable:true}));return true;");time.sleep(1.0)
+d=js(measure);print('native scroll',d);assert d['scroll']>50,d
+js("let a=document.getElementById('tabbrowser-arrowscrollbox');a.scrollByPixels(2000,true);return true;");time.sleep(1.3)
+js("gBrowser.selectedTab=gBrowser.tabs[gBrowser.tabs.length-1];return true;")
+for _ in range(50):
+    d=js(measure)
+    if d['visible'] and d['scroll']>50 and d['active']>=d['inactive']+20: break
+    time.sleep(.2)
+print('selection scroll end',d);assert d['visible'] and d['scroll']>50,d
+
 js("gBrowser.selectedTab=gBrowser.addTab('http://127.0.0.1:8888/',{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()});return true;");time.sleep(1)
+js("document.getElementById('tabbrowser-arrowscrollbox').scrollByPixels(2000,true);return true;")
+for _ in range(50):
+    d=js(measure)
+    if d['visible'] and d['active']>=94: break
+    time.sleep(.2)
+assert d['visible'] and d['active']>=94,d
+
 d=js('''let tab=gBrowser.selectedTab;let bg=tab.querySelector('.tab-background');return {background:getComputedStyle(bg).backgroundColor,width:tab.getBoundingClientRect().width, menu:getComputedStyle(document.getElementById('PanelUI-button')).display, security:getComputedStyle(document.getElementById('tracking-protection-icon-container')).display, label:getComputedStyle(tab.querySelector('.tab-label')).color, url:getComputedStyle(document.getElementById('urlbar-input')).color};'''); print('selected',d);assert d['width']>=70 and d['menu']!='none' and d['label']=='rgb(222, 229, 216)' and d['url']=='rgb(228, 226, 223)',d
 # Open actual native menu and inspect styling plus meaningful retained menu items.
 coords=js("let r=gBrowser.selectedTab.getBoundingClientRect();return [Math.floor(r.x+r.width/2),Math.floor(r.y+r.height/2)]")
@@ -87,6 +118,10 @@ call('Marionette:SetContext',{'value':'content'})
 call('WebDriver:PerformActions',{'actions':[{'type':'pointer','id':'mouse','parameters':{'pointerType':'mouse'},'actions':[{'type':'pointerMove','duration':0,'x':180,'y':100,'origin':'viewport'},{'type':'pointerDown','button':2},{'type':'pointerUp','button':2}]}]})
 call('Marionette:SetContext',{'value':'chrome'});time.sleep(.8)
 d=js("let m=document.getElementById('contentAreaContextMenu'), sep=document.getElementById('context-sep-screenshots'), save=document.getElementById('context-savepage');return {state:m.state,sep:getComputedStyle(sep).display,save:getComputedStyle(save).display,background:getComputedStyle(m).getPropertyValue('--panel-background-color').trim()};")
+for _ in range(20):
+    if d['state']=='open': break
+    time.sleep(.2)
+    d=js("let m=document.getElementById('contentAreaContextMenu'), sep=document.getElementById('context-sep-screenshots'), save=document.getElementById('context-savepage');return {state:m.state,sep:getComputedStyle(sep).display,save:getComputedStyle(save).display,background:getComputedStyle(m).getPropertyValue('--panel-background-color').trim()};")
 print('page context',d);assert d['state']=='open' and d['sep']=='none' and d['save']!='none' and d['background']=='#1f201e',d
 if Path('/tmp/qa/custom-new-tab.xpi').exists():
     js("document.getElementById('contentAreaContextMenu').hidePopup();return true;")
