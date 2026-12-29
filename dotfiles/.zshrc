@@ -6,26 +6,56 @@ if (( $+commands[fastfetch] )) && [[ $- == *i* ]]; then
         setopt localoptions nocaseglob
         local ff_dir="$HOME/.local/share/fastfetch"
         local config="$ff_dir/presets/custom.jsonc"
-        local -i cols=${COLUMNS:-80} rows=${LINES:-24} width reserve=65
+        local -i cols=${COLUMNS:-80} rows=${LINES:-24} width reserve=65 max_photo=38 compact=0
         local -a logo_args=(--logo-type none)
-        local wm_config="" niri_version="" version_info=""
+        local wm_config="" niri_version="" version_info="" wm_protocol=" ({protocol-name})"
+        local -a banner=()
         local -a photos
 
         [[ -r "$config" ]] || { command fastfetch; return; }
         # The PC footer is 62 cells; leave space for the original photo.
         # Use the narrow shadow wordmark only when both cannot fit.
-        if (( cols < 45 || rows < 23 )); then
+        if (( cols < 55 || rows < 23 )); then
             [[ -r "$ff_dir/presets/compact.jsonc" ]] && config="$ff_dir/presets/compact.jsonc"
-            reserve=0
+            reserve=18
+            compact=1
+            max_photo=18
+            wm_protocol=""
+            # Four rows of half-block pixels preserve all seven letters.
+            # The photo then sits beside the short three-pair stats below.
+            if (( cols >= 43 && rows >= 19 )); then
+                # Preserve the six-row outlined PC style whenever the
+                # stacked layout has enough space for its whole wordmark.
+                banner=(
+                        '█╗ █╗  ██╗  ███╗   ██╗  █╗    █╗    ████╗'
+                        '█║█╔╝ █╔═█╗ █╔═█╗ █╔═█╗ █║    █║    ╚═█╔╝'
+                        '██╔╝  █║ █║ ███╔╝ █║ █║ █║    █║      █║'
+                        '█╔█╗  █║ █║ █╔═█╗ █║ █║ █║    █║      █║'
+                        '█║ █╗ ╚██╔╝ ███╔╝ ╚██╔╝ ████╗ ████╗   █║'
+                        '╚╝ ╚╝  ╚═╝  ╚══╝   ╚═╝  ╚═══╝ ╚═══╝   ╚╝')
+            elif (( cols >= 35 )); then
+                banner=('█ ▄▀ ▄▀▀▄ █▀▀▄ ▄▀▀▄ █    █    ▀██▀'
+                        '█▀   █  █ █▄▄▀ █  █ █    █     ██ '
+                        '█▀▄  █  █ █  █ █  █ █    █     ██ '
+                        '▀  ▀  ▀▀  ▀▀▀   ▀▀  ▀▀▀▀ ▀▀▀▀  ▀▀ ')
+            elif (( cols >= 28 )); then
+                banner=('█ █ ▄▀▄ █▀▄ ▄▀▄ █   █   ▀█▀'
+                        '█▀  █ █ █▄▀ █ █ █   █    █ '
+                        '█▀▄ █ █ █ █ █ █ █   █    █ '
+                        '▀ ▀  ▀  ▀▀   ▀  ▀▀▀ ▀▀▀  ▀ ')
+            else
+                banner=('KOBOLLT')
+            fi
         elif (( cols < 90 )); then
             [[ -r "$ff_dir/presets/medium.jsonc" ]] && config="$ff_dir/presets/medium.jsonc"
             reserve=45
         fi
-        if (( reserve > 0 && cols >= reserve + 10 && rows >= 23 )) && [[ -t 1 && ( "$TERM" == xterm-kitty || -n "${KITTY_WINDOW_ID:-}" ) ]]; then
+        if (( cols >= reserve + 9 && rows >= 13 )) && [[ -t 1 && ( "$TERM" == xterm-kitty || -n "${KITTY_WINDOW_ID:-}" ) ]]; then
             width=$(( cols - reserve ))
             # Desktop reference uses a square photo 19 rows tall (~38 cells).
             # Shrink only to avoid wrapping in narrower terminal windows.
-            (( width > 38 )) && width=38
+            (( width > max_photo )) && width=$max_photo
+            if (( compact && rows < 18 && width > 14 )); then width=14; fi
             if [[ ! -r "${_ZZZ_FASTFETCH_PHOTO:-}" ]]; then
                 photos=("$ff_dir"/images/random/*.jpg(N.) "$ff_dir"/images/random/*.jpeg(N.) "$ff_dir"/images/random/*.png(N.))
                 if (( ${#photos} )); then
@@ -47,9 +77,17 @@ if (( $+commands[fastfetch] )) && [[ $- == *i* ]]; then
                 niri_version="${${(z)version_info}[2]}"
                 [[ "$niri_version" =~ '^[0-9][0-9A-Za-z._+-]*$' ]] || niri_version=""
             fi
-            if sed "/\"type\": \"wm\"/,/}/s/\"format\": .*/\"format\": \"niri${niri_version:+ $niri_version} ({protocol-name})\"/" "$config" > "$wm_config"; then
+            if sed "/\"type\": \"wm\"/,/}/s/\"format\": .*/\"format\": \"niri${niri_version:+ $niri_version}${wm_protocol}\"/" "$config" > "$wm_config"; then
                 config="$wm_config"
             fi
+        fi
+        if (( compact )); then
+            if [[ -t 1 && "$TERM" != dumb && -z "${NO_COLOR:-}" ]]; then
+                printf '\e[34m%s\e[0m\n' "${banner[@]}"
+            else
+                printf '%s\n' "${banner[@]}"
+            fi
+            printf '\n'
         fi
         {
             command fastfetch --config "$config" "${logo_args[@]}"

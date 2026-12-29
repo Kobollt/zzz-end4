@@ -77,11 +77,17 @@ class FastfetchProfile(unittest.TestCase):
             self.assertEqual((self.presets / name).read_bytes(), (PRESETS / name).read_bytes())
 
     def test_narrow_and_short_fallbacks(self):
-        for cols, rows, name in ((37, 24, "compact"), (49, 24, "medium"), (100, 16, "compact")):
+        for cols, rows, expected in ((32, 24, 14), (37, 24, 18), (40, 24, 18),
+                                      (45, 24, 18), (49, 24, 18), (100, 16, 14)):
             with self.subTest(columns=cols, rows=rows):
                 call = self.start(cols, rows)
-                self.assertEqual(call[1], str(self.presets / f"{name}.jsonc"))
-                self.assertEqual(call[2:], ["--logo-type", "none"])
+                self.assertEqual(call[1], str(self.presets / "compact.jsonc"))
+                self.assertEqual(call[call.index("--logo-type") + 1], "kitty")
+                self.assertEqual(call[call.index("--logo-width") + 1], str(expected))
+                self.assertLessEqual(expected + 18, cols)
+        call = self.start(24, 24)
+        self.assertEqual(call[1], str(self.presets / "compact.jsonc"))
+        self.assertEqual(call[2:], ["--logo-type", "none"])
 
     def test_no_graphics_or_missing_photos(self):
         for term, photo in (("foot", True), ("xterm-kitty", False)):
@@ -101,8 +107,8 @@ class FastfetchProfile(unittest.TestCase):
                 self.assertEqual(len([s for s in lines if s.startswith(("█","╚")) and s != "█"*width]), 6)
                 self.assertLessEqual(max(map(len, lines)), width)
             else:
-                self.assertIn("KOBOLLT", out)
                 self.assertIn("██ ██ ██", out)
+                self.assertIn("h ", out)
 
 
 
