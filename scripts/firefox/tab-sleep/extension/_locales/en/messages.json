@@ -1,0 +1,89 @@
+{
+  "extensionName": {
+    "message": "Tab Sleep"
+  },
+  "extensionDescription": {
+    "message": "Unload idle tabs automatically without closing them. Optional, private, and configurable."
+  },
+  "keepAwake": {
+    "message": "Keep awake until Firefox closes"
+  },
+  "eyebrow": {
+    "message": "MEMORY MANAGEMENT"
+  },
+  "intro": {
+    "message": "Free memory from tabs you are no longer using. They stay in your tab strip and reload when you select them again."
+  },
+  "settingsHeading": {
+    "message": "Automatic sleep"
+  },
+  "enableLabel": {
+    "message": "Automatically sleep tabs"
+  },
+  "enableDetail": {
+    "message": "Only starts after you turn it on."
+  },
+  "delayLabel": {
+    "message": "Sleep after inactivity"
+  },
+  "minutes10": {
+    "message": "10 minutes"
+  },
+  "minutes20": {
+    "message": "20 minutes"
+  },
+  "minutes30": {
+    "message": "30 minutes"
+  },
+  "minutes60": {
+    "message": "60 minutes"
+  },
+  "statusOff": {
+    "message": "Automatic sleep is off"
+  },
+  "statusOn": {
+    "message": "On · after at least $1 minutes"
+  },
+  "statusPaused": {
+    "message": "Paused until $1"
+  },
+  "pause": {
+    "message": "Pause for 30 min"
+  },
+  "resume": {
+    "message": "Resume"
+  },
+  "protectionCount": {
+    "message": "Manually protected open tabs: $1"
+  },
+  "excludedHeading": {
+    "message": "Tabs kept awake"
+  },
+  "excludedActive": {
+    "message": "Active tabs in every window, pinned and selected tabs."
+  },
+  "excludedAudio": {
+    "message": "Tabs reporting sound, browser-muted tabs and tabs that are still loading."
+  },
+  "excludedOther": {
+    "message": "Private tabs, hidden tabs, dialogs, split views and tabs marked non-discardable."
+  },
+  "protectHelp": {
+    "message": "Right-click a tab and check “Keep awake until Firefox closes” to protect it for this browser session. Uncheck to let it sleep again."
+  },
+  "noticeHeading": {
+    "message": "Before enabling"
+  },
+  "notice": {
+    "message": "Sleeping a tab reloads its page on return. Unsaved forms, silent video and other background work are not always detectable without reading site content. Protect those tabs first. Firefox may still unload tabs independently when it runs low on memory."
+  },
+  "privacy": {
+    "message": "Does not read site content, browsing history or URLs; no telemetry or network requests. Your preferences stay on this device."
+  },
+  "loadError": {
+    "message": "Settings unavailable"
+  },
+  "retryError": {
+    "message": "Could not save or load settings. Reopen this page to retry."
+  }
+}
