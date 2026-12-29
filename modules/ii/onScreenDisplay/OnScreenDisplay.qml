@@ -17,6 +17,58 @@ Scope {
     readonly property var focusedScreen: indicatorScreen ?? Brightness.focusedScreen
     property string currentIndicator: "volume"
     readonly property var indicatorItem: osdLoader.item?.indicator ?? null
+    // Keep the layer surface and indicator alive through the exit. The old
+    // Loader followed the requested boolean directly, destroying it in one frame.
+    property real revealProgress: 0
+    readonly property bool surfaceLoaded: osdLoader.active
+    readonly property bool requestedOpen: GlobalStates.osdVolumeOpen
+    property bool motionStarted: false
+
+    function updateReveal() {
+        if (requestedOpen) {
+            // Newly created Wayland surfaces may take a frame to map. Delay
+            // only the first entry until the panel exists; reverse in place.
+            if (revealProgress <= 0 && !motionStarted) {
+                Qt.callLater(() => { if (requestedOpen) startReveal(1); });
+            } else {
+                startReveal(1);
+            }
+        } else {
+            osdTimeout.stop();
+            startReveal(0);
+        }
+    }
+
+    function startReveal(target) {
+        revealAnimation.stop();
+        if (revealProgress === target) {
+            if (target === 0) finishReveal();
+            return;
+        }
+        motionStarted = true;
+        revealAnimation.from = revealProgress;
+        revealAnimation.to = target;
+        revealAnimation.duration = target > revealProgress ? 200 : 180;
+        revealAnimation.easing.type = target > revealProgress ? Easing.OutCubic : Easing.InOutQuad;
+        revealAnimation.start();
+    }
+
+    function finishReveal() {
+        if (requestedOpen) return;
+        motionStarted = false;
+        root.protectionMessage = "";
+        root.indicatorScreen = null;
+    }
+
+    onRequestedOpenChanged: updateReveal()
+    Component.onCompleted: { if (requestedOpen) updateReveal(); }
+
+    NumberAnimation {
+        id: revealAnimation
+        target: root
+        property: "revealProgress"
+        onFinished: { if (root.revealProgress <= 0) root.finishReveal(); }
+    }
 
     Component { id: volumeComponent; VolumeIndicator {} }
     Component { id: brightnessComponent; BrightnessIndicator { displayScreen: root.focusedScreen } }
@@ -34,8 +86,6 @@ Scope {
         running: false
         onTriggered: {
             GlobalStates.osdVolumeOpen = false;
-            root.protectionMessage = "";
-            root.indicatorScreen = null;
         }
     }
 
@@ -93,7 +143,7 @@ Scope {
 
     Loader {
         id: osdLoader
-        active: GlobalStates.osdVolumeOpen
+        active: root.requestedOpen || root.motionStarted || root.revealProgress > 0
 
         sourceComponent: PanelWindow {
             id: osdRoot
@@ -135,7 +185,8 @@ Scope {
 
                     MouseArea {
                         anchors.fill: parent
-                        hoverEnabled: true
+                        enabled: root.revealProgress >= 0.99 && root.requestedOpen
+                        hoverEnabled: enabled
                         onEntered: GlobalStates.osdVolumeOpen = false
                     }
 
@@ -147,6 +198,10 @@ Scope {
                             right: parent.right
                         }
                         spacing: 0
+                        opacity: root.revealProgress
+                        transform: Translate {
+                            y: (Config.options.bar.bottom ? 1 : -1) * 9 * (1 - root.revealProgress)
+                        }
 
                         Loader {
                             id: osdIndicatorLoader
@@ -212,7 +267,8 @@ Scope {
         }
 
         function toggle() {
-            GlobalStates.osdVolumeOpen = !GlobalStates.osdVolumeOpen;
+            if (GlobalStates.osdVolumeOpen) GlobalStates.osdVolumeOpen = false;
+            else root.triggerOsd();
         }
     }
     CompositorGlobalShortcut {

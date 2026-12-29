@@ -81,6 +81,9 @@ bwrap --unshare-all --die-with-parent --ro-bind / / --proc /proc --dev /dev "${d
         ipc qaOsd probeMotion
         for i in $(seq 1 50); do grep -q "QA_METER_MOTION" /tmp/qa/qs.log && break; sleep .05; done
         grep "QA_METER_MOTION" /tmp/qa/qs.log | tail -1 | python3 /tmp/qa/project/tests/osd/check-motion.py
+        ipc qaOsd probeLifecycle
+        for i in $(seq 1 70); do grep -q "QA_LIFECYCLE" /tmp/qa/qs.log && break; sleep .05; done
+        grep "QA_LIFECYCLE" /tmp/qa/qs.log | tail -1 | python3 /tmp/qa/project/tests/osd/check-lifecycle.py
         ipc qaOsd captureProbe meter-wide; sleep .2
         ipc qaOsd probeResize 260 .25; sleep .2; ipc qaOsd captureProbe meter-narrow; sleep .2
         capture() {

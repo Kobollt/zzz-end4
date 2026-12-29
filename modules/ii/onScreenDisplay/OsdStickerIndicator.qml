@@ -17,16 +17,6 @@ Item {
     implicitWidth: 306
     implicitHeight: 82
 
-    component StickerLabel: Text {
-        font { family: "Inter Display"; weight: Font.Black }
-        fontSizeMode: Text.HorizontalFit
-        minimumPixelSize: 8
-        maximumLineCount: 1
-        verticalAlignment: Text.AlignVCenter
-        horizontalAlignment: Text.AlignHCenter
-        textFormat: Text.PlainText
-    }
-
     Rectangle {
         id: plate
         x: 7; y: 9
@@ -54,7 +44,14 @@ Item {
             fraction: root.fraction
         }
 
-        StickerLabel {
+        Text {
+            font { family: "Inter Display"; weight: Font.Black }
+            fontSizeMode: Text.HorizontalFit
+            minimumPixelSize: 8
+            maximumLineCount: 1
+            verticalAlignment: Text.AlignVCenter
+            horizontalAlignment: Text.AlignHCenter
+            textFormat: Text.PlainText
             x: parent.width - 77; y: 4
             width: 70; height: 42
             text: Math.round(root.value * 100) + "%"
@@ -70,7 +67,14 @@ Item {
             radius: 8
             rotation: 3
             color: root.ink
-            StickerLabel {
+            Text {
+                font { family: "Inter Display"; weight: Font.Black }
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: 8
+                maximumLineCount: 1
+                verticalAlignment: Text.AlignVCenter
+                horizontalAlignment: Text.AlignHCenter
+                textFormat: Text.PlainText
                 anchors.fill: parent
                 anchors.margins: 3
                 text: root.name

@@ -75,6 +75,33 @@ ShellRoot {
             tick++;
         }
     }
+    Timer {
+        id: lifecycleProbe
+        interval: 17; repeat: true
+        property int tick: 0
+        property var history: []
+        property real startedAt: 0
+        property real lastRetrigger: 0
+        onTriggered: {
+            let time = Date.now();
+            if (tick === 0) startedAt = time;
+            const event = tick === 0 ? "open" : tick === 16 ? "hide" : tick === 20 ? "reopen" : tick === 31 ? "retrigger" : "";
+            const before = osd.revealProgress;
+            if (event === "hide") GlobalStates.osdVolumeOpen = false;
+            else if (event !== "") {
+                if (event === "open") Config.options.osd.timeout = 500;
+                osd.triggerOsd();
+                lastRetrigger = time;
+            }
+            history.push({time: time - startedAt, event, progress: before, after: osd.revealProgress,
+                open: osd.requestedOpen, loaded: osd.surfaceLoaded, elapsed: time-lastRetrigger});
+            if (++tick >= 86) {
+                stop();
+                Config.options.osd.timeout = 3000;
+                console.log("QA_LIFECYCLE", JSON.stringify(history));
+            }
+        }
+    }
     FileView {
         id: paletteFile
         path: fixture.usePalette ? "/tmp/qa/palette.json" : ""
@@ -131,6 +158,7 @@ ShellRoot {
             });
         }
         function probeMotion() { motionProbe.start(); }
+        function probeLifecycle() { lifecycleProbe.start(); }
         function probeState(): string { return JSON.stringify(fixture.probeState()); }
         function probeResize(width: real, value: real) {
             fixture.probeWidth = width; fixture.probeValue = value;
