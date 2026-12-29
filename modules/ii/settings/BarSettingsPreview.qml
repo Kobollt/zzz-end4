@@ -4,6 +4,7 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import "../../common/functions/OptionsViewport.js" as Viewport
 
 Item {
     id: root
@@ -43,6 +44,8 @@ Item {
     }
     readonly property Item bar: entry?.item ?? null
     readonly property bool active: visible && GlobalStates.settingsOpen && GlobalStates.effectiveBarOpen && !!bar
+    readonly property Item scrollViewport: Viewport.find(root)
+    readonly property bool inViewport: Viewport.intersects(desktop, scrollViewport)
     property var snapshot: null
     property int generation: 0
     property bool pending: false
@@ -57,20 +60,22 @@ Item {
     }
     onActiveChanged: resetGrab()
     onBarChanged: resetGrab()
+    onInViewportChanged: if (inViewport && active) Qt.callLater(refresh)
     function refresh() {
-        if (!active || pending || !viewport || bar.width < 1 || bar.height < 1) return
+        if (!active || !inViewport || pending || !viewport || bar.width < 1 || bar.height < 1) return
         const rect = desktop.mapToItem(viewport, 0, 0, desktop.width, desktop.height)
         if (rect.y >= viewport.height || rect.y + rect.height <= 0) return
         const token = generation
         pending = bar.grabToImage(result => {
             if (token !== generation) return
             pending = false
-            if (active) snapshot = result
+            if (active && inViewport) snapshot = result
         })
     }
     Timer {
+        id: refreshTimer
         interval: 500
-        running: root.active
+        running: root.active && root.inViewport
         repeat: true
         onTriggered: root.refresh()
     }

@@ -22,3 +22,14 @@ function near(item, viewport) {
     return y + item.height >= top - overscan
         && y <= top + bandSize + viewport.height + overscan
 }
+
+// Exact intersection for expensive, periodic preview work. Unlike culling,
+// this does not keep a scheduled capture/tick alive in the overscan band.
+function intersects(item, viewport) {
+    if (!viewport) return true
+    let y = 0
+    let ancestor = item
+    for (; ancestor && ancestor !== viewport.contentItem; ancestor = ancestor.parent) y += ancestor.y
+    if (!ancestor) return true
+    return y + item.height > viewport.contentY && y < viewport.contentY + viewport.height
+}

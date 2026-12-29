@@ -15,7 +15,10 @@ ShellRoot {
         property int stage: 0
         property int ticks: 0
         property int pageIndex: 0
-        property var pageKeys: ["general","interface","niri"]
+        property var pageKeys: Quickshell.env("QA_SCROLL_PAGES")==="heavy" ? ["background","bar"] : ["general","interface","niri"]
+        property var previousPage: null
+        property real stableHeight: -1
+        property double stableSince: 0
         property var page: null
         property var handler: null
         property var gaps: []
@@ -51,7 +54,7 @@ ShellRoot {
             }
             visit(page)
             check(shown>0 && culled>0,"culling not exercised")
-            check(view.contentHeight===originalHeight,"culling altered layout")
+            check(view.contentHeight===originalHeight,"culling altered layout "+originalHeight+"→"+view.contentHeight)
         }
         function send(phase,y){
             const ev={phase:phase,pixelDelta:Qt.point(0,y),angleDelta:Qt.point(0,0),inverted:true}
@@ -59,17 +62,21 @@ ShellRoot {
             return ev.accepted
         }
         onTriggered: {
-            if(++ticks>1200){console.log("QA_FAIL_SCROLL timeout",stage,pageIndex);Qt.quit();return}
+            if(++ticks>2100){console.log("QA_FAIL_SCROLL timeout",stage,pageIndex);Qt.quit();return}
             if(!Config.ready || !WM.activeWorkspace?.output)return
             const elapsed=Date.now()-started
             try {
                 if(stage===0){
                     ipc.command=["qs","--no-color","-p","/tmp/qa/fixture/shell.qml","ipc","call","settings","open"];ipc.running=true;next()
                 }else if(stage===1 && GlobalStates.settingsOverlayMotion?.progress>.99 && elapsed>400){
+                    previousPage=GlobalStates.currentPageInstance
+                    stableHeight=-1;stableSince=Date.now()
                     GlobalStates.settingsPage=pageKeys[pageIndex];next()
-                }else if(stage===2 && GlobalStates.currentPageInstance && elapsed>850){
+                }else if(stage===2 && GlobalStates.currentPageInstance && GlobalStates.currentPageInstance!==previousPage && elapsed>850){
                     page=GlobalStates.currentPageInstance;handler=find(page)
                     check(handler,"no scroll handler for "+pageKeys[pageIndex])
+                    if(stableHeight!==handler.view.contentHeight){stableHeight=handler.view.contentHeight;stableSince=Date.now();return}
+                    if(Date.now()-stableSince<400)return
                     check(handler.view.contentHeight-handler.view.height>250,"page not scrollable")
                     handler.view.contentY=0
                     originalHeight=handler.view.contentHeight
@@ -97,7 +104,8 @@ ShellRoot {
                     // Two input samples per display tick simulate a modern
                     // high-rate touchpad; include reversing and small deltas.
                     if(sample<70){
-                        const delta=sample<45?-27:13
+                        const forward=Math.max(27,Math.ceil((handler.view.contentHeight-handler.view.height)/(45*2*handler.gain)))
+                        const delta=sample<45?-forward:Math.round(forward*.48)
                         for(let i=0;i<2;i++){send(Qt.ScrollUpdate,delta);expected=Math.max(0,Math.min(handler.view.contentHeight-handler.view.height,expected-delta*handler.gain))}
                         sample++
                     }else{

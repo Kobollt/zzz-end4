@@ -5,6 +5,9 @@ Canvas {
     id: root
     property color color: "#685496"
     property var roundedPolygon: null
+    // Fixed selector thumbnails never interpolate geometry. Re-use the
+    // immutable polygon's closed cubics instead of measuring it against itself.
+    property bool staticGeometry: false
     property bool polygonIsNormalized: true
     property real borderWidth: 0
     property color borderColor: color
@@ -20,14 +23,30 @@ Canvas {
     // Internals: anim
     property var prevRoundedPolygon: null
     property double progress: 1
-    property var morph: new Morph.Morph(roundedPolygon, roundedPolygon)
+    property var morph: !staticGeometry && roundedPolygon ? new Morph.Morph(roundedPolygon, roundedPolygon) : null
     property Animation animation: NumberAnimation {
         duration: 350
         easing.type: Easing.BezierSpline
         easing.bezierCurve: [0.42, 1.67, 0.21, 0.90, 1, 1] // Material 3 Expressive fast spatial (https://m3.material.io/styles/motion/overview/specs)
     }
 
+    onStaticGeometryChanged: {
+        if (!staticGeometry) return;
+        root.morph = null;
+        morphBehavior.enabled = false;
+        root.progress = 1;
+        morphBehavior.enabled = true;
+        requestPaint();
+    }
+
     onRoundedPolygonChanged: {
+        if (root.staticGeometry) {
+            root.prevRoundedPolygon = root.roundedPolygon;
+            root.morph = null;
+            requestPaint();
+            return;
+        }
+        if (!root.roundedPolygon) return;
         delete root.morph;
         root.morph = new Morph.Morph(root.prevRoundedPolygon ?? root.roundedPolygon, root.roundedPolygon);
         morphBehavior.enabled = false;
@@ -54,9 +73,8 @@ Canvas {
         var ctx = getContext("2d");
         ctx.fillStyle = root.color;
         ctx.clearRect(0, 0, width, height);
-        if (!root.morph)
-            return;
-        const cubics = root.morph.asCubics(root.progress);
+        const cubics = root.staticGeometry ? (root.roundedPolygon?.cubics ?? [])
+            : (root.morph?.asCubics(root.progress) ?? []);
         if (cubics.length === 0)
             return;
         const size = Math.min(root.width, root.height);

@@ -4,9 +4,9 @@ set -euo pipefail
 repo=$(realpath "$(dirname "$0")/../..")
 render=${ZZZ_QA_RENDER_NODE:-/dev/dri/renderD128}
 fixture=${1:-scroll}
-case "$fixture" in scroll|search|artwork|osd-search) ;; *) exit 2 ;; esac
+case "$fixture" in scroll|scroll-heavy|search|artwork|osd-search|heavy|bar-preview|layout-menu) ;; *) exit 2 ;; esac
 work=$(mktemp -d /tmp/zzz-overview-gpu.XXXXXX)
-trap 'if [[ -n ${ZZZ_QA_LOG_PATH:-} && -f "$work/qs.log" ]]; then cp "$work/qs.log" "$ZZZ_QA_LOG_PATH"; fi; if [[ -n ${ZZZ_QA_ARTWORK_DIR:-} && -f "$work/baked.png" ]]; then cp "$work"/{legacy,baked}.png "$ZZZ_QA_ARTWORK_DIR/"; fi; rm -rf -- "$work"' EXIT
+trap 'if [[ -n ${ZZZ_QA_LOG_PATH:-} && -f "$work/qs.log" ]]; then cp "$work/qs.log" "$ZZZ_QA_LOG_PATH"; fi; if [[ -n ${ZZZ_QA_ARTWORK_DIR:-} && -f "$work/baked.png" ]]; then cp "$work"/{legacy,baked}.png "$ZZZ_QA_ARTWORK_DIR/"; fi; if [[ -n ${ZZZ_QA_HEAVY_DIR:-} && -f "$work/shape-grid.png" ]]; then mkdir -p "$ZZZ_QA_HEAVY_DIR"; cp "$work/shape-grid.png" "$ZZZ_QA_HEAVY_DIR/"; fi; rm -rf -- "$work"' EXIT
 mkdir -p "$work"/{config/illogical-impulse,config/niri,state,cache,data,home,run,fixture,project,bin}
 chmod 700 "$work/run"
 printf '{}\n' > "$work/config/illogical-impulse/config.json"
@@ -25,6 +25,15 @@ if [[ "$fixture" == search ]]; then
     cp "$repo/tests/settings-search/inline-options.qml" "$work/fixture/shell.qml"
 elif [[ "$fixture" == osd-search ]]; then
     cp "$repo/tests/options-scroll/osd-search.qml" "$work/fixture/shell.qml"
+elif [[ "$fixture" == layout-menu ]]; then
+    cp "$repo/tests/options-scroll/layout-menu.qml" "$work/fixture/shell.qml"
+elif [[ "$fixture" == bar-preview ]]; then
+    cp "$repo/tests/options-scroll/bar-preview.qml" "$work/fixture/shell.qml"
+elif [[ "$fixture" == heavy ]]; then
+    cp "$repo/tests/options-scroll/heavy-pages.qml" "$work/fixture/shell.qml"
+    cat > "$work/test-wallpaper.svg" <<'SVG'
+<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160"><rect width="3840" height="2160" fill="#252624"/><path fill="#b9e7ae" d="M0 0H2240L954 2160H0Z"/><circle cx="3000" cy="1090" r="730" fill="#eeeadf"/><path fill="#171819" d="M0 1600H3840L3500 2160H0Z"/></svg>
+SVG
 elif [[ "$fixture" == artwork ]]; then
     cp "$repo/tests/options-scroll/artwork.qml" "$work/fixture/shell.qml"
     # Undo the last compositing rectangle, leaving exactly the original SVG.
@@ -43,7 +52,7 @@ bwrap --unshare-all --die-with-parent --ro-bind / / --proc /proc --dev /dev --di
     --setenv WLR_BACKENDS headless --setenv WLR_LIBINPUT_NO_DEVICES 1 --setenv WLR_RENDERER gles2 --setenv WLR_RENDER_DRM_DEVICE /dev/dri/renderD128 \
     --setenv QSG_INFO 1 --setenv QSG_RENDER_TIMING 1 --setenv QT_LOGGING_RULES 'qt.scenegraph.time.*=true;qt.scenegraph.general=true' \
     --unsetenv QT_QUICK_BACKEND --unsetenv QSG_RHI_BACKEND --unsetenv DBUS_SESSION_BUS_ADDRESS --unsetenv HYPRLAND_INSTANCE_SIGNATURE --unsetenv DISPLAY \
-    --unsetenv XDG_SESSION_DESKTOP --unsetenv NIRI_SOCKET --unsetenv WAYLAND_DISPLAY --setenv XDG_CURRENT_DESKTOP niri --setenv QA_FIXTURE "$fixture" --setenv PATH "/tmp/qa/bin:$PATH" -- /bin/bash -c '
+    --unsetenv XDG_SESSION_DESKTOP --unsetenv NIRI_SOCKET --unsetenv WAYLAND_DISPLAY --setenv XDG_CURRENT_DESKTOP niri --setenv QA_FIXTURE "$fixture" --setenv QA_SCROLL_PAGES "$([[ "$fixture" == scroll-heavy ]] && echo heavy || echo normal)" --setenv QA_OPTIMIZED "${ZZZ_QA_OPTIMIZED:-1}" --setenv PATH "/tmp/qa/bin:$PATH" -- /bin/bash -c '
         set -euo pipefail
         sway -d --unsupported-gpu -c /tmp/qa/sway.conf > /tmp/qa/sway.log 2>&1 &
         compositor=$!; trap "kill $compositor 2>/dev/null || true" EXIT
@@ -55,9 +64,21 @@ bwrap --unshare-all --die-with-parent --ro-bind / / --proc /proc --dev /dev --di
         done
         [[ -n "$socket" ]] || { tail -40 /tmp/qa/sway.log; exit 1; }
         export WAYLAND_DISPLAY="$socket"
-        timeout 28s quickshell --no-color -p /tmp/qa/fixture/shell.qml > /tmp/qa/qs.log 2>&1 || true
+        timeout 38s quickshell --no-color -p /tmp/qa/fixture/shell.qml > /tmp/qa/qs.log 2>&1 || true
         grep -E "QA_|QRhi|OpenGL renderer|GL_RENDERER|RHI backend|TypeError:|ReferenceError:|ShaderEffect.*[Ee]rror|Failed.*shader" /tmp/qa/qs.log | tail -100
         grep -Ei "GL renderer|GL_RENDERER|EGL vendor|GLES2 renderer|DRM device" /tmp/qa/sway.log | head -15 || true
+        if [[ "$QA_FIXTURE" == layout-menu ]]; then
+            grep -q "QA_PASS_LAYOUT_MENU" /tmp/qa/qs.log
+            exit
+        fi
+        if [[ "$QA_FIXTURE" == bar-preview ]]; then
+            grep -q "QA_PASS_BAR_PREVIEW" /tmp/qa/qs.log
+            exit
+        fi
+        if [[ "$QA_FIXTURE" == heavy ]]; then
+            grep -q "QA_PASS_HEAVY_PAGES" /tmp/qa/qs.log
+            exit
+        fi
         if [[ "$QA_FIXTURE" == search ]]; then
             grep -q "QA_PASS_REAL_OPTIONS" /tmp/qa/qs.log
             exit

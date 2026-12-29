@@ -38,6 +38,8 @@ ContentSubsection {
                     delegate: SelectionGroupButton {
                         required property var modelData
                         required property int index
+                        enableImplicitWidthAnimation: false
+                        enableImplicitHeightAnimation: false
                         isDragging: dragHandler.active
                         leftmost: true; rightmost: true
                         buttonIcon: "close"
@@ -123,7 +125,7 @@ ContentSubsection {
                 property int targetIndex: -1
                 visible: false
                 width: 3
-                height: 32 
+                height: 32
                 radius: 2
                 color: Appearance.colors.colPrimary
 
@@ -150,6 +152,7 @@ ContentSubsection {
         }
 
         ToolbarPairedFab {
+            objectName: "barLayoutAddWidget"
             Layout.rightMargin: 8
             Layout.topMargin: -20
             Layout.alignment: Qt.AlignVCenter
@@ -162,9 +165,11 @@ ContentSubsection {
         id: dropdown
         Layout.fillWidth: true
         Layout.topMargin: 5
+        objectName: "barLayoutDropdown"
         visible: implicitHeight > 0
-        implicitHeight: dropdownOpen ? dropdownRect.implicitHeight + 8 : 0
-        opacity: dropdownOpen ? 1 : 0
+        readonly property bool choicesReady: dropdownLoader.status === Loader.Ready
+        implicitHeight: dropdownOpen && choicesReady ? dropdownLoader.item.implicitHeight + 8 : 0
+        opacity: dropdownOpen && choicesReady ? 1 : 0
         clip: true
 
         property bool dropdownOpen: false
@@ -176,42 +181,54 @@ ContentSubsection {
             NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
         }
 
-        Rectangle {
-            id: dropdownRect
+        // A closed add-menu previously instantiated all of the available
+        // widget buttons in each of the three bar sections. Incubate only
+        // when requested and retain until both exit animations have ended.
+        Loader {
+            id: dropdownLoader
+            objectName: "barLayoutDropdownLoader"
             anchors.top: parent.top
             anchors.topMargin: 4
             width: parent.width
-            implicitHeight: dropdownFlow.implicitHeight + 8
-            color: "transparent"
-            radius: Appearance.rounding.large
+            active: dropdown.dropdownOpen || dropdown.implicitHeight > 0.001 || dropdown.opacity > 0.001
+            asynchronous: true
+            sourceComponent: Rectangle {
+                id: dropdownRect
+                implicitHeight: dropdownFlow.implicitHeight + 8
+                color: "transparent"
+                radius: Appearance.rounding.large
 
-            Flow {
-                id: dropdownFlow
-                anchors { fill: parent; margins: 8 }
-                spacing: 2
-                Repeater {
-                    model: root.availableWidgets
-                    delegate: SelectionGroupButton {
-                        required property var modelData
-                        leftmost: true; rightmost: true
-                        buttonText: modelData.name
-                        buttonIcon: modelData.icon ?? ""  
-                        onClicked: {
-                            let list = root.layout.slice()
-                            list.push(modelData.id)
-                            root.onUpdate(list)
-                            const keepOpen = ["visualizer", "divisor"]
-                            if (!keepOpen.includes(modelData.id)) {
-                                Qt.callLater(() => { dropdown.dropdownOpen = false })
+                Flow {
+                    id: dropdownFlow
+                    anchors { fill: parent; margins: 8 }
+                    spacing: 2
+                    Repeater {
+                        model: root.availableWidgets
+                        delegate: SelectionGroupButton {
+                            objectName: "barLayoutAvailableWidget"
+                            required property var modelData
+                            enableImplicitWidthAnimation: false
+                            enableImplicitHeightAnimation: false
+                            leftmost: true; rightmost: true
+                            buttonText: modelData.name
+                            buttonIcon: modelData.icon ?? ""
+                            onClicked: {
+                                let list = root.layout.slice()
+                                list.push(modelData.id)
+                                root.onUpdate(list)
+                                const keepOpen = ["visualizer", "divisor"]
+                                if (!keepOpen.includes(modelData.id)) {
+                                    Qt.callLater(() => { dropdown.dropdownOpen = false })
+                                }
                             }
                         }
                     }
-                }
-                StyledText {
-                    visible: root.availableWidgets.length === 0
-                    text: Translation.tr("No widgets available")
-                    color: Appearance.colors.colSubtext
-                    font.pixelSize: Appearance.font.pixelSize.small
+                    StyledText {
+                        visible: root.availableWidgets.length === 0
+                        text: Translation.tr("No widgets available")
+                        color: Appearance.colors.colSubtext
+                        font.pixelSize: Appearance.font.pixelSize.small
+                    }
                 }
             }
         }

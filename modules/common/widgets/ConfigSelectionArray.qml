@@ -81,6 +81,10 @@ RowLayout {
             delegate: SelectionGroupButton {
                 id: paletteButton
                 width: Math.min(implicitWidth, buttonsFlow.width)
+                // These fixed choices do not bounce. Size changes should
+                // settle layout once, not animate Flow wrapping per frame.
+                enableImplicitWidthAnimation: false
+                enableImplicitHeightAnimation: false
                 horizontalPadding: root.optionsStyle && root.width < 540 ? 7 : 12
                 colBackground: root.optionsStyle ? "#101012" : Appearance.colors.colSecondaryContainer
                 colBackgroundHover: root.optionsStyle ? ZzzStyle.controlHover : Appearance.colors.colSecondaryContainerHover
@@ -91,18 +95,12 @@ RowLayout {
                 colText: root.optionsStyle ? (toggled ? ZzzStyle.ink : ZzzStyle.paper) : (toggled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer)
                 required property var modelData
                 required property int index
-                onYChanged: {
-                    if (index === 0) {
-                        paletteButton.leftmost = true
-                    } else {
-                        var prev = buttonsFlow.children[index - 1]
-                        var thisIsOnNewLine = prev && prev.y !== paletteButton.y
-                        paletteButton.leftmost = thisIsOnNewLine
-                        if (prev && prev.rightmost !== undefined) prev.rightmost = thisIsOnNewLine
-                    }
-                }
-                leftmost: index === 0
-                rightmost: index === root.options.length - 1
+                // Repeater is itself a Flow child. Use the actual delegates,
+                // not children[index], and bind both row ends to wrapping.
+                readonly property Item previousChoice: { const revision = buttonsFlow.itemRevision; return choices.itemAt(index - 1) }
+                readonly property Item nextChoice: { const revision = buttonsFlow.itemRevision; return choices.itemAt(index + 1) }
+                leftmost: !previousChoice || previousChoice.y !== y
+                rightmost: !nextChoice || nextChoice.y !== y
                 buttonIcon: modelData.icon || ""
                 buttonText: modelData.displayName
                 toggled: root.currentValue == modelData.value

@@ -6,6 +6,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
+import "../../../common/functions/OptionsViewport.js" as Viewport
 
 ContentPage {
     id: page
@@ -68,10 +69,14 @@ ContentPage {
                 }
 
                 property date now: new Date()
+                readonly property Item scrollViewport: Viewport.find(previewCard)
+                // Keep the analog and text clocks synchronized when shown;
+                // do not repaint a Canvas or retime text below the viewport.
+                readonly property bool previewActive: visible && page.visible && Viewport.near(previewCard, scrollViewport)
 
                 Timer {
                     interval: Config.options.time.secondPrecision ? 1000 : 15000
-                    running: page.visible
+                    running: previewCard.previewActive
                     repeat: true
                     triggeredOnStart: true
                     onTriggered: previewCard.now = new Date()
@@ -114,6 +119,7 @@ ContentPage {
                     }
 
                     AndroidClock {
+                        autoTime: previewCard.previewActive
                         Layout.rightMargin: 6
                         width: 130
                         height: 130

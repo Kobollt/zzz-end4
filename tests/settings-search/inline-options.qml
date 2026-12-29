@@ -33,17 +33,24 @@ ShellRoot {
           const item=content.activePageLoader.item;const frame=find(item, i=>i.buttonText==="Frame" && i.visible)
           console.log("QA_BAR_FRAME",content.currentPage,field.currentMatch?.name,!!frame,item.searchBindings.length)
           if(content.currentPage!==2 || !frame || !item.searchBindings.length){console.log("QA_FAIL_BAR_FRAME");Qt.quit();return}
-          field.text="clock enable";stage++
+          field.text="bar layout battery";stage++
         }else if(stage===3){
+          if (!content.activePageLoader?.item || content.pendingPage!==-1) return
+          const item=content.activePageLoader.item;const match=field.currentMatch
+          const group=find(item,i=>i.searchSection===true&&i.title==="Bar layout"&&i.visible)
+          console.log("QA_BAR_WIDGET_SEARCH",match?.name,match?.group,!!group,item.searchBindings.length)
+          if(content.currentPage!==2||!group||match?.group!=="Bar layout"||!item.searchBindings.length){console.log("QA_FAIL_BAR_WIDGET_SEARCH");Qt.quit();return}
+          field.text="clock enable";stage++
+        }else if(stage===4){
           if (!content.activePageLoader?.item || content.pendingPage!==-1) return
           const item=content.activePageLoader.item;const match=field.currentMatch
           console.log("QA_CLOCK",content.currentPage,match?.name,match?.group,item.searchBindings.length)
           if(!match || !item.searchBindings.length){console.log("QA_FAIL_CLOCK");Qt.quit();return}
           field.text="___nonexistent___";stage++
-        }else if(stage===4){
+        }else if(stage===5){
           console.log("QA_EMPTY",content.emptySearch,content.activePageLoader.visible);if(!content.emptySearch || content.activePageLoader.visible){console.log("QA_FAIL_EMPTY");Qt.quit();return}
           field.clearSearch();stage++
-        }else if(stage===5){
+        }else if(stage===6){
           console.log("QA_CLEAR",content.searchingSettings,content.activePageLoader?.visible,content.activePageLoader?.item?.searchBindings.length)
           if(content.searchingSettings || !content.activePageLoader?.visible || content.activePageLoader?.item?.searchBindings.length){console.log("QA_FAIL_CLEAR");Qt.quit();return}
           console.log("QA_PASS_REAL_OPTIONS");Qt.quit()

@@ -16,6 +16,8 @@ Flow {
     property color shapeColor: Appearance.colors.colPrimaryContainer
     property color backgroundColor: Appearance.colors.colLayer1
 
+    property int delegateRevision: 0
+
     signal selected(var newValue)
 
     function getShape(name) {
@@ -60,16 +62,23 @@ Flow {
     }
 
     Repeater {
+        id: choices
         model: root.options
+        onItemAdded: root.delegateRevision++
+        onItemRemoved: root.delegateRevision++
         delegate: GroupButton {
             id: shapeButton
             required property string modelData
             required property int index
 
-            property bool leftmost: index === 0
-            property bool rightmost: index === root.options.length - 1
+            readonly property Item previousChoice: { const revision = root.delegateRevision; return choices.itemAt(index - 1) }
+            readonly property Item nextChoice: { const revision = root.delegateRevision; return choices.itemAt(index + 1) }
+            readonly property bool leftmost: !previousChoice || previousChoice.y !== y
+            readonly property bool rightmost: !nextChoice || nextChoice.y !== y
 
             bounce: false
+            enableImplicitWidthAnimation: false
+            enableImplicitHeightAnimation: false
             toggled: root.currentValue === modelData
             leftRadius: (toggled || leftmost) ? (height / 2) : Appearance.rounding.unsharpenmore
             rightRadius: (toggled || rightmost) ? (height / 2) : Appearance.rounding.unsharpenmore
@@ -82,18 +91,9 @@ Flow {
             colBackgroundToggledHover: root.optionsStyle ? Qt.lighter(ZzzStyle.accent, 1.10) : Appearance.colors.colPrimaryHover
             colBackgroundToggledActive: root.optionsStyle ? Qt.darker(ZzzStyle.accent, 1.10) : Appearance.colors.colPrimaryActive
 
-            onYChanged: {
-                if (index === 0) {
-                    shapeButton.leftmost = true
-                } else {
-                    var prev = root.children[index - 1]
-                    var thisIsOnNewLine = prev && prev.y !== shapeButton.y
-                    shapeButton.leftmost = thisIsOnNewLine
-                    prev.rightmost = thisIsOnNewLine
-                }
-            }
 
             contentItem: MaterialShape {
+                staticGeometry: true
                 implicitSize: Appearance.font.pixelSize.larger
                 shape: root.getShape(shapeButton.modelData)
                 color: shapeButton.toggled
