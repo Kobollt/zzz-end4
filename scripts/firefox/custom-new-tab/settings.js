@@ -12,7 +12,7 @@
     ['github', 'GitHub', 'https://github.com'], ['reddit', 'Reddit', 'https://reddit.com'], ['youtube', 'YouTube', 'https://youtube.com']
   ];
   const defaultLinks = () => DEFAULT_LINKS.map(([id, name, url]) => ({id, name, url}));
-  const defaults = () => ({schema:1, shortcuts:defaultLinks(), style:'classic', blur:18, dimming:0, cardTransparency:null, accent:'#b8e3cc', background:{mode:'bundled', file:'background4.jpg', galleryId:null, color:'#0f1220'}, galleryRevision:0});
+  const defaults = () => ({schema:1, shortcuts:defaultLinks(), style:'classic', blur:18, backgroundBlur:0, dimming:0, cardTransparency:null, accent:'#b8e3cc', showClock:true, showWeather:true, showCalendar:false, showNotes:false, notesText:'', bannerText:'Kobollt · Firefox', weatherMode:'default', weatherCity:'', background:{mode:'bundled', file:'background4.jpg', galleryId:null, color:'#0f1220'}, galleryRevision:0});
   const clamp = (n, min, max, fallback) => typeof n==='number' && Number.isFinite(n) ? Math.min(max,Math.max(min,Math.round(n))) : fallback;
   const color = (value, fallback) => typeof value==='string' && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   function validURL(raw) {
@@ -33,8 +33,13 @@
         seen.add(link.id);d.shortcuts.push({id:link.id,name,url});
       }
     }
-    d.style=raw.style==='zenless'?'zenless':'classic';
-    d.blur=clamp(raw.blur,0,40,18);d.dimming=clamp(raw.dimming,0,80,0);
+    d.style=['classic','zenless','editorial'].includes(raw.style)?raw.style:'classic';
+    d.blur=clamp(raw.blur,0,40,18);d.backgroundBlur=clamp(raw.backgroundBlur,0,32,0);d.dimming=clamp(raw.dimming,0,80,0);
+    for (const key of ['showClock','showWeather','showCalendar','showNotes']) if(typeof raw[key]==='boolean') d[key]=raw[key];
+    if(typeof raw.notesText==='string') d.notesText=raw.notesText.slice(0,2000);
+    if(typeof raw.bannerText==='string') d.bannerText=raw.bannerText.slice(0,100);
+    d.weatherMode=['default','automatic','manual'].includes(raw.weatherMode)?raw.weatherMode:'default';
+    if(typeof raw.weatherCity==='string') d.weatherCity=raw.weatherCity.trim().replace(/[\u0000-\u001f\u007f]/g,'').slice(0,100);
     d.cardTransparency=raw.cardTransparency==null?null:clamp(raw.cardTransparency,0,100,null);
     d.accent=color(raw.accent,d.accent);
     if (raw.background && typeof raw.background==='object') {
@@ -48,6 +53,8 @@
 
   // Original 1.0 stored nothing; absent settings deliberately reproduce its exact defaults.
   let state=defaults(), editing=null, queue=Promise.resolve(), storageAvailable=true;
+  let appearanceDraft={}, settingsTab='appearance', calendarMonth=new Date();
+  calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),1);
   let dbPromise=null, displayedURL=null, backgroundSeq=0, gallerySeq=0, galleryURLs=[];
   const $=id=>document.getElementById(id);
   const dark=window.matchMedia('(prefers-color-scheme: dark)');
@@ -68,17 +75,51 @@
   function safely(promise, target='save-status') {promise.catch(err=>{if(target==='save-status') textSaved(err.message);else message(target,err.message,true);});}
   function applyAppearance(s) {
     const body=document.body;body.dataset.style=s.style;
-    body.style.setProperty('--blur',`blur(${s.blur}px)`);body.style.setProperty('--newtab-dim',String(s.dimming/100));body.style.setProperty('--zenless-accent',s.accent);
+    body.style.setProperty('--blur',`blur(${s.blur}px)`);body.style.setProperty('--background-blur-px',`${s.backgroundBlur}px`);body.dataset.backgroundBlur=String(s.backgroundBlur>0);body.style.setProperty('--preview-card-blur',`blur(${s.blur*.45}px)`);body.style.setProperty('--newtab-dim',String(s.dimming/100));body.style.setProperty('--zenless-accent',s.accent);
     if(s.cardTransparency===null) body.style.removeProperty('--card');
-    else {const rgb=s.style==='zenless'?'22,25,24':dark.matches?'255,255,255':'0,0,0';body.style.setProperty('--card',`rgba(${rgb},${(100-s.cardTransparency)/100})`);}
+    else {const rgb=s.style!=='classic'?'22,25,24':dark.matches?'255,255,255':'0,0,0';body.style.setProperty('--card',`rgba(${rgb},${(100-s.cardTransparency)/100})`);}
   }
-  function effectiveTransparency(s){return s.cardTransparency??(s.style==='zenless'?18:dark.matches?94:95);}
+  function effectiveTransparency(s){return s.cardTransparency??(s.style==='zenless'?18:s.style==='editorial'?16:dark.matches?94:95);}
   function controls(s) {
     for (const b of document.querySelectorAll('[data-style-option]'))b.setAttribute('aria-pressed',String(b.dataset.styleOption===s.style));
     $('blur-slider').value=String(s.blur);$('blur-output').value=`${s.blur} px`;
+    $('background-blur-slider').value=String(s.backgroundBlur);$('background-blur-output').value=`${s.backgroundBlur} px`;
     $('dim-slider').value=String(s.dimming);$('dim-output').value=`${s.dimming}%`;
     $('transparency-slider').value=String(effectiveTransparency(s));$('transparency-output').value=s.cardTransparency===null?`Default (${effectiveTransparency(s)}%)`:`${s.cardTransparency}%`;
-    $('accent-input').value=s.accent;$('accent-row').hidden=s.style!=='zenless';$('solid-background').value=s.background.color;
+    $('accent-input').value=s.accent;$('accent-row').hidden=s.style==='classic';$('solid-background').value=s.background.color;
+    for (const [id,key] of [['show-clock','showClock'],['show-weather','showWeather'],['show-calendar','showCalendar'],['show-notes','showNotes']]) $(id).checked=s[key];
+    if(document.activeElement!==$('banner-input')) $('banner-input').value=s.bannerText;
+    $('weather-mode').value=s.weatherMode;$('weather-city-form').hidden=s.weatherMode!=='manual';
+    if(document.activeElement!==$('weather-city')) $('weather-city').value=s.weatherCity;
+  }
+  function showSettingsTab(name,focus=false) {
+    if(!['appearance','shortcuts','widgets','wallpapers'].includes(name))return;
+    settingsTab=name;
+    for(const button of document.querySelectorAll('[data-settings-tab]')) {
+      const selected=button.dataset.settingsTab===name;button.setAttribute('aria-selected',String(selected));button.tabIndex=selected?0:-1;if(selected&&focus)button.focus();
+    }
+    for(const panel of document.querySelectorAll('[data-settings-section]')) panel.hidden=panel.dataset.settingsSection!==name;
+    document.querySelector('.settings-scroll').scrollTop=0;
+  }
+  function renderCalendar() {
+    const grid=$('calendar-grid');grid.replaceChildren();const year=calendarMonth.getFullYear(),month=calendarMonth.getMonth();
+    $('calendar-title').textContent=calendarMonth.toLocaleDateString('en-US',{month:'long',year:'numeric'});
+    for(const name of ['Mo','Tu','We','Th','Fr','Sa','Su']){const el=document.createElement('span');el.className='weekday';el.textContent=name;grid.append(el);}
+    const start=(new Date(year,month,1).getDay()+6)%7;
+    for(let i=0;i<start;i++){const blank=document.createElement('span');blank.setAttribute('aria-hidden','true');grid.append(blank);}
+    const count=new Date(year,month+1,0).getDate(),today=new Date();
+    for(let day=1;day<=count;day++){const el=document.createElement('span');el.textContent=String(day);if(today.getFullYear()===year&&today.getMonth()===month&&today.getDate()===day){el.className='today';el.setAttribute('aria-current','date');}grid.append(el);}
+  }
+  function applyWidgets(s,prev,initial) {
+    $('time').hidden=!s.showClock;$('date').hidden=!s.showClock;document.body.dataset.clockVisible=String(s.showClock);$('weather').hidden=!s.showWeather;
+    $('calendar-widget').hidden=!s.showCalendar;$('notes-widget').hidden=!s.showNotes;
+    $('widget-area').hidden=!(s.showCalendar||s.showNotes);$('widget-area').dataset.single=String(s.showCalendar!==s.showNotes);document.body.dataset.hasWidgets=String(s.showCalendar||s.showNotes);
+    if(s.showCalendar&&(initial||!prev.showCalendar))renderCalendar();
+    if(document.activeElement!==$('notes-text')) $('notes-text').value=s.notesText;
+    $('notes-count').textContent=`${$('notes-text').value.length} / 2000`;
+    $('banner-text').textContent=s.bannerText;$('footer-banner').hidden=!s.bannerText.trim();
+    if(initial||s.showWeather!==prev.showWeather||s.weatherMode!==prev.weatherMode||s.weatherCity!==prev.weatherCity)
+      document.dispatchEvent(new CustomEvent('custom-new-tab-weather',{detail:{visible:s.showWeather,mode:s.weatherMode,city:s.weatherCity}}));
   }
   function renderShortcuts() {
     const list=document.querySelector('.custom-tabs');list.replaceChildren();
@@ -133,16 +174,39 @@
       throw new Error('Image remains too large after optimization. Try a smaller image.');
     } finally {bitmap.close();}
   }
-  function setImage(url) {const prev=displayedURL;displayedURL=url.startsWith('blob:')?url:null;document.body.style.backgroundImage=`url("${url}")`;if(prev&&prev!==displayedURL) URL.revokeObjectURL(prev);}
+  // A new document has no wallpaper until its own persisted selection is
+  // decoded. Never substitute the bundled image while IndexedDB is opening.
+  function showNeutral(seq) {
+    if(seq!==backgroundSeq)return;
+    const old=displayedURL;displayedURL=null;document.body.style.backgroundImage='none';document.body.style.backgroundColor='#101512';
+    $('wallpaper-blur-layer').style.backgroundImage='none';$('wallpaper-blur-layer').dataset.image='false';$('preview-wallpaper').style.backgroundImage='none';$('preview-wallpaper').style.backgroundColor='#101512';
+    document.documentElement.dataset.backgroundReady='true';if(old)URL.revokeObjectURL(old);
+  }
+  async function decodeImage(url,seq) {
+    const img=new Image();img.src=url;
+    let decoded=false;try{await img.decode();decoded=img.naturalWidth>0&&img.naturalHeight>0;}catch(_){}
+    if(seq!==backgroundSeq||!decoded){if(url.startsWith('blob:'))URL.revokeObjectURL(url);return false;}
+    const prev=displayedURL;displayedURL=url.startsWith('blob:')?url:null;const local=`url("${url}")`;
+    document.body.style.removeProperty('background-color');document.body.style.backgroundImage=local;
+    $('wallpaper-blur-layer').style.backgroundImage=local;$('wallpaper-blur-layer').dataset.image='true';$('preview-wallpaper').style.backgroundImage=local;
+    document.documentElement.dataset.backgroundReady='true';
+    if(prev&&prev!==displayedURL)URL.revokeObjectURL(prev);return true;
+  }
   async function renderBackground() {
     const seq=++backgroundSeq,b=state.background;
-    if (b.mode==='solid'){const old=displayedURL;displayedURL=null;document.body.style.backgroundImage='none';document.body.style.backgroundColor=b.color;if(old)URL.revokeObjectURL(old);return;}
-    document.body.style.removeProperty('background-color');
-    if(b.mode==='gallery'&&b.galleryId){
-      try{const item=await galleryRead(b.galleryId);if(seq!==backgroundSeq)return;if(item?.blob instanceof Blob){setImage(URL.createObjectURL(item.blob));return;}}
-      catch(_){if(seq!==backgroundSeq)return;}
+    if (b.mode==='solid'){
+      const old=displayedURL;displayedURL=null;document.body.style.backgroundImage='none';document.body.style.backgroundColor=b.color;
+      $('wallpaper-blur-layer').style.backgroundImage='none';$('wallpaper-blur-layer').dataset.image='false';$('preview-wallpaper').style.backgroundImage='none';$('preview-wallpaper').style.backgroundColor=b.color;
+      document.documentElement.dataset.backgroundReady='true';if(old)URL.revokeObjectURL(old);return;
     }
-    if(seq!==backgroundSeq)return;setImage(api.runtime.getURL(`static/${b.file}`));
+    let url;
+    if(b.mode==='gallery'&&b.galleryId){
+      try{const item=await galleryRead(b.galleryId);if(seq!==backgroundSeq)return;if(item?.blob instanceof Blob)url=URL.createObjectURL(item.blob);}
+      catch(_){if(seq!==backgroundSeq)return;}
+      if(!url){showNeutral(seq);message('background-message','Selected local wallpaper is unavailable.',true);return;}
+    } else url=api.runtime.getURL(`static/${b.file}`);
+    if(seq!==backgroundSeq){if(url.startsWith('blob:'))URL.revokeObjectURL(url);return;}
+    if(!await decodeImage(url,seq)&&seq===backgroundSeq){showNeutral(seq);message('background-message','Wallpaper could not be decoded.',true);}
   }
   const selectBundled=(file)=>commit(s=>{s.background.mode='bundled';s.background.file=file;s.background.galleryId=null;});
   const selectGallery=(id)=>commit(s=>{s.background.mode='gallery';s.background.galleryId=id;});
@@ -168,19 +232,31 @@
     for(const record of rows){const url=URL.createObjectURL(record.blob);galleryURLs.push(url);const name=String(record.name||'Local wallpaper');const selected=state.background.mode==='gallery'&&state.background.galleryId===record.id;
       for(const [target,picker] of [[panel,true],[user,false]]){thumbnail(target,{url,name,selected,action:()=>selectGallery(record.id),remove:picker?null:async()=>{await galleryDelete(record.id);await commit(s=>{if(s.background.mode==='gallery'&&s.background.galleryId===record.id){s.background.mode='bundled';s.background.galleryId=null;}s.galleryRevision++;});message('background-message','Wallpaper removed');},picker});const last=target.lastElementChild;(picker?last:last.querySelector('button')).dataset.wallpaperId=record.id;}
     }
-    const manage=document.createElement('button');manage.type='button';manage.className='bg-edit-button';manage.textContent='Manage / import wallpapers';manage.onclick=()=>{togglePicker(false);openSettings();$('custom-background').focus();};panel.append(manage);oldURLs.forEach(url=>URL.revokeObjectURL(url));
+    const manage=document.createElement('button');manage.type='button';manage.className='bg-edit-button';manage.textContent='Manage / import wallpapers';manage.onclick=()=>{togglePicker(false);openSettings();showSettingsTab('wallpapers');$('custom-background').focus();};panel.append(manage);oldURLs.forEach(url=>URL.revokeObjectURL(url));
   }
   function applyState(s, initial=false) {
-    const previous=state;state=normalize(s);applyAppearance(state);controls(state);
+    const previous=state;state=normalize(s);const visible={...state,...appearanceDraft};applyAppearance(visible);controls(visible);applyWidgets(state,previous,initial);
     if(initial||JSON.stringify(previous.shortcuts)!==JSON.stringify(state.shortcuts))renderShortcuts();
     if(initial||previous.galleryRevision!==state.galleryRevision) safely(refreshGallery(),'background-message');
     else refreshSelection();
-    if(initial||JSON.stringify(previous.background)!==JSON.stringify(state.background))safely(renderBackground(),'background-message');
+    if(initial||JSON.stringify(previous.background)!==JSON.stringify(state.background)){if(storageAvailable)safely(renderBackground(),'background-message');else showNeutral(++backgroundSeq);}
   }
   function togglePicker(open){$('bg-panel').classList.toggle('show',open);$('bg-panel').inert=!open;$('change-bg-btn').setAttribute('aria-expanded',String(open));}
-  function openSettings(){togglePicker(false);controls(state);if(!$('settings-panel').open) $('settings-panel').showModal();textSaved(storageAvailable?'Saved locally':'Local settings storage unavailable');}
+  function openSettings(){togglePicker(false);controls({...state,...appearanceDraft});if(!$('settings-panel').open){$('settings-panel').showModal();showSettingsTab(settingsTab);}textSaved(storageAvailable?'Saved locally':'Local settings storage unavailable');}
   document.addEventListener('DOMContentLoaded',async()=>{
     $('settings-btn').onclick=openSettings;$('settings-close').onclick=$('settings-done').onclick=()=>$('settings-panel').close();
+    for(const button of document.querySelectorAll('[data-settings-tab]')){
+      button.onclick=()=>showSettingsTab(button.dataset.settingsTab,true);
+      button.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const buttons=[...document.querySelectorAll('[data-settings-tab]')],i=buttons.indexOf(button),to=e.key==='Home'?0:e.key==='End'?buttons.length-1:(i+(e.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length;showSettingsTab(buttons[to].dataset.settingsTab,true);};
+    }
+    for(const [id,key] of [['show-clock','showClock'],['show-weather','showWeather'],['show-calendar','showCalendar'],['show-notes','showNotes']]) $(id).onchange=()=>{const checked=$(id).checked;safely(commit(s=>{s[key]=checked;}));};
+    $('calendar-prev').onclick=()=>{calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()-1,1);renderCalendar();};
+    $('calendar-next').onclick=()=>{calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()+1,1);renderCalendar();};
+    $('notes-text').oninput=()=>{const text=$('notes-text').value.slice(0,2000);$('notes-count').textContent=`${text.length} / 2000`;safely(commit(s=>{s.notesText=text;}));};
+    $('banner-input').oninput=()=>{const text=$('banner-input').value.slice(0,100);$('banner-text').textContent=text;$('footer-banner').hidden=!text.trim();};
+    $('banner-input').onchange=()=>{const text=$('banner-input').value.slice(0,100);safely(commit(s=>{s.bannerText=text;}));};
+    $('weather-mode').onchange=()=>{const mode=$('weather-mode').value;$('weather-city-form').hidden=mode!=='manual';safely(commit(s=>{s.weatherMode=mode;}));};
+    $('weather-city-form').onsubmit=e=>{e.preventDefault();const value=$('weather-city').value.trim().replace(/[\u0000-\u001f\u007f]/g,'');if(!value||value.length>100){message('weather-message','Enter a city name (1–100 characters).',true);return;}safely(commit(s=>{s.weatherMode='manual';s.weatherCity=value;}).then(()=>message('weather-message','City saved')),'weather-message');};
     $('change-bg-btn').onclick=e=>{e.stopPropagation();togglePicker(!$('bg-panel').classList.contains('show'));};
     document.addEventListener('click',e=>{if(!$('bg-panel').contains(e.target)&&!$('change-bg-btn').contains(e.target))togglePicker(false);});
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('bg-panel').classList.contains('show')){togglePicker(false);$('change-bg-btn').focus();}});
@@ -191,15 +267,16 @@
     $('shortcut-cancel').onclick=()=>{clearEdit();message('shortcut-message','');};
     $('shortcut-reset').onclick=()=>{if(window.confirm('Replace current shortcuts with the five defaults?'))safely(commit(s=>{s.shortcuts=defaultLinks();}).then(()=>{clearEdit();message('shortcut-message','Defaults restored');}),'shortcut-message');};
     for(const button of document.querySelectorAll('[data-style-option]'))button.onclick=()=>safely(commit(s=>{s.style=button.dataset.styleOption;}));
-    for(const [id,key] of [['blur-slider','blur'],['dim-slider','dimming'],['transparency-slider','cardTransparency']]){
-      const input=$(id);input.oninput=()=>{const preview={...state,[key]:Number(input.value)};applyAppearance(preview);controls(preview);};input.onchange=()=>{const value=Number(input.value);safely(commit(s=>{s[key]=value;}));};
+    for(const [id,key] of [['blur-slider','blur'],['background-blur-slider','backgroundBlur'],['dim-slider','dimming'],['transparency-slider','cardTransparency']]){
+      const input=$(id);input.oninput=()=>{appearanceDraft[key]=Number(input.value);const preview={...state,...appearanceDraft};applyAppearance(preview);controls(preview);};
+      input.onchange=()=>{const value=Number(input.value);appearanceDraft[key]=value;safely(commit(s=>{s[key]=value;}).finally(()=>{if(appearanceDraft[key]===value)delete appearanceDraft[key];const visible={...state,...appearanceDraft};applyAppearance(visible);controls(visible);}));};
     }
-    $('appearance-reset').onclick=()=>safely(commit(s=>{s.blur=18;s.dimming=0;s.cardTransparency=null;s.accent='#b8e3cc';}));
+    $('appearance-reset').onclick=()=>{appearanceDraft={};safely(commit(s=>{s.blur=18;s.backgroundBlur=0;s.dimming=0;s.cardTransparency=null;s.accent='#b8e3cc';}));};
     $('accent-input').oninput=()=>applyAppearance({...state,accent:$('accent-input').value});$('accent-input').onchange=()=>{const value=$('accent-input').value;safely(commit(s=>{s.accent=value;}));};
     $('solid-background').onchange=()=>{const value=$('solid-background').value;safely(commit(s=>{s.background.mode='solid';s.background.color=value;s.background.galleryId=null;}));};
     $('custom-background').onchange=async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;e.target.disabled=true;let added=0,failed=[];
       try{if(!storageAvailable)throw new Error('Local settings storage is unavailable.');message('background-message','Importing locally…');for(const file of files){try{const blob=await optimizeImage(file);await galleryInsert({id:generatedID(),name:file.name.slice(0,100),blob,created:Date.now()});added++;}catch(err){failed.push(err.message);}}if(added)await commit(s=>{s.galleryRevision++;});message('background-message',`${added} imported${failed.length?`; ${failed.length} not imported: ${failed[0]}`:''}`,Boolean(failed.length));}catch(err){message('background-message',err.message,true);safely(refreshGallery(),'background-message');}finally{e.target.disabled=false;}};
-    dark.addEventListener('change',()=>{applyAppearance(state);controls(state);});window.addEventListener('pagehide',()=>{if(displayedURL)URL.revokeObjectURL(displayedURL);galleryURLs.forEach(url=>URL.revokeObjectURL(url));});
+    dark.addEventListener('change',()=>{const visible={...state,...appearanceDraft};applyAppearance(visible);controls(visible);});window.addEventListener('pagehide',()=>{if(displayedURL)URL.revokeObjectURL(displayedURL);galleryURLs.forEach(url=>URL.revokeObjectURL(url));});
     // Prefer last saved state; never erase unrelated storage. Existing 1.0 pages
     // have no settings to migrate, so load falls back to original defaults.
     try {applyState(await loadState(),true);} catch (_) {storageAvailable=false;applyState(defaults(),true);textSaved('Local settings storage unavailable');}

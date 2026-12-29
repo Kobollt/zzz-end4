@@ -7,13 +7,14 @@ Ordinary Firefox releases still require a Mozilla-signed update before installat
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import tempfile
 import zipfile
 
 ORIGINAL_SHA256 = 'a17cb41a202c28cb421f56996c29867ecf36a264a2b4937bca05159eac2aedc1'
 EXTENSION_ID = 'custom_new_tab@example.com'
-VERSION = '1.1.0'
+VERSION = '1.2.0'
 ASSETS = ['static/background.png', *(f'static/background{i}.jpg' for i in range(2, 7))]
 OVERLAY = Path(__file__).resolve().parent
 
@@ -40,17 +41,28 @@ def build(original: Path, output: Path, force: bool = False) -> str:
         if manifest.get('version')!='1.0' or manifest.get('browser_specific_settings',{}).get('gecko',{}).get('id')!=EXTENSION_ID or not any(n.startswith('META-INF/') for n in z.namelist()):
             raise ValueError('Original extension ID/version/signature records mismatch')
         manifest['version']=VERSION
+        manifest['icons']={'48':'icon.svg','96':'icon.svg'}
         if 'storage' not in manifest['permissions']:manifest['permissions'].append('storage')
         main=z.read('main.js').decode('utf-8')
-        marker='\n\t// ---------- background ----------'
-        if main.count(marker)!=1:raise ValueError('Unrecognized original script')
+        marker='\n\t// ---------- Weather ----------'
+        if main.count(marker)!=1:raise ValueError('Unrecognized original weather script')
+        # Preserve the exact existing local weather configuration without copying
+        # it into the repository or exposing it in build logs.
+        local=[]
+        for name in ['API_KEY','LOCATION']:
+            match=re.search(r'^\s*const '+name+r'\s*=\s*[\"\'][^\"\']+[\"\'];\s*$',main,re.M)
+            if not match:raise ValueError('Unrecognized original local weather configuration')
+            local.append(match.group(0).strip())
         main=main[:main.index(marker)]+'\n});\n'
+        weather=(OVERLAY/'weather-template.js').read_text()
+        if weather.count('/*__LOCAL_WEATHER_CONFIG__*/')!=1:raise ValueError('Unrecognized weather template')
+        weather=weather.replace('/*__LOCAL_WEATHER_CONFIG__*/','\n  '.join(local))
         original_vars="\n\tconst bgPanel = document.getElementById('bg-panel');\n\tconst btn = document.getElementById('change-bg-btn');\n\n\tconst runtime = (typeof browser !== 'undefined') ? browser.runtime : chrome.runtime;\n"
         if main.count(original_vars)!=1:raise ValueError('Unrecognized original background variables')
         main=main.replace(original_vars,'\n')
         entries={name:z.read(name) for name in ASSETS}
-    entries.update({'manifest.json':(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n').encode(),'main.js':main.encode()})
-    entries.update({name:(OVERLAY/name).read_bytes() for name in ['index.html','settings.js','settings.css']})
+    entries.update({'manifest.json':(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n').encode(),'main.js':main.encode(),'weather.js':weather.encode()})
+    entries.update({name:(OVERLAY/name).read_bytes() for name in ['index.html','settings.js','settings.css','icon.svg']})
     output.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.NamedTemporaryFile(prefix='.custom-new-tab-',dir=output.parent,delete=False) as f:tmp=Path(f.name)
     try:

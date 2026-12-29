@@ -9,6 +9,7 @@ work=$(mktemp -d /tmp/custom-newtab-qa.XXXXXX)
 trap 'rm -rf -- "$work"' EXIT
 mkdir -p "$work"/{home,cache,config,state,data,run,profile};chmod 700 "$work/run";touch "$work/profile/prefs.js"
 cp -- "$original" "$work/original.xpi";cp -- "$update" "$work/update.xpi";chmod 400 "$work/original.xpi" "$work/update.xpi"
+if [[ "$mode" == desktop ]];then python3 "$here/fixture.py" "$work/update.xpi" "$work/update-test.xpi";chmod 400 "$work/update-test.xpi";fi
 cat > "$work/profile/user.js" <<'PREFS'
 user_pref("marionette.port", 2828);
 user_pref("browser.startup.homepage_override.mstone", "ignore");
@@ -16,6 +17,7 @@ user_pref("browser.startup.homepage", "about:blank");
 user_pref("browser.startup.page", 0);
 user_pref("browser.aboutwelcome.enabled", false);
 user_pref("browser.shell.checkDefaultBrowser", false);
+user_pref("ui.systemUsesDarkTheme", 1);
 user_pref("network.captive-portal-service.enabled", false);
 user_pref("app.update.enabled", false);
 user_pref("extensions.update.enabled", false);

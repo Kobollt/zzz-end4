@@ -31,7 +31,7 @@
 
 		body {
 			position: relative;
-			background-image: url("./static/background4.jpg");
+			background-image: none;
 			background-size: cover;
 			background-position: center;
 			background-repeat: no-repeat;
@@ -170,6 +170,7 @@
 </head>
 
 <body>
+	<div class="wallpaper-blur-layer" id="wallpaper-blur-layer" aria-hidden="true"></div>
 	<div class="newtab-actions">
 		<button id="change-bg-btn" aria-expanded="false" aria-controls="bg-panel">Choose background</button>
 		<button id="settings-btn" type="button" title="Customize new tab" aria-label="Customize new tab" aria-controls="settings-panel"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.2 12a7.3 7.3 0 0 0-.17-1.57l1.57-1.23-1.6-2.77-1.88.75a7.6 7.6 0 0 0-2.7-1.56L14.1 3.6h-3.2l-.32 2.02a7.6 7.6 0 0 0-2.7 1.56L6 6.43l-1.6 2.77 1.57 1.23a7.8 7.8 0 0 0 0 3.14L4.4 14.8 6 17.57l1.88-.75a7.6 7.6 0 0 0 2.7 1.56l.32 2.02h3.2l.32-2.02a7.6 7.6 0 0 0 2.7-1.56l1.88.75 1.6-2.77-1.57-1.23c.11-.5.17-1.03.17-1.57z"/></svg></button>
@@ -177,10 +178,11 @@
 
 	<div id="bg-panel" aria-label="Backgrounds" inert></div>
 
-	<div class="weather" id="weather">Loading weather...</div>
+	<div class="weather" id="weather" hidden>Loading weather...</div>
 
 	<div class="container">
 		<div class="zenless-kicker" aria-hidden="true"><span>START / SCREEN</span><strong>01</strong></div>
+		<div class="editorial-kicker" aria-hidden="true"><span>DAILY INDEX</span><span>VOL. 01</span></div>
 		<div class="time" id="time">--:--</div>
 		<div class="date" id="date">---</div>
 
@@ -196,24 +198,39 @@
 		</div>
 
 
-		<div class="footer"><span class="zenless-foot" aria-hidden="true">シェル・ゼンレス &nbsp; / &nbsp; </span>Kobollt · Firefox</div>
+		<div class="widget-area" id="widget-area" hidden>
+			<section class="page-widget calendar-widget" id="calendar-widget" hidden aria-label="Calendar"><div class="widget-heading"><h2 id="calendar-title">Calendar</h2><div class="calendar-nav"><button id="calendar-prev" type="button" title="Previous month" aria-label="Previous month">‹</button><button id="calendar-next" type="button" title="Next month" aria-label="Next month">›</button></div></div><div class="calendar-grid" id="calendar-grid"></div></section>
+			<section class="page-widget notes-widget" id="notes-widget" hidden aria-label="Notes"><div class="widget-heading"><h2>Notes</h2><span id="notes-count">0 / 2000</span></div><textarea id="notes-text" maxlength="2000" placeholder="Something to remember…" aria-label="Local notes"></textarea></section>
+		</div>
+		<div class="footer" id="footer-banner"><span class="zenless-foot" aria-hidden="true">シェル・ゼンレス &nbsp; / &nbsp; </span><span id="banner-text">Kobollt · Firefox</span></div>
 	</div>
 
 	<dialog id="settings-panel" aria-labelledby="settings-heading">
 		<header class="settings-header"><div><p class="settings-eyebrow">NEW TAB / PERSONALIZE</p><h1 id="settings-heading">Customize</h1></div><button id="settings-close" type="button" class="settings-icon" aria-label="Close settings">✕</button></header>
+		<nav class="settings-tabs" role="tablist" aria-label="Customization sections"><button type="button" id="settings-tab-appearance" role="tab" data-settings-tab="appearance" aria-controls="settings-appearance" aria-selected="true">Appearance</button><button type="button" id="settings-tab-shortcuts" role="tab" data-settings-tab="shortcuts" aria-controls="settings-shortcuts" aria-selected="false">Shortcuts</button><button type="button" id="settings-tab-widgets" role="tab" data-settings-tab="widgets" aria-controls="settings-widgets" aria-selected="false">Widgets</button><button type="button" id="settings-tab-wallpapers" role="tab" data-settings-tab="wallpapers" aria-controls="settings-wallpapers" aria-selected="false">Wallpapers</button></nav>
 		<div class="settings-scroll">
-			<section class="settings-section"><div class="section-heading"><h2>Shortcuts</h2><span id="shortcut-count"></span></div><p class="settings-help">Drag a shortcut or use the arrows to change its position.</p><ol id="shortcut-list"></ol>
+			<section class="settings-section" id="settings-shortcuts" data-settings-section="shortcuts" role="tabpanel" aria-labelledby="settings-tab-shortcuts" hidden><div class="section-heading"><h2>Shortcuts</h2><span id="shortcut-count"></span></div><p class="settings-help">Drag a shortcut or use the arrows to change its position.</p><ol id="shortcut-list"></ol>
 				<form id="shortcut-form"><label for="shortcut-name">Name</label><input id="shortcut-name" required maxlength="40" placeholder="Website"><label for="shortcut-url">URL</label><input id="shortcut-url" required maxlength="2048" placeholder="https://example.com" autocomplete="off" spellcheck="false"><div class="settings-actions"><button id="shortcut-submit" class="settings-primary" type="submit">Add shortcut</button><button id="shortcut-cancel" type="button" hidden>Cancel edit</button><button id="shortcut-reset" type="button">Restore defaults</button></div><p id="shortcut-message" class="settings-message" role="status" aria-live="polite"></p></form>
 			</section>
-			<section class="settings-section"><div class="section-heading"><h2>Appearance</h2></div><div class="style-picks" role="group" aria-label="Layout style"><button type="button" data-style-option="classic" class="style-choice" aria-pressed="false"><span class="style-swatch classic-swatch"></span>Classic</button><button type="button" data-style-option="zenless" class="style-choice" aria-pressed="false"><span class="style-swatch zenless-swatch"></span>Zenless</button></div>
-				<label class="setting-row" for="blur-slider">Card blur <output id="blur-output" for="blur-slider">18 px</output></label><input id="blur-slider" type="range" min="0" max="40" step="1" value="18"><label class="setting-row" for="dim-slider">Background dimming <output id="dim-output" for="dim-slider">0%</output></label><input id="dim-slider" type="range" min="0" max="80" step="5" value="0"><label class="setting-row" for="transparency-slider">Card transparency <output id="transparency-output" for="transparency-slider">Default</output></label><input id="transparency-slider" type="range" min="0" max="100" step="1" value="94"><button id="appearance-reset" type="button">Reset appearance controls</button><label class="setting-row" id="accent-row" for="accent-input">Zenless accent <input id="accent-input" type="color" value="#b8e3cc"></label>
+			<section class="settings-section" id="settings-appearance" data-settings-section="appearance" role="tabpanel" aria-labelledby="settings-tab-appearance"><div class="section-heading"><h2>Choose a layout</h2></div><div class="style-picks" role="group" aria-label="Layout style">
+				<button type="button" data-style-option="classic" class="style-choice" aria-pressed="false"><span class="style-swatch classic-swatch" aria-hidden="true"><span class="sample-card"><strong>12:45</strong><i></i><b></b><small></small></span></span>Classic</button>
+				<button type="button" data-style-option="zenless" class="style-choice" aria-pressed="false"><span class="style-swatch zenless-swatch" aria-hidden="true"><span class="sample-card"><strong>12:45</strong><i></i><b></b><small></small></span></span>Zenless</button>
+				<button type="button" data-style-option="editorial" class="style-choice" aria-pressed="false"><span class="style-swatch editorial-swatch" aria-hidden="true"><span class="sample-card"><strong>12:45</strong><i></i><b></b><small></small></span></span>Editorial</button></div>
+				<div class="appearance-preview" id="appearance-preview" aria-label="Live appearance preview"><div class="preview-wallpaper" id="preview-wallpaper"></div><div class="preview-dim"></div><div class="preview-card"><strong>12:45</strong><span>Today · New tab</span><div><i></i><i></i><i></i></div></div><span class="preview-caption">LIVE PREVIEW</span></div>
+				<label class="setting-row" for="blur-slider">Card blur <output id="blur-output" for="blur-slider">18 px</output></label><input id="blur-slider" type="range" min="0" max="40" step="1" value="18"><label class="setting-row" for="background-blur-slider">Background blur <output id="background-blur-output" for="background-blur-slider">0 px</output></label><input id="background-blur-slider" type="range" min="0" max="32" step="1" value="0"><label class="setting-row" for="dim-slider">Background dimming <output id="dim-output" for="dim-slider">0%</output></label><input id="dim-slider" type="range" min="0" max="80" step="5" value="0"><label class="setting-row" for="transparency-slider">Card transparency <output id="transparency-output" for="transparency-slider">Default</output></label><input id="transparency-slider" type="range" min="0" max="100" step="1" value="94"><button id="appearance-reset" type="button">Reset appearance controls</button><label class="setting-row" id="accent-row" for="accent-input">Layout accent <input id="accent-input" type="color" value="#b8e3cc"></label>
 			</section>
-			<section class="settings-section"><div class="section-heading"><h2>Background</h2></div><p class="settings-help">Built-in wallpapers</p><div id="settings-backgrounds" class="settings-backgrounds"></div><div class="section-heading gallery-heading"><h3>My wallpapers</h3><span id="gallery-count">0 / 16</span></div><div id="settings-gallery" class="settings-backgrounds"></div><div class="setting-row"><label class="file-label" for="custom-background">Import wallpapers</label><input id="custom-background" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple aria-label="Import local wallpaper images"></div><label class="setting-row" for="solid-background">Solid color <input id="solid-background" type="color" value="#0f1220"></label><p class="settings-help">Up to 16 local images. No upload to a server. Images are optimized to fit the gallery.</p><p id="background-message" class="settings-message" role="status" aria-live="polite"></p></section>
+			<section class="settings-section" id="settings-widgets" data-settings-section="widgets" role="tabpanel" aria-labelledby="settings-tab-widgets" hidden><div class="section-heading"><h2>On the new tab</h2></div>
+				<div class="toggle-list"><label><span><strong>Clock &amp; date</strong><small>Show the original clock</small></span><input id="show-clock" type="checkbox" checked></label><label><span><strong>Weather</strong><small>Existing weather provider</small></span><input id="show-weather" type="checkbox" checked></label><label><span><strong>Calendar</strong><small>Local month and today's date</small></span><input id="show-calendar" type="checkbox"></label><label><span><strong>Notes</strong><small>Private text saved in this browser</small></span><input id="show-notes" type="checkbox"></label></div>
+				<label class="setting-row" for="banner-input">Lower banner</label><input id="banner-input" type="text" maxlength="100" placeholder="Kobollt · Firefox" aria-label="Lower banner text"><p class="settings-help">Leave empty to hide the banner.</p>
+				<div class="section-heading weather-heading"><h3>Weather location</h3></div><label class="setting-row" for="weather-mode">Location mode<select id="weather-mode"><option value="default">Original default</option><option value="automatic">Automatic (IP)</option><option value="manual">Manual city</option></select></label><form id="weather-city-form" hidden><label for="weather-city">City</label><div class="weather-city-row"><input id="weather-city" type="text" maxlength="100" placeholder="Enter a city" autocomplete="off"><button type="submit" class="settings-primary">Apply</button></div><p id="weather-message" class="settings-message" role="status" aria-live="polite"></p></form><p class="settings-help">Automatic uses the existing provider's IP-based location; no browser geolocation permission. Manual sends only your chosen city to that same provider.</p>
+			</section>
+			<section class="settings-section" id="settings-wallpapers" data-settings-section="wallpapers" role="tabpanel" aria-labelledby="settings-tab-wallpapers" hidden><div class="section-heading"><h2>Background</h2></div><p class="settings-help">Built-in wallpapers</p><div id="settings-backgrounds" class="settings-backgrounds"></div><div class="section-heading gallery-heading"><h3>My wallpapers</h3><span id="gallery-count">0 / 16</span></div><div id="settings-gallery" class="settings-backgrounds"></div><div class="setting-row"><label class="file-label" for="custom-background">Import wallpapers</label><input id="custom-background" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple aria-label="Import local wallpaper images"></div><label class="setting-row" for="solid-background">Solid color <input id="solid-background" type="color" value="#0f1220"></label><p class="settings-help">Up to 16 local images. No upload to a server. Images are optimized to fit the gallery.</p><p id="background-message" class="settings-message" role="status" aria-live="polite"></p></section>
 		</div>
 		<footer class="settings-footer"><span id="save-status" role="status" aria-live="polite"></span><button id="settings-done" class="settings-primary" type="button">Done</button></footer>
 	</dialog>
 
 	<script src="main.js"></script>
+	<script src="weather.js"></script>
 	<script src="settings.js"></script>
 </body>
 
