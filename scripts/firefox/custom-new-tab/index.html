@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+	<meta charset="UTF-8">
+	<title>New Tab</title>
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+	<style>
+		:root {
+			--bg: #0f1220;
+			--fg: #eaeaf0;
+			--muted: #a0a3b1;
+			--card: rgba(255, 255, 255, 0.06);
+			--blur: blur(18px);
+		}
+
+		@media (prefers-color-scheme: light) {
+			:root {
+				--bg: #f4f5f8;
+				--fg: #0f1220;
+				--muted: #5a5e73;
+				--card: rgba(0, 0, 0, 0.05);
+			}
+		}
+
+		* {
+			box-sizing: border-box;
+			font-family: "Press Start 2P";
+		}
+
+		body {
+			position: relative;
+			background-image: url("./static/background4.jpg");
+			background-size: cover;
+			background-position: center;
+			background-repeat: no-repeat;
+			color: var(--fg);
+			height: 100vh;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			overflow: hidden;
+			transition: background-image 0.5s ease-in-out;
+		}
+
+		.container {
+			text-align: center;
+			padding: 40px;
+			border-radius: 20px;
+			background: var(--card);
+			backdrop-filter: var(--blur);
+			box-shadow: 0 20px 60px rgba(0, 0, 0, .3);
+			width: min(90%, 500px);
+			position: relative;
+			z-index: 1;
+		}
+
+		.time {
+			font-size: 3rem;
+			font-weight: 600;
+			letter-spacing: 1.8px;
+		}
+
+		.date {
+			margin-top: 10px;
+			color: var(--muted);
+			font-size: 1.1rem;
+			text-transform: capitalize;
+		}
+
+		.footer {
+			margin-top: 25px;
+			font-size: 0.9rem;
+			color: var(--muted);
+		}
+
+		.weather {
+			position: absolute;
+			top: 10px;
+			right: 10px;
+			background: rgba(255, 255, 255, 0.15);
+			backdrop-filter: blur(15px);
+			border-radius: 12px;
+			padding: 10px 15px;
+			font-size: 0.9rem;
+			color: var(--fg);
+			box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
+			z-index: 1;
+		}
+
+		.quote {
+			margin: 20px 0;
+			font-style: italic;
+			font-size: 1.2rem;
+			color: var(--muted);
+		}
+
+		.custom-tabs {
+			display: flex;
+			justify-content: center;
+			gap: 12px;
+			margin-bottom: 20px;
+			flex-wrap: wrap;
+		}
+
+		.custom-tabs a {
+			text-decoration: none;
+			color: var(--fg);
+			background: rgba(255, 255, 255, 0.1);
+			padding: 8px 14px;
+			border-radius: 10px;
+			transition: background 0.2s;
+		}
+
+		.custom-tabs a:hover {
+			background: rgba(255, 255, 255, 0.2);
+		}
+
+		#change-bg-btn {
+			position: absolute;
+			top: 10px;
+			left: 10px;
+			z-index: 2;
+			padding: 8px 12px;
+			border-radius: 8px;
+			border: none;
+			background: rgba(255, 255, 255, 0.15);
+			color: var(--fg);
+			cursor: pointer;
+			backdrop-filter: blur(8px);
+		}
+
+		#bg-panel {
+			position: fixed;
+			top: 0;
+			left: -220px;
+			width: 200px;
+			height: 100%;
+			background: rgba(0, 0, 0, 0.6);
+			backdrop-filter: blur(12px);
+			padding: 10px;
+			transition: left 0.3s ease;
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+			z-index: 3;
+			overflow-y: auto;
+		}
+
+		.bg-thumb {
+			width: 100%;
+			height: 80px;
+			object-fit: cover;
+			border-radius: 8px;
+			cursor: pointer;
+			border: 2px solid transparent;
+			transition: border 0.2s;
+		}
+
+		.bg-thumb:hover {
+			border: 2px solid #fff;
+		}
+
+		#bg-panel.show {
+			left: 0;
+		}
+	</style>
+	<link rel="stylesheet" href="settings.css">
+</head>
+
+<body>
+	<div class="newtab-actions">
+		<button id="change-bg-btn" aria-expanded="false" aria-controls="bg-panel">Choose background</button>
+		<button id="settings-btn" type="button" title="Customize new tab" aria-label="Customize new tab" aria-controls="settings-panel"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.2 12a7.3 7.3 0 0 0-.17-1.57l1.57-1.23-1.6-2.77-1.88.75a7.6 7.6 0 0 0-2.7-1.56L14.1 3.6h-3.2l-.32 2.02a7.6 7.6 0 0 0-2.7 1.56L6 6.43l-1.6 2.77 1.57 1.23a7.8 7.8 0 0 0 0 3.14L4.4 14.8 6 17.57l1.88-.75a7.6 7.6 0 0 0 2.7 1.56l.32 2.02h3.2l.32-2.02a7.6 7.6 0 0 0 2.7-1.56l1.88.75 1.6-2.77-1.57-1.23c.11-.5.17-1.03.17-1.57z"/></svg></button>
+	</div>
+
+	<div id="bg-panel" aria-label="Backgrounds" inert></div>
+
+	<div class="weather" id="weather">Loading weather...</div>
+
+	<div class="container">
+		<div class="zenless-kicker" aria-hidden="true"><span>START / SCREEN</span><strong>01</strong></div>
+		<div class="time" id="time">--:--</div>
+		<div class="date" id="date">---</div>
+
+		<div class="quote" id="quote"></div>
+
+		<!-- Buttons -->
+		<div class="custom-tabs">
+			<a href="https://chatgpt.com">ChatGpt</a>
+			<a href="https://grok.com">Grok</a>
+			<a href="https://github.com">GitHub</a>
+			<a href="https://reddit.com">Reddit</a>
+			<a href="https://youtube.com">YouTube</a>
+		</div>
+
+
+		<div class="footer"><span class="zenless-foot" aria-hidden="true">シェル・ゼンレス &nbsp; / &nbsp; </span>Kobollt · Firefox</div>
+	</div>
+
+	<dialog id="settings-panel" aria-labelledby="settings-heading">
+		<header class="settings-header"><div><p class="settings-eyebrow">NEW TAB / PERSONALIZE</p><h1 id="settings-heading">Customize</h1></div><button id="settings-close" type="button" class="settings-icon" aria-label="Close settings">✕</button></header>
+		<div class="settings-scroll">
+			<section class="settings-section"><div class="section-heading"><h2>Shortcuts</h2><span id="shortcut-count"></span></div><p class="settings-help">Drag a shortcut or use the arrows to change its position.</p><ol id="shortcut-list"></ol>
+				<form id="shortcut-form"><label for="shortcut-name">Name</label><input id="shortcut-name" required maxlength="40" placeholder="Website"><label for="shortcut-url">URL</label><input id="shortcut-url" required maxlength="2048" placeholder="https://example.com" autocomplete="off" spellcheck="false"><div class="settings-actions"><button id="shortcut-submit" class="settings-primary" type="submit">Add shortcut</button><button id="shortcut-cancel" type="button" hidden>Cancel edit</button><button id="shortcut-reset" type="button">Restore defaults</button></div><p id="shortcut-message" class="settings-message" role="status" aria-live="polite"></p></form>
+			</section>
+			<section class="settings-section"><div class="section-heading"><h2>Appearance</h2></div><div class="style-picks" role="group" aria-label="Layout style"><button type="button" data-style-option="classic" class="style-choice" aria-pressed="false"><span class="style-swatch classic-swatch"></span>Classic</button><button type="button" data-style-option="zenless" class="style-choice" aria-pressed="false"><span class="style-swatch zenless-swatch"></span>Zenless</button></div>
+				<label class="setting-row" for="blur-slider">Card blur <output id="blur-output" for="blur-slider">18 px</output></label><input id="blur-slider" type="range" min="0" max="40" step="1" value="18"><label class="setting-row" for="dim-slider">Background dimming <output id="dim-output" for="dim-slider">0%</output></label><input id="dim-slider" type="range" min="0" max="80" step="5" value="0"><label class="setting-row" for="transparency-slider">Card transparency <output id="transparency-output" for="transparency-slider">Default</output></label><input id="transparency-slider" type="range" min="0" max="100" step="1" value="94"><button id="appearance-reset" type="button">Reset appearance controls</button><label class="setting-row" id="accent-row" for="accent-input">Zenless accent <input id="accent-input" type="color" value="#b8e3cc"></label>
+			</section>
+			<section class="settings-section"><div class="section-heading"><h2>Background</h2></div><p class="settings-help">Built-in wallpapers</p><div id="settings-backgrounds" class="settings-backgrounds"></div><div class="section-heading gallery-heading"><h3>My wallpapers</h3><span id="gallery-count">0 / 16</span></div><div id="settings-gallery" class="settings-backgrounds"></div><div class="setting-row"><label class="file-label" for="custom-background">Import wallpapers</label><input id="custom-background" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple aria-label="Import local wallpaper images"></div><label class="setting-row" for="solid-background">Solid color <input id="solid-background" type="color" value="#0f1220"></label><p class="settings-help">Up to 16 local images. No upload to a server. Images are optimized to fit the gallery.</p><p id="background-message" class="settings-message" role="status" aria-live="polite"></p></section>
+		</div>
+		<footer class="settings-footer"><span id="save-status" role="status" aria-live="polite"></span><button id="settings-done" class="settings-primary" type="button">Done</button></footer>
+	</dialog>
+
+	<script src="main.js"></script>
+	<script src="settings.js"></script>
+</body>
+
+</html>
