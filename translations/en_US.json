@@ -775,5 +775,15 @@
   "After Apply, SDDM follows the desktop wallpaper, including future changes.": "After Apply, SDDM follows the desktop wallpaper, including future changes.",
     "Screen": "Screen",
     "Lock provider": "Lock provider",
-    "Drag to rearrange. Click to remove.": "Drag to rearrange. Click to remove."
+    "Drag to rearrange. Click to remove.": "Drag to rearrange. Click to remove.",
+    "Arrow": "Arrow",
+    "Color": "Color",
+    "Pen": "Pen",
+    "Preview unavailable": "Preview unavailable",
+    "Saved locally": "Saved locally",
+    "Screenshot copied": "Screenshot copied",
+    "Screenshot export failed": "Screenshot export failed",
+    "Text": "Text",
+    "Type text · Enter": "Type text · Enter",
+    "Undo": "Undo"
 }

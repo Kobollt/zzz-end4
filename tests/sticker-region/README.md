@@ -24,3 +24,8 @@ synthetic screenshot evidence. All QML tests run with a private HOME, runtime,
 /tmp, compositor and clipboard; no personal config, app windows, or clipboard
 are used. `run-niri.sh` exercises real pointer/keyboard, full-output selection,
 exact crop comparison, Undo/Redo, text, Ctrl+C, Save and close cleanup.
+
+`run-hyprland.sh` uses a private nested KWin/Hyprland at scale 1.25,
+with `QA_POINTER` and optional `QA_OUTPUT`. It verifies real stationary and
+clicked-window targeting, the exact fractional physical snap crop, no implicit
+clipboard copy, explicit Ctrl+C, and close.

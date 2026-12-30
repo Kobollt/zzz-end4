@@ -844,5 +844,16 @@
   "After Apply, SDDM follows the desktop wallpaper, including future changes.": "После применения SDDM будет использовать обои рабочего стола, включая последующие изменения.",
     "Screen": "Экран",
     "Lock provider": "Экран блокировки",
-    "Drag to rearrange. Click to remove.": "Перетащите для перемещения. Нажмите для удаления."
+    "Drag to rearrange. Click to remove.": "Перетащите для перемещения. Нажмите для удаления.",
+    "Arrow": "Стрелка",
+    "Blur": "Размытие",
+    "Color": "Цвет",
+    "Pen": "Карандаш",
+    "Preview unavailable": "Предпросмотр недоступен",
+    "Saved locally": "Снимок сохранён",
+    "Screenshot copied": "Снимок скопирован",
+    "Screenshot export failed": "Не удалось сохранить снимок",
+    "Text": "Текст",
+    "Type text · Enter": "Введите текст · Enter",
+    "Undo": "Отменить"
 }

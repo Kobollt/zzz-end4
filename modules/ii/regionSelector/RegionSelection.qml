@@ -397,6 +397,9 @@ PanelWindow {
 
         // Controls
         onPressed: (mouse) => {
+            // A stationary pointer may already be over a real window when
+            // the selector opens. Resolve the target again on actual press.
+            root.updateTargetedRegion(mouse.x, mouse.y);
             root.dragStartX = mouse.x;
             root.dragStartY = mouse.y;
             root.draggingX = mouse.x;
