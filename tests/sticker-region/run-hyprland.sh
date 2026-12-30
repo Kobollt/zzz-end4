@@ -12,7 +12,7 @@ if [[ ${ZZZ_STICKER_HYPR_OUTER:-0} != 1 ]];then
  for entry in modules services assets defaults scripts translations panelFamilies Wallpapers;do ln -s "/tmp/qa/project/$entry" "$work/fixture/$entry";done
  for file in "$repo"/*.qml;do [[ ${file##*/} == shell.qml ]]||ln -s "/tmp/qa/project/${file##*/}" "$work/fixture/${file##*/}";done
  cp "$repo/tests/sticker-region/entrypoint.qml" "$work/fixture/shell.qml";cp "$QA_POINTER" "$work/bin/qa-pointer"
- env -i PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 HOME="$work/home" XDG_CONFIG_HOME="$work/config" XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache" XDG_STATE_HOME="$work/state" XDG_RUNTIME_DIR="$work/run" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system-bus" PULSE_SERVER="unix:path=$work/no-pulse" ZZZ_STICKER_HYPR_OUTER=1 QA_WORK="$work" QA_REPO="$repo" QA_HOST_HOME="$HOME" timeout 150s dbus-run-session -- bash "$0"
+ env -i PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 GIO_USE_VFS=local GSETTINGS_BACKEND=memory HOME="$work/home" XDG_CONFIG_HOME="$work/config" XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache" XDG_STATE_HOME="$work/state" XDG_RUNTIME_DIR="$work/run" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system-bus" PULSE_SERVER="unix:path=$work/no-pulse" ZZZ_STICKER_HYPR_OUTER=1 QA_WORK="$work" QA_REPO="$repo" QA_HOST_HOME="$HOME" timeout 150s dbus-run-session -- bash "$0"
  exit
 fi
 work="$QA_WORK";repo="$QA_REPO";[[ "$XDG_RUNTIME_DIR" == /tmp/zh.*/run && -O "$XDG_RUNTIME_DIR" ]];ulimit -c 0

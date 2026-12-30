@@ -52,10 +52,19 @@ KDL
  test -s "$preview" || { cat /tmp/qa/qs.log;exit 1; };test "$(wl-paste --type text/plain)" = sticker-clipboard-sentinel
  sleep .5;grim /tmp/qa/editor.png;cp "$preview" /tmp/qa/selection.png
  # Draw a real pen mark, no implicit clipboard write; then click explicit Copy.
- qa-pointer 180 160 "$W" "$H" drag 280 250
+ qa-pointer 180 160 "$W" "$H" drag 280 250 & draw_pid=$!
+ for n in $(seq 1 30);do kill -0 "$draw_pid" 2>/dev/null||break;grim "/tmp/qa/drawing-$n.png";sleep .06;done;wait "$draw_pid"
  for i in $(seq 1 100);do marked=$(find "$XDG_RUNTIME_DIR/" -path "*/zzz-sticker-*/preview-1.png" -print -quit);[[ -n "$marked" ]]&&break;sleep .1;done
  test -s "$marked";test "$(wl-paste --type text/plain)" = sticker-clipboard-sentinel
  cp "$marked" /tmp/qa/marked.png;sleep .3;grim /tmp/qa/editor-marked.png
+ # During the actual press, pixel badge + actions are absent, while the
+ # original rail stays present. After release both UI groups return.
+ python3 -c "from PIL import Image,ImageChops; import glob,shutil; a,c=[Image.open(\"/tmp/qa/\"+n+\".png\").convert(\"RGB\") for n in [\"editor\",\"editor-marked\"]]; boxes=[(260,73,380,93),(210,370,430,405)]; rail=(528,105,570,265); assert all(ImageChops.difference(a.crop(r),c.crop(r)).getbbox() is None for r in boxes); found=False
+for f in glob.glob(\"/tmp/qa/drawing-*.png\"):
+ b=Image.open(f).convert(\"RGB\");
+ if all(ImageChops.difference(a.crop(r),b.crop(r)).getbbox() and ImageChops.difference(b.crop(r),Image.new(\"RGB\", (r[2]-r[0],r[3]-r[1]),a.getpixel((r[0]-15,r[1]+4)))).getbbox() is None for r in boxes) and ImageChops.difference(a.crop(rail),b.crop(rail)).getbbox() is None:
+  shutil.copyfile(f,\"/tmp/qa/editor-during.png\");found=True;break
+assert found;print(\"QA_STICKER_DRAW_FADE_PASS\")"
  # Actual keyboard Undo and Redo must operate on the document, not on
  # clipboard or screen crop; keep the same selected physical pixels.
  waitPreview(){ local rev=$1;for i in $(seq 1 100);do file=$(find "$XDG_RUNTIME_DIR/" -path "*/zzz-sticker-*/preview-$rev.png" -print -quit);[[ -n "$file" ]]&&break;sleep .1;done;test -s "$file";cp "$file" "/tmp/qa/revision-$rev.png"; }

@@ -855,5 +855,6 @@
     "Screenshot export failed": "Не удалось сохранить снимок",
     "Text": "Текст",
     "Type text · Enter": "Введите текст · Enter",
-    "Undo": "Отменить"
+    "Undo": "Отменить",
+    "Redo": "Повторить"
 }

@@ -40,7 +40,38 @@ FocusScope {
     property string sessionPath: ""
     readonly property string renderer: Directories.scriptPath+"/capture/sticker-export.py"
     readonly property bool exporting: pendingAction.length>0 || (renderProc.running&&jobMode!=="preview")
-    readonly property var layout: Geometry.layout(width,height,{x:region.x,y:region.y,w:region.width,h:region.height}, Math.min(246,width-8),46,46,142,26)
+    // One shared Sticker palette and geometry across the Native and QML editors.
+    readonly property color stickerBg: Qt.rgba(.095,.11,.125,.98)
+    readonly property color stickerEdge: "#667371"
+    readonly property color stickerCream: "#f2f0e8"
+    readonly property color stickerMint: "#a8e8ad"
+    readonly property color stickerHover: "#384740"
+    readonly property color stickerOnMint: "#1a2921"
+    readonly property bool drawing: draft !== null
+    readonly property bool russian: Translation.languageCode === "ru_RU"
+    readonly property var layout: Geometry.layout(width,height,{x:region.x,y:region.y,w:region.width,h:region.height},russian?250:232,40,44,129,24)
+    component StickerIcon: IconToolbarButton {
+        buttonRadius: Math.min(width,height)/2
+        colBackground: "transparent"
+        colBackgroundHover: root.stickerHover
+        colBackgroundToggled: root.stickerMint
+        colBackgroundToggledHover: root.stickerMint
+        colRipple: root.stickerEdge
+        colRippleToggled: root.stickerOnMint
+        colText: toggled?root.stickerOnMint:root.stickerCream
+        rippleEnabled: false
+    }
+    component StickerAction: IconAndTextToolbarButton {
+        buttonRadius: Math.min(width,height)/2
+        colBackground: "transparent"
+        colBackgroundHover: root.stickerHover
+        colBackgroundToggled: root.stickerMint
+        colBackgroundToggledHover: root.stickerMint
+        colRipple: root.stickerEdge
+        colRippleToggled: root.stickerOnMint
+        colText: toggled?root.stickerOnMint:root.stickerCream
+        rippleEnabled: false
+    }
     readonly property var tools: [
         {key:"pen",icon:"edit",label:Translation.tr("Pen")},
         {key:"arrow",icon:"arrow_outward",label:Translation.tr("Arrow")},
@@ -48,7 +79,8 @@ FocusScope {
         {key:"circle",icon:"circle",label:Translation.tr("Circle")},
         {key:"text",icon:"title",label:Translation.tr("Text")},
         {key:"blur",icon:"blur_on",label:Translation.tr("Blur")},
-        {key:"undo",icon:"undo",label:Translation.tr("Undo")}
+        {key:"undo",icon:"undo",label:Translation.tr("Undo")},
+        {key:"redo",icon:"redo",label:Translation.tr("Redo")}
     ]
     focus: true
 
@@ -61,9 +93,9 @@ FocusScope {
     }
     function undo() {if(exporting||closing||!marks.length)return;redoMarks=redoMarks.concat([marks[marks.length-1]]);marks=marks.slice(0,-1);revision++;annotation.requestPaint();runNext()}
     function redo() {if(exporting||closing||!redoMarks.length)return;marks=marks.concat([redoMarks[redoMarks.length-1]]);redoMarks=redoMarks.slice(0,-1);revision++;annotation.requestPaint();runNext()}
-    function setTool(key) {if(key==="undo")undo();else {tool=key;paletteOpen=false;forceActiveFocus()}}
+    function setTool(key) {if(key==="undo")undo();else if(key==="redo")redo();else {tool=key;paletteOpen=false;forceActiveFocus()}}
     function exportAction(mode) {
-        if(exporting||closing||(mode!=="copy"&&mode!=="save"))return
+        if(exporting||closing||drawing||(mode!=="copy"&&mode!=="save"))return
         if(textField.visible)commitText()
         pendingAction=mode;runNext()
     }
@@ -199,31 +231,41 @@ FocusScope {
         }
     }
     Rectangle {
-        id:pixelBadge;objectName:"stickerPixelBadge";z:4;x:root.layout.badge.x;y:root.layout.badge.y;width:root.layout.badge.w;height:root.layout.badge.h;radius:height/2;color:Appearance.m3colors.m3surfaceContainer
-        StyledText {anchors.centerIn:parent;text:`${root.pixelWidth} × ${root.pixelHeight} px`;font.pixelSize:13;color:Appearance.colors.colOnSurface}
+        id:pixelBadge;objectName:"stickerPixelBadge";z:4;x:root.layout.badge.x;y:root.layout.badge.y;width:root.layout.badge.w;height:root.layout.badge.h;radius:height/2;color:root.stickerBg;border.color:root.stickerEdge
+        opacity:root.drawing?0:1;visible:opacity>0&&width>18
+        Behavior on opacity {NumberAnimation{duration:120;easing.type:Easing.OutQuad}}
+        StyledText {anchors.centerIn:parent;text:`${root.pixelWidth} × ${root.pixelHeight} px`;font.pixelSize:12;color:root.stickerCream}
     }
     Rectangle {
-        id:rail;objectName:"stickerRail";z:5;x:root.layout.rail.x;y:root.layout.rail.y;width:root.layout.rail.w;height:root.layout.rail.h;radius:width/2;color:Appearance.m3colors.m3surfaceContainer
-        Column {anchors.centerIn:parent;spacing:0
-            Repeater {model:root.tools;delegate:IconToolbarButton {required property var modelData;width:rail.width-8;height:root.layout.rail.cell;text:modelData.icon;toggled:root.tool===modelData.key;enabled:!root.exporting&&(modelData.key!=="undo"||root.marks.length>0);onClicked:root.setTool(modelData.key);StyledToolTip{text:modelData.label}}}
-            IconToolbarButton {width:rail.width-8;height:root.layout.rail.cell;text:"palette";onClicked:root.paletteOpen=!root.paletteOpen;enabled:!root.exporting
-                Rectangle{anchors.right:parent.right;anchors.bottom:parent.bottom;anchors.margins:4;width:9;height:9;radius:5;color:root.markColor;border.color:Appearance.colors.colOnSurface; border.width:1}
+        id:rail;objectName:"stickerRail";z:5;x:root.layout.rail.x;y:root.layout.rail.y;width:root.layout.rail.w;height:root.layout.rail.h;radius:Math.min(width,height)/2;color:root.stickerBg;border.color:root.stickerEdge
+        Grid {anchors.centerIn:parent;columns:root.layout.rail.horizontal?9:1;spacing:2
+            Repeater {model:root.tools;delegate:StickerIcon {required property var modelData;width:root.layout.rail.horizontal?root.layout.rail.cell-2:rail.width-6;height:root.layout.rail.horizontal?rail.height-6:root.layout.rail.cell-2;text:modelData.icon;toggled:root.tool===modelData.key;enabled:!root.exporting&&(modelData.key!=="undo"||root.marks.length>0)&&(modelData.key!=="redo"||root.redoMarks.length>0);onClicked:root.setTool(modelData.key);StyledToolTip{text:modelData.label}}}
+            StickerIcon {width:root.layout.rail.horizontal?root.layout.rail.cell-2:rail.width-6;height:root.layout.rail.horizontal?rail.height-6:root.layout.rail.cell-2;text:"";onClicked:root.paletteOpen=!root.paletteOpen;enabled:!root.exporting
+                Rectangle{anchors.centerIn:parent;width:Math.min(18,parent.width*.6,parent.height*.6);height:width;radius:width/2;color:root.markColor}
                 StyledToolTip{text:Translation.tr("Color")}
             }
         }
     }
     Rectangle {
-        id:palette;visible:root.paletteOpen;z:7;width:Math.min(204,root.width-8);height:36;radius:18;color:Appearance.m3colors.m3surfaceContainer
+        id:palette;visible:root.paletteOpen;z:7;width:Math.min(204,root.width-8);height:36;radius:18;color:root.stickerBg;border.color:root.stickerEdge
         x:Geometry.clamp(rail.x-width-6,4,root.width-width-4);y:Geometry.clamp(rail.y+rail.height-height,4,root.height-height-4)
-        Row {anchors.centerIn:parent;spacing:5;Repeater {model:["#ffab6a","#f46b7a","#f9df81","#83e3a9","#84baff","#ffffff"];delegate:Rectangle{required property string modelData;width:25;height:25;radius:13;color:modelData;border.color:root.markColor===modelData?Appearance.colors.colOnSurface:"transparent";border.width:2;MouseArea{anchors.fill:parent;cursorShape:Qt.PointingHandCursor;onClicked:{root.markColor=parent.modelData;root.paletteOpen=false;root.forceActiveFocus()}}}}}
+        Row {anchors.centerIn:parent;spacing:5;Repeater {model:["#ffab6a","#f46b7a","#f9df81","#83e3a9","#84baff","#ffffff"];delegate:Rectangle{required property string modelData;width:25;height:25;radius:13;color:modelData;border.color:root.markColor===modelData?root.stickerCream:"transparent";border.width:2;MouseArea{anchors.fill:parent;cursorShape:Qt.PointingHandCursor;onClicked:{root.markColor=parent.modelData;root.paletteOpen=false;root.forceActiveFocus()}}}}}
     }
     Rectangle {
-        id:actions;objectName:"stickerActions";z:6;x:root.layout.actions.x;y:root.layout.actions.y;width:root.layout.actions.w;height:root.layout.actions.h;radius:height/2;color:Appearance.m3colors.m3surfaceContainer
-        Row {anchors.centerIn:parent;spacing:2
-            IconAndTextToolbarButton {objectName:"stickerCopy";width:Math.max(32,(actions.width-44)/2);height:38;iconText:"content_copy";text:width>=82?Translation.tr("Copy"):"";toggled:true;enabled:!root.exporting;onClicked:root.exportAction("copy");StyledToolTip{text:Translation.tr("Copy")+" · Ctrl+C"}}
-            IconAndTextToolbarButton {objectName:"stickerSave";width:Math.max(32,(actions.width-44)/2);height:38;iconText:"save";text:width>=82?Translation.tr("Save"):"";enabled:!root.exporting;onClicked:root.exportAction("save");StyledToolTip{text:Translation.tr("Save")+" · Ctrl+S"}}
-            IconToolbarButton {width:34;height:38;text:"close";onClicked:root.finishClose(false);StyledToolTip{text:Translation.tr("Close")}}
+        id:actions;objectName:"stickerActions";z:6;x:root.layout.actions.x;y:root.layout.actions.y;width:root.layout.actions.w;height:root.layout.actions.h;radius:height/2;color:root.stickerBg;border.color:root.stickerEdge
+        opacity:root.drawing?0:1;visible:opacity>0
+        // The faded row must not intercept annotation gestures, and must
+        // stay non-interactive until its return animation has finished.
+        enabled:!root.drawing&&opacity>=.999
+        Behavior on opacity {NumberAnimation{duration:120;easing.type:Easing.OutQuad}}
+        readonly property real buttonW:width<138?(width-10)/3:(width-36)/2
+        readonly property real copyW:buttonW+(root.russian&&width>=250?9:0)
+        readonly property real saveW:buttonW-(root.russian&&width>=250?9:0)
+        Row {anchors.centerIn:parent;spacing:1
+            StickerAction {objectName:"stickerCopy";width:actions.copyW;height:actions.height-6;iconText:"content_copy";text:width>=(root.russian?116:85)?Translation.tr("Copy"):"";toggled:true;buttonColor:root.exporting?"transparent":root.stickerMint;opacity:root.exporting ? .4 : 1;enabled:!root.exporting;onClicked:root.exportAction("copy");StyledToolTip{text:Translation.tr("Copy")+" · Ctrl+C"}}
+            StickerAction {objectName:"stickerSave";width:actions.saveW;height:actions.height-6;iconText:"save";text:width>=(root.russian?98:85)?Translation.tr("Save"):"";opacity:root.exporting ? .4 : 1;enabled:!root.exporting;onClicked:root.exportAction("save");StyledToolTip{text:Translation.tr("Save")+" · Ctrl+S"}}
+            StickerIcon {width:actions.width<138?actions.buttonW:27;height:actions.height-6;text:"close";opacity:1;onClicked:root.finishClose(false);StyledToolTip{text:Translation.tr("Close")}}
         }
     }
-    Rectangle {z:9;visible:root.status.length>0;radius:12;width:Math.min(root.width-8,statusText.implicitWidth+20);height:27;x:Geometry.clamp(actions.x+actions.width/2-width/2,4,root.width-width-4);y:Geometry.clamp(actions.y-height-5,4,root.height-height-4);color:Appearance.m3colors.m3surfaceContainer;StyledText{id:statusText;anchors.centerIn:parent;text:root.status;color:Appearance.colors.colOnSurface;font.pixelSize:12}}
+    Rectangle {z:9;visible:root.status.length>0;radius:12;width:Math.min(root.width-8,statusText.implicitWidth+20);height:27;x:Geometry.clamp(actions.x+actions.width/2-width/2,4,root.width-width-4);y:Geometry.clamp(actions.y-height-5,4,root.height-height-4);color:root.stickerBg;border.color:root.stickerEdge;StyledText{id:statusText;anchors.centerIn:parent;text:root.status;color:root.stickerMint;font.pixelSize:12}}
 }

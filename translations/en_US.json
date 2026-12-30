@@ -785,5 +785,6 @@
     "Screenshot export failed": "Screenshot export failed",
     "Text": "Text",
     "Type text · Enter": "Type text · Enter",
-    "Undo": "Undo"
+    "Undo": "Undo",
+    "Redo": "Redo"
 }
