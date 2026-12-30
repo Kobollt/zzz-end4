@@ -29,27 +29,33 @@ ShellRoot {
                     Config.options.dock.enable=true
                     GlobalStates.barOpen=true
                     Config.options.background.wallpaperPath=Quickshell.env("HOME")+"/Pictures/Wallpapers/fixture-00.png"
+                    next()
+                }else if(stage===0 && elapsed>1000) {
+                    check(GlobalStates.frameDocks.some(d=>d.visible),"actual baseline dock missing")
                     GlobalStates.wallpaperSelectorOpen=true;next()
-                }else if(stage===0 && walls.contentReady && walls.progress>.99) {
+                }else if(stage===1 && walls.contentReady && walls.progress>.99) {
                     check(GlobalStates.barOverlayCovered(screen),"wallpaper did not cover bar phase")
                     check(GlobalStates.wallpaperOverlayScreen?.name===screen.name,"wallpaper screen registration")
                     console.log("QA_WALLPAPER_COLD_MS",elapsed,"raster",screen.width,screen.height)
                     next()
-                }else if(stage===1 && elapsed>1200) {
+                }else if(stage===2 && elapsed>1200) {
                     check(Wallpapers.folderModel.count>=10,"default folder not populated")
+                    check(!GlobalStates.frameDocks.some(d=>d.visible),"dock not suppressed while wallpaper covers frame")
                     GlobalStates.wallpaperSelectorOpen=false
                     check(GlobalStates.wallpaperPresented,"dock unmounted before wallpaper exit")
                     next()
-                }else if(stage===2 && !walls.presented && elapsed>450) {
+                }else if(stage===3 && !walls.presented && elapsed>1000) {
                     check(!GlobalStates.wallpaperPresented&&!GlobalStates.barOverlayMounted(screen),"wallpaper close retained frame")
+                    check(GlobalStates.frameDocks.some(d=>d.visible),"actual dock/contour failed to restore")
                     GlobalStates.launchpadStorage=false;GlobalStates.launchpadScreen=screen;GlobalStates.launchpadOpen=true;next()
-                }else if(stage===3 && elapsed>2000) {
+                }else if(stage===4 && elapsed>2000) {
                     check(GlobalStates.barOverlayCovered(screen),"More did not cover frame")
                     GlobalStates.launchpadOpen=false;GlobalStates.launchpadScreen=null
                     check(GlobalStates.launchpadPresented,"More restored dock early")
                     next()
-                }else if(stage===4 && elapsed>800) {
+                }else if(stage===5 && elapsed>1000) {
                     check(!GlobalStates.launchpadPresented&&!GlobalStates.barOverlayMounted(screen),"More close retained frame")
+                    check(GlobalStates.frameDocks.some(d=>d.visible),"actual dock/contour failed after More")
                     console.log("QA_PASS_MENU_OVERLAYS",WM.compositor,screen.name);Qt.quit()
                 }
             }catch(e){console.log("QA_FAIL_MENU",stage,e.message);Qt.quit()}
