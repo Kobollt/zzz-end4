@@ -144,21 +144,37 @@ ContentPage {
                             ]
 
                             delegate: Rectangle {
+                                id: paletteCell
+                                required property int index
                                 required property var modelData
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 69
-                                radius: 15; topRightRadius: 5; bottomLeftRadius: 5
+                                radius: 16
                                 property bool isSelected: Config.options.appearance.palette.type === modelData.value
                                 property bool hovered: hoverArea.containsMouse
-                                color: isSelected ? ZzzStyle.accent : hovered ? "#3d3d42" : "#242427"
-                                border.width: 1; border.color: isSelected ? "transparent" : "#39393d"
+                                color: isSelected ? ZzzStyle.menuSelection : hovered ? ZzzStyle.menuHover : ZzzStyle.menuCard
+                                border.width: isSelected ? 2 : 1; border.color: isSelected ? ZzzStyle.accent : ZzzStyle.menuEdge
 
-                                MaterialSymbol {
-                                    anchors.top: parent.top; anchors.topMargin: 10
+                                // Small illustrative palette samples. Selection stays bound to
+                                // the existing scheme, independently of the wallpaper accent.
+                                Row {
                                     anchors.horizontalCenter: parent.horizontalCenter
-                                    text: modelData.icon
-                                    iconSize: Appearance.font.pixelSize.larger
-                                    color: parent.isSelected ? ZzzStyle.ink : ZzzStyle.paper
+                                    y: 12
+                                    spacing: -3
+                                    Repeater {
+                                        model: [
+                                            [ZzzStyle.accent, Qt.lighter(ZzzStyle.accent, 1.26), "#dededa"],
+                                            ["#87ad79", "#b1c88c", "#e9ced0"],
+                                            ["#a696ff", "#ffa2b0", "#ffd792"],
+                                            ["#60af68", "#9fda64", "#f5e883"],
+                                            ["#fa8a69", "#eec855", "#91d269"],
+                                            ["#707078", "#aaabb1", "#f2f2f4"],
+                                            ["#979e90", "#b3baa7", "#d5d9c9"],
+                                            ["#ff8585", "#ffd464", "#7ade69", "#7abafe", "#c699ff"],
+                                            ["#82c596", "#86a598", "#b3b0d7"]
+                                        ][paletteCell.index]
+                                        Rectangle { required property var modelData; width: 15; height: 15; radius: 8; color: modelData }
+                                    }
                                 }
 
                                 StyledText {
@@ -170,7 +186,7 @@ ContentPage {
                                     text: modelData.displayName
                                     font.pixelSize: 14
                                     font.weight: Font.Black
-                                    color: parent.isSelected ? ZzzStyle.ink : ZzzStyle.paper
+                                    color: parent.isSelected ? ZzzStyle.accent : ZzzStyle.paper
                                 }
 
                                 MouseArea {
@@ -189,21 +205,25 @@ ContentPage {
                 }
             }
 
-            ConfigRow {
-                ConfigSwitch {
-                    optionsStyle: true
-                    buttonIcon: "motion_mode"
-                    text: Translation.tr("Transparency")
-                    checked: Config.options.appearance.transparency.enable
-                    onCheckedChanged: { Config.options.appearance.transparency.enable = checked; }
-                }
-                ConfigSwitch {
-                    optionsStyle: true
-                    buttonIcon: "autofps_select"
-                    enabled: Config.options.appearance.transparency.enable
-                    text: Translation.tr("Automatic")
-                    checked: Config.options.appearance.transparency.automatic
-                    onCheckedChanged: { Config.options.appearance.transparency.automatic = checked; }
+            GroupedList {
+                optionsStyle: true
+                ConfigRow {
+                    uniform: true
+                    ConfigSwitch {
+                        optionsStyle: true
+                        buttonIcon: "motion_mode"
+                        text: Translation.tr("Transparency")
+                        checked: Config.options.appearance.transparency.enable
+                        onCheckedChanged: { Config.options.appearance.transparency.enable = checked; }
+                    }
+                    ConfigSwitch {
+                        optionsStyle: true
+                        buttonIcon: "autofps_select"
+                        enabled: Config.options.appearance.transparency.enable
+                        text: Translation.tr("Automatic")
+                        checked: Config.options.appearance.transparency.automatic
+                        onCheckedChanged: { Config.options.appearance.transparency.automatic = checked; }
+                    }
                 }
             }
         }
@@ -223,8 +243,9 @@ ContentPage {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: barPosCol.implicitHeight + 24
-                    radius: Appearance.rounding.normal
-                    color: "#232326"
+                    Layout.fillHeight: true
+                    radius: ZzzStyle.menuRadius
+                    color: ZzzStyle.menuCard
                     border.width: 1
                     border.color: "transparent"
 
@@ -251,8 +272,10 @@ ContentPage {
                         ConfigSelectionArray {
                             optionsStyle: true
                             id: barPosArray
-                            Layout.fillWidth: false
-                            Layout.alignment: Qt.AlignRight
+                            Layout.fillWidth: true
+                            compactLabels: true
+                            Layout.leftMargin: 0
+                            Layout.rightMargin: 0
                             currentValue: (Config.options.bar.bottom ? 1 : 0) | (Config.options.bar.vertical ? 2 : 0)
                             onSelected: newValue => {
                                 Config.options.bar.bottom = (newValue & 1) !== 0;
@@ -271,8 +294,9 @@ ContentPage {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: barStyleCol.implicitHeight + 24
-                    radius: Appearance.rounding.normal
-                    color: "#232326"
+                    Layout.fillHeight: true
+                    radius: ZzzStyle.menuRadius
+                    color: ZzzStyle.menuCard
                     border.width: 1
                     border.color: "transparent"
 
@@ -299,8 +323,10 @@ ContentPage {
                         ConfigSelectionArray {
                             optionsStyle: true
                             id: barStyleArray
-                            Layout.fillWidth: false
-                            Layout.alignment: Qt.AlignRight
+                            Layout.fillWidth: true
+                            compactLabels: true
+                            Layout.leftMargin: 0
+                            Layout.rightMargin: 0
                             // Constrain the natural button row to the card; Flow wraps
                             // the remaining choices onto the next line when needed.
                             Layout.minimumWidth: 0
@@ -321,9 +347,10 @@ ContentPage {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: screenRoundCol.implicitHeight + 24
-                    radius: Appearance.rounding.normal
-                    color: "#232326"
+                    Layout.preferredHeight: groupStyleCol.implicitHeight + 24
+                    Layout.fillHeight: true
+                    radius: ZzzStyle.menuRadius
+                    color: ZzzStyle.menuCard
                     ColumnLayout {
                         id: groupStyleCol
                         anchors { fill: parent; margins: 12 }
@@ -347,8 +374,10 @@ ContentPage {
                         ConfigSelectionArray {
                             optionsStyle: true
                             id: groupStyleArray
-                            Layout.fillWidth: false
-                            Layout.alignment: Qt.AlignRight
+                            Layout.fillWidth: true
+                            compactLabels: true
+                            Layout.leftMargin: 0
+                            Layout.rightMargin: 0
                             currentValue: Config.options.bar.borderless
                             onSelected: newValue => { Config.options.bar.borderless = newValue; }
                             options: [
@@ -363,9 +392,10 @@ ContentPage {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: groupStyleCol.implicitHeight + 24
-                    radius: Appearance.rounding.normal
-                    color: "#232326"
+                    Layout.preferredHeight: screenRoundCol.implicitHeight + 24
+                    Layout.fillHeight: true
+                    radius: ZzzStyle.menuRadius
+                    color: ZzzStyle.menuCard
 
                     ColumnLayout {
                         id: screenRoundCol
@@ -390,8 +420,10 @@ ContentPage {
                         ConfigSelectionArray {
                             optionsStyle: true
                             id: screenRoundArray
-                            Layout.fillWidth: false
-                            Layout.alignment: Qt.AlignRight
+                            Layout.fillWidth: true
+                            compactLabels: true
+                            Layout.leftMargin: 0
+                            Layout.rightMargin: 0
                             currentValue: Config.options.appearance.fakeScreenRounding
                             onSelected: newValue => { Config.options.appearance.fakeScreenRounding = newValue; }
                             options: [

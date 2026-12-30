@@ -273,66 +273,10 @@ Scope {
                             }
                         }
 
-                        Canvas {
-                            id: backButtonShape
+                        MenuBackSurface {
                             anchors.fill: parent
-                            antialiasing: true
-
-                            onPaint: {
-                                const ctx = getContext("2d")
-                                const w = width
-                                const h = height
-                                const top = 1
-                                const bottom = h - 1
-                                const leftBottom = 18
-                                const oval = h / 2
-
-                                ctx.clearRect(0, 0, w, h)
-
-                                ctx.beginPath()
-                                ctx.moveTo(0, top)
-                                ctx.lineTo(w - oval, top)
-                                ctx.bezierCurveTo(w + 2, top, w + 2, bottom, w - oval, bottom)
-                                ctx.lineTo(leftBottom, bottom)
-                                ctx.lineTo(0, top)
-                                ctx.closePath()
-
-                                const fillAlpha = 0.35 + 0.15 * backBtn.hoverProgress
-                                ctx.fillStyle = "rgba(0, 0, 0, " + fillAlpha + ")"
-                                ctx.fill()
-
-                                ctx.strokeStyle = backBtn.focused ? "#ff3b22" : "#ba2b18"
-                                ctx.lineWidth = backBtn.focused ? 4 : (2 + backBtn.hoverProgress)
-                                ctx.lineJoin = "round"
-                                ctx.lineCap = "round"
-                                ctx.stroke()
-                            }
-
-                            Component.onCompleted: requestPaint()
-                            onWidthChanged: requestPaint()
-                            onHeightChanged: requestPaint()
-                        }
-
-                        Connections {
-                            target: backBtn
-                            function onHoverProgressChanged() { backButtonShape.requestPaint() }
-                            function onActiveFocusChanged() { backButtonShape.requestPaint() }
-                        }
-
-                        Image {
-                            id: backIcon
-                            anchors.centerIn: parent
-                            source: Qt.resolvedUrl("../../../assets/icons/back-button.svg")
-                            width: 32
-                            height: 32
-                            fillMode: Image.PreserveAspectFit
-                            smooth: true
-                            layer.enabled: true
-                            layer.effect: ColorOverlay {
-                                color: backBtn.focused
-                                       ? "#ff3b22"
-                                       : (backBtn.hoverProgress > 0 ? "#e9341e" : "#ba2b18")
-                            }
+                            hot: backBtn.hovered
+                            keyboardFocus: backBtn.focused
                         }
 
                         MouseArea {
@@ -340,8 +284,6 @@ Scope {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onEntered: backButtonShape.requestPaint()
-                            onExited: backButtonShape.requestPaint()
                             onClicked: {
                                 backBtn.forceActiveFocus()
                                 root.close()
@@ -511,13 +453,9 @@ Scope {
                             id: panelBackground
                             anchors.fill: parent
                             radius: 24
-                            gradient: Gradient {
-                                GradientStop { position: 0; color: "#35363c" }
-                                GradientStop { position: 0.60; color: "#292a30" }
-                                GradientStop { position: 1; color: "#202126" }
-                            }
+                            color: ZzzStyle.menuGlass
                             border.width: 1
-                            border.color: ZzzStyle.line
+                            border.color: ZzzStyle.menuEdge
                             clip: true
                             z: 0
                         }
@@ -527,6 +465,7 @@ Scope {
                         // The fullscreen artwork stays separate.
                         RoundedMenuPrint {
                             id: morePanelPrint
+                            opacity: 0.18
                             anchors.fill: panelBackground
                             artworkSource: launchpadWindow.displayedStorage ? "" : Qt.resolvedUrl("../../../assets/images/more-panel-motif.svg")
                             artworkAspect: 960 / 620
@@ -550,30 +489,16 @@ Scope {
                             height: 44
                             spacing: 10
                             z: 5
-                            Text {
-                                text: "MORE"
-                                color: ZzzStyle.paper
-                                font { family: ZzzStyle.display; pixelSize: 38; weight: Font.Black; italic: true }
-                            }
-                            Rectangle {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 102; height: 32; radius: 16
-                                color: ZzzStyle.accent
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "APPS"
-                                    color: ZzzStyle.ink
-                                    font { family: ZzzStyle.display; pixelSize: 18; italic: true; weight: Font.Black }
-                                }
-                            }
+                            MenuHeading { text: "MORE"; height: parent.height }
+                            MenuHeading { text: "APPS"; height: parent.height; font.pixelSize: 23; color: ZzzStyle.accent }
                         }
                         Rectangle {
                             anchors.right: parent.right
                             anchors.rightMargin: 30
                             anchors.verticalCenter: switchTitle.verticalCenter
                             width: 112; height: 34; radius: 17
-                            color: ZzzStyle.ink
-                            border.color: ZzzStyle.line
+                            color: ZzzStyle.menuCard
+                            border.color: ZzzStyle.menuEdge
                             z: 5
                             Text {
                                 anchors.centerIn: parent
@@ -596,19 +521,10 @@ Scope {
                             }
                             height: 42
                             radius: height / 2
-                            color: ZzzStyle.ink
+                            color: ZzzStyle.menuCard
                             border.width: 1
-                            border.color: searchField.activeFocus ? ZzzStyle.accent : ZzzStyle.line
+                            border.color: searchField.activeFocus ? ZzzStyle.accent : ZzzStyle.menuEdge
                             z: 5
-
-                            Rectangle {
-                                anchors.fill: parent
-                                anchors.margins: 1
-                                radius: height / 2
-                                color: "transparent"
-                                border.width: 1
-                                border.color: "#18000000"
-                            }
 
                             // One hint in all focus states. The editable field
                             // and its centered caret paint above this hint.
@@ -695,9 +611,9 @@ Scope {
                             width: 220
                             height: 36
                             radius: height / 2
-                            color: "#FF0A0B0E"
+                            color: ZzzStyle.menuCard
                             border.width: 1
-                            border.color: "#2AFFFFFF"
+                            border.color: ZzzStyle.menuEdge
                             z: 5
 
                             Text {

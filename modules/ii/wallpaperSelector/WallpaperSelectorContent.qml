@@ -329,60 +329,29 @@ MouseArea {
         }
     }
 
-    // Restore the wallpaper selector's own original angular controls.
+    // Keep the full-height Select action independent from menu chrome.
     AbstractButton {
         id: backBtn
         x: 32; y: 28; z: 100; width: 80; height: 44
         text: Translation.tr("Back")
         hoverEnabled: true; focusPolicy: Qt.StrongFocus
         HoverHandler { enabled: backBtn.enabled; cursorShape: Qt.PointingHandCursor }
-        property real hoverProgress: hovered ? 1 : 0
-        Behavior on hoverProgress { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-        background: Canvas {
-            id: backShape
-            onPaint: {
-                const c=getContext("2d"), w=width, h=height, oval=h/2
-                c.clearRect(0,0,w,h); c.beginPath(); c.moveTo(0,1); c.lineTo(w-oval,1)
-                c.bezierCurveTo(w+2,1,w+2,h-1,w-oval,h-1); c.lineTo(18,h-1); c.closePath()
-                c.fillStyle="rgba(0,0,0,"+(.35+.15*backBtn.hoverProgress)+")"; c.fill()
-                c.strokeStyle=backBtn.activeFocus?"#ff3b22":"#ba2b18"; c.lineWidth=backBtn.activeFocus?4:2+backBtn.hoverProgress
-                c.lineJoin="round"; c.lineCap="round"; c.stroke()
-            }
-            Component.onCompleted: requestPaint()
-            onWidthChanged: requestPaint(); onHeightChanged: requestPaint()
-            Connections { target: backBtn; function onHoverProgressChanged(){backShape.requestPaint()} function onActiveFocusChanged(){backShape.requestPaint()} }
+        background: MenuBackSurface {
+            hot: backBtn.hovered || backBtn.down
+            keyboardFocus: backBtn.visualFocus
         }
-        contentItem: Item {
-            Image {
-                anchors.centerIn: parent; width:32; height:32
-                source: Qt.resolvedUrl("../../../assets/icons/back-button.svg")
-                fillMode: Image.PreserveAspectFit
-                layer.enabled: root.glassAvailable
-                layer.effect: ColorOverlay { color: backBtn.activeFocus?"#ff3b22":backBtn.hovered?"#e9341e":"#ba2b18" }
-                visible: root.glassAvailable
-            }
-            MaterialSymbol {
-                anchors.centerIn: parent; visible: !root.glassAvailable
-                text: "undo"; iconSize: 28; color: backBtn.activeFocus?"#ff3b22":backBtn.hovered?"#e9341e":"#ba2b18"
-            }
-        }
+        contentItem: Item {}
         onClicked: { Wallpapers.stopPreview(); GlobalStates.wallpaperSelectorOpen = false }
     }
-    Rectangle {
-        x: backBtn.x + backBtn.width + 6; y: backBtn.y
-        width: 194; height: 44; z: 100; radius: 22
-        color: "#dc0b0b0c"; border.width: 2; border.color: ZzzStyle.line
-        Rectangle {
-            width:44; height:44; radius:22; anchors.left:parent.left; anchors.verticalCenter:parent.verticalCenter
-            color:"#2e000000"; border.width:2; border.color:ZzzStyle.line
-            MaterialSymbol { anchors.centerIn:parent; text:"wallpaper"; iconSize:24; color:"#e2e2e1" }
-        }
-        Text {
-            x:55; width:parent.width-65; anchors.verticalCenter:parent.verticalCenter
-            text:"WALLPAPERS"; color:ZzzStyle.paper
-            font {family:ZzzStyle.display;pixelSize:16;weight:Font.Black;italic:true}
-            minimumPixelSize:12; fontSizeMode:Text.HorizontalFit
-        }
+    MenuHeading {
+        x: backBtn.x + backBtn.width + 18
+        y: backBtn.y
+        width: Math.max(1, Math.min(290, randomBtn.x - x - 12))
+        height: 44
+        z: 100
+        text: "WALLPAPERS"
+        style: Text.Outline
+        styleColor: ZzzStyle.menuGlass
     }
     AbstractButton {
         id: randomBtn
@@ -391,7 +360,7 @@ MouseArea {
         enabled:(gridLoader.item?.modelCount??0)>0; opacity:enabled?1:.4
         HoverHandler { enabled:randomBtn.enabled; cursorShape:Qt.PointingHandCursor }
         ToolTip.visible: hovered; ToolTip.text: text
-        background:Rectangle { radius:22; color:randomBtn.hovered?Qt.lighter(root.panel,1.20):root.panel; border.width:randomBtn.activeFocus?3:2; border.color:randomBtn.activeFocus?root.accent:ZzzStyle.line; Behavior on color { ColorAnimation{duration:120} } }
+        background:Rectangle { radius:22; color:randomBtn.hovered?ZzzStyle.menuHover:ZzzStyle.menuCard; border.width:randomBtn.activeFocus?2:1; border.color:randomBtn.activeFocus?root.accent:ZzzStyle.menuEdge; Behavior on color { ColorAnimation{duration:120} } }
         contentItem:MaterialSymbol { text:"casino"; iconSize:24; color:root.textSecondary; horizontalAlignment:Text.AlignHCenter; verticalAlignment:Text.AlignVCenter }
         onClicked:Wallpapers.randomFromCurrentFolder()
     }
@@ -568,8 +537,8 @@ MouseArea {
         Rectangle {
             id:searchBtn
             width:leftSidebar.btnWidth;height:leftSidebar.btnHeight;x:3*leftSidebar.step;radius:height/2
-            color:filterField.activeFocus?"#a818181e":"#8618181e"
-            border.width:filterField.activeFocus?2:1;border.color:filterField.activeFocus?root.accent:"#9a81818a"
+            color:filterField.activeFocus?ZzzStyle.menuHover:ZzzStyle.menuCard
+            border.width:filterField.activeFocus?2:1;border.color:filterField.activeFocus?root.accent:ZzzStyle.menuEdge
             MaterialSymbol { x:14;anchors.verticalCenter:parent.verticalCenter;text:"search";color:root.textPrimary;iconSize:22 }
             TextField {
                 id: filterField
@@ -615,14 +584,14 @@ MouseArea {
         HoverHandler {enabled:directoryButton.enabled;cursorShape:Qt.PointingHandCursor}
         background:Rectangle {
             radius:height/2
-            color:directoryButton.selected?Qt.rgba(root.accent.r,root.accent.g,root.accent.b,.91):directoryButton.hovered?"#b52f3036":"#8618181e"
+            color:directoryButton.selected?ZzzStyle.menuSelection:directoryButton.hovered?ZzzStyle.menuHover:ZzzStyle.menuCard
             border.width:directoryButton.activeFocus?2:1
-            border.color:directoryButton.activeFocus||directoryButton.selected?root.accent:"#9a81818a"
+            border.color:directoryButton.activeFocus?root.accent:ZzzStyle.menuEdge
             Behavior on color { ColorAnimation{duration:130;easing.type:Easing.OutCubic} }
         }
         contentItem:Item {
-            MaterialSymbol { x:14;anchors.verticalCenter:parent.verticalCenter;text:directoryButton.iconName;iconSize:22;color:directoryButton.selected?root.panel:root.textPrimary }
-            Text { x:44;width:parent.width-55;anchors.verticalCenter:parent.verticalCenter;text:directoryButton.text;color:directoryButton.selected?root.panel:root.textPrimary;elide:Text.ElideRight;font{family:ZzzStyle.body;pixelSize:16;italic:true;weight:Font.Black} }
+            MaterialSymbol { x:14;anchors.verticalCenter:parent.verticalCenter;text:directoryButton.iconName;iconSize:22;color:directoryButton.selected?ZzzStyle.accent:ZzzStyle.paper }
+            Text { x:44;width:parent.width-55;anchors.verticalCenter:parent.verticalCenter;text:directoryButton.text;color:directoryButton.selected?ZzzStyle.accent:ZzzStyle.paper;elide:Text.ElideRight;font{family:ZzzStyle.body;pixelSize:16;italic:true;weight:Font.Black} }
         }
     }
 

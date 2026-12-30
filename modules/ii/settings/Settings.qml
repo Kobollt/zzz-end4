@@ -163,9 +163,9 @@ Scope {
             readonly property bool compactStage: parent.width < 1340
             width: Math.max(1, Math.min(parent.width - 48, compactStage ? 1100 : parent.width - 240, 1180))
             height: Math.max(1, Math.min(parent.height - (compactStage ? 112 : 48), 830))
-            color: ZzzStyle.ink
-            border.width: 3
-            border.color: ZzzStyle.ink
+            color: ZzzStyle.menuGlass
+            border.width: 1
+            border.color: ZzzStyle.menuEdge
             z: 1
             property bool userMoved: false
             anchors.centerIn: userMoved ? undefined : parent

@@ -10,7 +10,7 @@ Item {
     // when the thumb is hidden. Horizontal scrolling cannot move a row under it.
     property real scrollbarClearance: 16
     property real contentPadding: 10
-    property real baseWidth: Math.min(780, Math.max(480, view.width - 2 * contentPadding))
+    property real baseWidth: Math.min(900, Math.max(480, view.width - 2 * contentPadding))
     property bool forceWidth: false
     property real bottomContentPadding: 90
     property alias contentY: view.contentY

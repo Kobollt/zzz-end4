@@ -57,19 +57,17 @@ AbstractButton {
         hovered: root.enabled && (root.hovered || root.down)
         hoverSelect: false
         pressed: root.enabled && root.down
-        color: root.down ? Qt.darker(restingColor, 1.13)
-            : root.hovered ? Qt.lighter(restingColor, 1.32) : restingColor
         focusOutline: root.keyboardFocusOutline
         motionEnabled: root.motionEnabled
-        restingColor: root.selected ? ZzzStyle.accent : root.visualStyle === "profile" ? "#212125" : "#1a1a1d"
+        restingColor: root.visualStyle === "profile" ? ZzzStyle.menuProfile : root.visualStyle === "navigation" ? "transparent" : ZzzStyle.menuCard
         radius: root.visualStyle === "profile" ? 17 : height/2
         border.width: focusOutline ? 2 : 1
-        border.color: focusOutline ? ZzzStyle.paper : root.selected ? "transparent" : "#343438"
+        border.color: focusOutline ? ZzzStyle.paper : root.selected ? Qt.alpha(ZzzStyle.accent, 0.38) : root.visualStyle === "navigation" ? "transparent" : ZzzStyle.menuEdge
     }
     contentItem: Item {
         Item {
             id: leadingSlot
-            readonly property real center: root.compact ? parent.width / 2 : 30
+            readonly property real center: root.compact ? parent.width / 2 : 27
             x: center - width / 2
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(42, parent.width)
@@ -83,11 +81,13 @@ AbstractButton {
                 anchors.centerIn: parent
                 width: Math.min(37, parent.width); height: width; radius: width/2
                 visible: root.visualStyle === "navigation"
-                color: "#09090b"
+                color: root.selected ? ZzzStyle.ink : ZzzStyle.menuCard
             }
             MaterialSymbol {
                 anchors.centerIn: parent
                 visible: root.leadingArt === null
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
                 text: root.iconName
                 iconSize: root.iconPixelSize
                 rotation: root.iconRotation
@@ -103,10 +103,12 @@ AbstractButton {
             Text {
                 id: title
                 width: parent.width
+                height: 24
+                verticalAlignment: Text.AlignVCenter
                 text: root.text
                 color: tile.foreground
                 elide: Text.ElideRight
-                font { family: ZzzStyle.body; pixelSize: root.visualStyle === "profile" ? 17 : root.refined ? 17 : 19; weight: root.visualStyle === "profile" ? Font.Bold : Font.Black; italic: root.visualStyle === "navigation" || !root.refined }
+                font { family: ZzzStyle.body; pixelSize: root.visualStyle === "profile" ? 17 : root.refined ? 17 : 19; weight: root.selected ? Font.Black : Font.DemiBold; italic: root.selected || root.visualStyle === "profile" }
                 minimumPixelSize: 13
                 fontSizeMode: root.subtitle ? Text.FixedSize : Text.HorizontalFit
             }

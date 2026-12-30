@@ -195,13 +195,12 @@ ContentPage {
         id: key
         property string materialIcon
         property string mainText
-        property color colBackground: "#29292d"
+        property color colBackground: ZzzStyle.menuCard
         property bool selected: false
-        // Background choices use the subdued selected treatment of the lock
-        // wallpaper action, not the accent used for tabs and explicit Apply.
+        // Keep background choices distinct from selected navigation tabs.
         property bool shadeSelection: false
-        readonly property color selectedBackground: shadeSelection ? Qt.darker(colBackground, 1.65) : ZzzStyle.accent
-        readonly property color labelColor: selected && !shadeSelection ? ZzzStyle.ink : ZzzStyle.paper
+        readonly property color selectedBackground: shadeSelection ? Qt.darker(colBackground, 1.65) : ZzzStyle.menuSelection
+        readonly property color labelColor: selected && !shadeSelection ? ZzzStyle.accent : ZzzStyle.paper
         Accessible.role: shadeSelection ? Accessible.RadioButton : Accessible.Button
         Accessible.name: mainText
         Accessible.checkable: shadeSelection
@@ -216,7 +215,7 @@ ContentPage {
         background: Rectangle {
             radius: height/2
             color: key.selected ? key.selectedBackground : key.down ? ZzzStyle.controlPressed : key.hovered ? ZzzStyle.controlHover : key.colBackground
-            border.color: key.visualFocus ? ZzzStyle.paper : "#13ffffff"
+            border.color: key.visualFocus ? ZzzStyle.paper : ZzzStyle.menuEdge
             border.width: 1
             Behavior on color { ColorAnimation { duration: 150 } }
         }
@@ -431,8 +430,8 @@ ContentPage {
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: controls.implicitHeight + 20
-            radius: Appearance.rounding.normal
-            color: "#212123"
+            radius: ZzzStyle.menuRadius
+            color: ZzzStyle.menuCard
             ColumnLayout {
                 id: controls
                 anchors.fill: parent
@@ -639,19 +638,22 @@ ContentPage {
                 title: Translation.tr("Security")
                 GroupedList {
                     optionsStyle: true
-                    ConfigSwitch {
-                        optionsStyle: true
-                        buttonIcon: "settings_power"
-                        text: Translation.tr("Require password to power off/restart")
-                        checked: Config.options.lock.security.requirePasswordToPower
-                        onCheckedChanged: { Config.options.lock.security.requirePasswordToPower = checked }
-                    }
-                    ConfigSwitch {
-                        optionsStyle: true
-                        buttonIcon: "key_vertical"
-                        text: Translation.tr("Also unlock keyring")
-                        checked: Config.options.lock.security.unlockKeyring
-                        onCheckedChanged: { Config.options.lock.security.unlockKeyring = checked }
+                    ConfigRow {
+                        uniform: true
+                        ConfigSwitch {
+                            optionsStyle: true
+                            buttonIcon: "settings_power"
+                            text: Translation.tr("Require password to power off/restart")
+                            checked: Config.options.lock.security.requirePasswordToPower
+                            onCheckedChanged: { Config.options.lock.security.requirePasswordToPower = checked }
+                        }
+                        ConfigSwitch {
+                            optionsStyle: true
+                            buttonIcon: "key_vertical"
+                            text: Translation.tr("Also unlock keyring")
+                            checked: Config.options.lock.security.unlockKeyring
+                            onCheckedChanged: { Config.options.lock.security.unlockKeyring = checked }
+                        }
                     }
                 }
             }

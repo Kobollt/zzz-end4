@@ -11,6 +11,7 @@ GroupButton {
     id: root
     bounce: false
     property string buttonIcon
+    property bool centerLabel: false
     property bool leftmost: false
     property bool rightmost: false
 
@@ -49,6 +50,7 @@ GroupButton {
         }
 
         Item {
+            Layout.fillWidth: root.centerLabel
             implicitWidth: root.buttonText?.length > 0 ? textItem.implicitWidth : 0
             implicitHeight: textMetrics.height
             TextMetrics {

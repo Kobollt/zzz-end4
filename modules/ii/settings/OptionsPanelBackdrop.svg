@@ -1,15 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1180" height="780" viewBox="0 0 1180 780">
  <defs>
-  <pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.15" fill="#343437"/></pattern>
-  <pattern id="ink" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 0L6 6" stroke="#1b1b1e" stroke-width="2"/></pattern>
+  <pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1" fill="#ffffff" fill-opacity=".12"/></pattern>
+  <radialGradient id="light"><stop stop-color="#becfc6" stop-opacity=".08"/><stop offset="1" stop-color="#becfc6" stop-opacity="0"/></radialGradient>
  </defs>
- <rect width="1180" height="780" fill="#0c0c0e"/>
- <g transform="rotate(-13 600 390)">
-  <path d="M-100 -120H1450V105H-100ZM-100 128H1400V160H-100ZM-100 480H1300V800H-100Z" fill="url(#ink)"/>
-  <path d="M260 205H690L575 317H316ZM820 204H1310V315H710ZM-100 353H1430V420H-100Z" fill="url(#dots)" opacity=".55"/>
-  <path d="M440 535H733V592L561 718H707V780H405V723L578 596H440ZM752 535H1045V592L873 718H1019V780H717V723L890 596H752ZM1064 535H1357V592L1185 718H1331V780H1029V723L1202 596H1064Z" fill="#1e1e21" opacity=".8"/>
- </g>
- <path d="M0 0H305L284 114V654L246 780H0Z" fill="#121214"/>
- <path d="M0 0H282L224 125H0ZM0 600L254 780H0Z" fill="url(#dots)" opacity=".62"/>
- <path d="M1162 0H1180V280L1162 303Z" fill="#242427"/>
+ <ellipse cx="296" cy="140" rx="520" ry="370" fill="url(#light)"/>
+ <path d="M0 0H224V72H0ZM0 690H224V780H0Z" fill="url(#dots)" opacity=".55"/>
 </svg>

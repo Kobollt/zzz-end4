@@ -30,7 +30,7 @@ ContentPage {
         Layout.rightMargin: 16
 
         radius: 24
-        color: Appearance.colors.colLayer1
+        color: ZzzStyle.menuCard
 
         RowLayout {
             anchors.top: parent.top

@@ -12,12 +12,12 @@ Rectangle {
     property bool focusOutline: false
     property bool motionEnabled: true
     property int animationDuration: 105
-    property color restingColor: ZzzStyle.tile
+    property color restingColor: ZzzStyle.menuCard
     readonly property bool highlighted: selected || (hovered && hoverSelect)
-    readonly property color foreground: highlighted ? ZzzStyle.ink : ZzzStyle.paper
-    readonly property color secondaryForeground: highlighted ? ZzzStyle.ink : ZzzStyle.muted
-    radius: 14
-    color: highlighted ? (pressed ? Qt.darker(ZzzStyle.accent, 1.10) : ZzzStyle.accent) : hovered ? Qt.lighter(restingColor, 1.12) : restingColor
+    readonly property color foreground: highlighted ? ZzzStyle.accent : ZzzStyle.paper
+    readonly property color secondaryForeground: highlighted ? ZzzStyle.paper : ZzzStyle.muted
+    radius: ZzzStyle.menuRadius
+    color: highlighted ? (hovered || pressed ? ZzzStyle.menuHighlight : ZzzStyle.menuSelection) : hovered ? ZzzStyle.menuHover : restingColor
     border.width: focusOutline ? 2 : 0
     border.color: focusOutline ? ZzzStyle.paper : "transparent"
     Behavior on color {

@@ -62,7 +62,7 @@ ContentPage {
                 topRightRadius: Appearance.rounding.verylarge
                 bottomLeftRadius: Appearance.rounding.normal
                 bottomRightRadius: Appearance.rounding.normal
-                color: Appearance.colors.colLayer1
+                color: ZzzStyle.menuCard
                 ColumnLayout {
                     id: niriWrapperCol
                     anchors.fill: parent
@@ -910,8 +910,8 @@ ContentPage {
                     delegate: Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 105
-                        radius: Appearance.rounding.normal
-                        color: Appearance.colors.colLayer1
+                        radius: ZzzStyle.menuRadius
+                        color: ZzzStyle.menuCard
                         border.width: 1
                         border.color: Appearance.colors.colLayer0Border
                         ColumnLayout {

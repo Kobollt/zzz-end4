@@ -5,6 +5,7 @@ import qs.modules.common.widgets
 
 StyledText {
     text: "Subsection"
-    color: Appearance.colors.colSubtext
+    color: ZzzStyle.paper
+    font { family: ZzzStyle.body; pixelSize: 18; italic: true; weight: Font.Black }
     Layout.leftMargin: 2
 }

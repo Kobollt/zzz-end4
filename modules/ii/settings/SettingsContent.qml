@@ -16,7 +16,7 @@ Item {
     id: root
     property real contentPadding: 8
     property real surfaceRadius: 24
-    property real surfaceBorder: 3
+    property real surfaceBorder: 1
     property bool presented: true
     property int currentPage: 0
     property bool showingProfile: false
@@ -223,15 +223,15 @@ Item {
                 Layout.leftMargin: sideColumn.sidePad
                 Layout.rightMargin: sideColumn.sidePad + sideColumn.gutter
                 Layout.preferredHeight: root.wide ? 48 : 34
-                Text {
+                MenuHeading {
                     anchors.left: parent.left
-                    anchors.leftMargin: 4
+                    anchors.leftMargin: 1
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.verticalCenterOffset: 0
                     visible: root.wide
                     text: "OPTIONS"
                     color: ZzzStyle.paper
-                    font { family: ZzzStyle.display; pixelSize: 36; italic: true; weight: Font.Black }
+
                 }
                 MaterialSymbol {
                     anchors.centerIn: parent
@@ -264,7 +264,7 @@ Item {
                             width: profileTile.compact ? 32 : 40
                             height: width
                             radius: profileTile.compact ? 9 : 11
-                            color: "#22242a"
+                            color: ZzzStyle.ink
                         }
                         RoundedMenuPrint {
                             id: avatarImage
@@ -295,7 +295,7 @@ Item {
                 id: navigationRail
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                readonly property real navRowHeight: Math.max(42, Math.min(56,
+                readonly property real navRowHeight: Math.max(42, Math.min(50,
                     (navScroll.height - Math.max(0, root.pages.length - 1) * navColumn.spacing) / Math.max(1, root.pages.length)))
                 ColumnLayout {
                     anchors.fill: parent
@@ -346,7 +346,7 @@ Item {
                         refined: true
                         visualStyle: "utility"
                         showChevron: false
-                        iconPixelSize: 20
+                        iconPixelSize: 22
                         iconName: copied.running ? "check" : "description"
                         text: Translation.tr("Config file")
                         toolTipText: Translation.tr("Open the shell config file\nAlternatively right-click to copy path")
@@ -374,14 +374,23 @@ Item {
             Layout.fillHeight: true
             clip: true
 
+            MenuHeading {
+                x: 22
+                width: Math.max(0, settingsSearch.x - x - 14)
+                height: optionsHeading.height
+                visible: width >= 80
+                text: (root.showingProfile ? Translation.tr("Profile") : (root.pages[root.currentPage]?.name ?? "")).toUpperCase()
+                color: ZzzStyle.accent
+                font.family: /[^\x00-\x7F]/.test(text) ? ZzzStyle.body : ZzzStyle.display
+            }
             SettingsSearch {
                 id: settingsSearch
                 z: 10
                 anchors.right: parent.right
                 anchors.rightMargin: 28
-                y: 6
-                width: Math.min(300, parent.width - 40)
-                height: 36
+                y: (optionsHeading.height - height) / 2
+                width: Math.max(1, Math.min(352, parent.width - 40, Math.max(166, parent.width * 0.45)))
+                height: root.wide ? 42 : 34
                 pages: root.pages.concat([{key: "profile", name: Translation.tr("Profile"), component: Qt.resolvedUrl("pages/Profile.qml")}])
                 onChosen: match => root.showSearchMatch(match)
                 onSearchingChanged: if (!searching) root.clearSearchFilters()
@@ -428,7 +437,7 @@ Item {
             Item {
                 anchors.fill: parent
                 anchors.margins: 12
-                anchors.topMargin: root.searchingSettings ? 90 : 50
+                anchors.topMargin: root.searchingSettings ? 96 : 65
                 clip: true
                 Repeater {
                     id: pagesRepeater

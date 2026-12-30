@@ -19,12 +19,20 @@ TextField {
     placeholderText: Translation.tr("Search settings") + "   Ctrl+F"
     color: ZzzStyle.paper
     placeholderTextColor: "#ababaf"
-    leftPadding: 16
+    leftPadding: 42
+    MaterialSymbol {
+        anchors.left: parent.left
+        anchors.leftMargin: 14
+        anchors.verticalCenter: parent.verticalCenter
+        text: "search"
+        iconSize: 20
+        color: ZzzStyle.muted
+    }
     font.family: ZzzStyle.body
     background: Rectangle {
-        radius: 18
-        color: "#18181b"
-        border.color: field.activeFocus ? ZzzStyle.accent : "#38383c"
+        radius: height / 2
+        color: ZzzStyle.menuCard
+        border.color: field.activeFocus ? ZzzStyle.accent : ZzzStyle.menuEdge
     }
     Shortcut {
         sequence: "Ctrl+F"

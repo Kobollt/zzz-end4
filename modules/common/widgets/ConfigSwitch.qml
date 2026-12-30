@@ -14,7 +14,7 @@ RippleButton {
     buttonRadius: optionsStyle ? 14 : Appearance.rounding.small
 
     Layout.fillWidth: true
-    Layout.bottomMargin: 6 //Visually it works and I don't know why this should be handled by the parent.
+    Layout.bottomMargin: optionsStyle ? 0 : 6
     implicitHeight: contentItem.implicitHeight + 8 
     font.pixelSize: optionsStyle ? 16 : Appearance.font.pixelSize.small
     font.weight: optionsStyle ? Font.Bold : Font.Normal
@@ -28,16 +28,18 @@ RippleButton {
         OptionalMaterialSymbol {
             id: iconWidget
             icon: root.buttonIcon
-            opacity: root.enabled ? 1 : 0.4
+            opacity: root.optionsStyle || root.enabled ? 1 : 0.4
             iconSize: Appearance.font.pixelSize.larger
         }
         StyledText {
             id: labelWidget
             Layout.fillWidth: true
             text: root.text
+            wrapMode: Text.WordWrap
+            Layout.minimumWidth: 0
             font: root.font
             color: root.optionsStyle ? ZzzStyle.paper : Appearance.colors.colOnSecondaryContainer
-            opacity: root.enabled ? 1 : 0.4
+            opacity: root.optionsStyle || root.enabled ? 1 : 0.4
         }
         StyledSwitch {
             id: switchWidget

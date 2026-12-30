@@ -8,6 +8,7 @@ import qs.modules.common.functions
 RowLayout {
     id: root
     property bool optionsStyle: false
+    property bool compactLabels: false
     property string text: ""
     property string icon: ""
     property list<var> options: [
@@ -37,7 +38,7 @@ RowLayout {
         visible: root.text !== ""
         OptionalMaterialSymbol {
             icon: root.icon
-            opacity: root.enabled ? 1 : 0.4
+            opacity: root.optionsStyle || root.enabled ? 1 : 0.4
         }
         StyledText {
             id: labelWidget
@@ -49,7 +50,7 @@ RowLayout {
             font.weight: root.optionsStyle ? Font.Bold : Font.Normal
             font.family: root.optionsStyle ? ZzzStyle.body : Appearance.font.family.main
             font.italic: false
-            opacity: root.enabled ? 1 : 0.4
+            opacity: root.optionsStyle || root.enabled ? 1 : 0.4
         }
     }
 
@@ -71,7 +72,7 @@ RowLayout {
             : Math.min(naturalWidth, Math.max(64, root.width - labelRow.implicitWidth - root.spacing))
         Layout.minimumWidth: Math.min(naturalWidth, 64)
         Layout.alignment: Qt.AlignRight
-        spacing: 2
+        spacing: root.optionsStyle ? 5 : 2
 
         Repeater {
             id: choices
@@ -80,13 +81,15 @@ RowLayout {
             onItemRemoved: buttonsFlow.itemRevision++
             delegate: SelectionGroupButton {
                 id: paletteButton
-                width: Math.min(implicitWidth, buttonsFlow.width)
+                width: root.compactLabels && buttonsFlow.naturalWidth <= buttonsFlow.width
+                    ? implicitWidth + Math.floor((buttonsFlow.width - buttonsFlow.naturalWidth) / Math.max(1, choices.count))
+                    : Math.min(implicitWidth, buttonsFlow.width)
                 // These fixed choices do not bounce. Size changes should
                 // settle layout once, not animate Flow wrapping per frame.
                 enableImplicitWidthAnimation: false
                 enableImplicitHeightAnimation: false
                 horizontalPadding: root.optionsStyle && root.width < 540 ? 7 : 12
-                colBackground: root.optionsStyle ? "#101012" : Appearance.colors.colSecondaryContainer
+                colBackground: root.optionsStyle ? "#393a40" : Appearance.colors.colSecondaryContainer
                 colBackgroundHover: root.optionsStyle ? ZzzStyle.controlHover : Appearance.colors.colSecondaryContainerHover
                 colBackgroundActive: root.optionsStyle ? ZzzStyle.controlPressed : Appearance.colors.colSecondaryContainerActive
                 colBackgroundToggledActive: root.optionsStyle ? Qt.darker(ZzzStyle.accent, 1.10) : Appearance.colors.colPrimaryActive
@@ -101,7 +104,10 @@ RowLayout {
                 readonly property Item nextChoice: { const revision = buttonsFlow.itemRevision; return choices.itemAt(index + 1) }
                 leftmost: !previousChoice || previousChoice.y !== y
                 rightmost: !nextChoice || nextChoice.y !== y
-                buttonIcon: modelData.icon || ""
+                centerLabel: root.compactLabels && !buttonIcon
+                buttonIcon: root.compactLabels && modelData.displayName ? "" : (modelData.icon || "")
+                leftRadius: root.optionsStyle || leftmost || toggled ? height / 2 : Appearance.rounding.unsharpenmore
+                rightRadius: root.optionsStyle || rightmost || toggled ? height / 2 : Appearance.rounding.unsharpenmore
                 buttonText: modelData.displayName
                 toggled: root.currentValue == modelData.value
                 onClicked: {

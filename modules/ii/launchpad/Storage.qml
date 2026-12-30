@@ -247,29 +247,32 @@ Item {
             NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
         }
         radius: 24
-        color: "#ee141416"
-        border.width: 3
-        border.color: ZzzStyle.ink
+        color: ZzzStyle.menuGlass
+        border.width: 1
+        border.color: ZzzStyle.menuEdge
         MouseArea { anchors.fill: parent }
 
-        Text {
-            x: 26; y: 17; width: Math.max(1, parent.width - Math.min(106, parent.width * .35) - 62)
+        MenuHeading {
+            x: 26; y: 16; height: 44; width: Math.max(1, parent.width - Math.min(106, parent.width * .35) - 62)
             text: "STORAGE"
             elide: Text.ElideRight
             color: ZzzStyle.paper
-            font { family: ZzzStyle.display; pixelSize: parent.width >= 380 ? 36 : 28; italic: true; weight: Font.Black }
+            font.pixelSize: parent.width >= 380 ? ZzzStyle.menuTitleSize : 28
         }
         Rectangle {
             anchors.right: parent.right
             anchors.rightMargin: 24
             y: 23
             width: Math.min(106, parent.width * .35); height: 30; radius: 15
-            color: ZzzStyle.accent
-            Text {
+            color: "transparent"
+            MenuHeading {
                 anchors.centerIn: parent
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
                 text: "FILES"
-                color: ZzzStyle.ink
-                font { family: ZzzStyle.display; pixelSize: 16; italic: true; weight: Font.Black }
+                color: ZzzStyle.accent
+                font.pixelSize: 20
+                minimumPixelSize: 11
             }
         }
 
@@ -323,7 +326,7 @@ Item {
                           + " GiB free of " + (row.modelData.total / 1073741824).toFixed(1) + " GiB"
                         : row.modelData.path
                     elide: Text.ElideMiddle
-                    color: row.chosen ? ZzzStyle.ink : ZzzStyle.muted
+                    color: row.secondaryForeground
                     font { family: ZzzStyle.body; pixelSize: 13; weight: Font.DemiBold }
                 }
                 Rectangle {
@@ -334,7 +337,7 @@ Item {
                     Rectangle {
                         width: parent.width * (row.modelData.total ? row.modelData.used / row.modelData.total : 0)
                         height: parent.height; radius: 4
-                        color: row.chosen ? ZzzStyle.ink : ZzzStyle.accent
+                        color: ZzzStyle.accent
                     }
                 }
                 MaterialSymbol {
@@ -373,22 +376,25 @@ Item {
         border.width: pane.border.width
         border.color: pane.border.color
         MouseArea { anchors.fill: parent }
-        Text {
-            x: 26; y: 17; width: Math.max(1, parent.width - Math.min(106, parent.width * .35) - 62)
+        MenuHeading {
+            x: 26; y: 16; height: 44; width: Math.max(1, parent.width - Math.min(106, parent.width * .35) - 62)
             text: "PREVIEW"
             color: ZzzStyle.paper
             elide: Text.ElideRight
-            font { family: ZzzStyle.display; pixelSize: parent.width >= 380 ? 36 : 28; italic: true; weight: Font.Black }
+            font.pixelSize: parent.width >= 380 ? ZzzStyle.menuTitleSize : 28
         }
         Rectangle {
             anchors.right: parent.right; anchors.rightMargin: 24
             y: 23; width: Math.min(106, parent.width * .35); height: 30; radius: 15
-            color: ZzzStyle.accent
-            Text {
+            color: "transparent"
+            MenuHeading {
                 anchors.centerIn: parent
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
                 text: root.previewLoading ? "…" : root.previewError ? "—" : root.previewTruncated ? "40+" : String(root.previewEntries.length) + (root.previewEntries.length === 1 ? " ITEM" : " ITEMS")
-                color: ZzzStyle.ink
-                font { family: ZzzStyle.display; pixelSize: 16; italic: true; weight: Font.Black }
+                color: ZzzStyle.accent
+                font.pixelSize: 20
+                minimumPixelSize: 11
             }
         }
         Text {
@@ -445,19 +451,19 @@ Item {
                 required property int index
                 readonly property bool chosen: ListView.isCurrentItem
                 width: previewList.width; height: 47; radius: 12
-                color: chosen && root.previewFocused ? ZzzStyle.accent : ZzzStyle.tile
+                color: chosen && root.previewFocused ? ZzzStyle.menuSelection : ZzzStyle.menuCard
                 border.width: chosen ? 1 : 0
                 border.color: ZzzStyle.accent
                 MaterialSymbol {
                     x: 14; anchors.verticalCenter: parent.verticalCenter
                     text: root.iconFor(modelData.kind)
-                    iconSize: 22; color: previewRow.chosen && root.previewFocused ? ZzzStyle.ink : modelData.kind === "folder" ? ZzzStyle.accent : ZzzStyle.muted
+                    iconSize: 22; color: previewRow.chosen && root.previewFocused ? ZzzStyle.accent : modelData.kind === "folder" ? ZzzStyle.accent : ZzzStyle.muted
                 }
                 Text {
                     x: 48; anchors.verticalCenter: parent.verticalCenter
                     width: Math.max(1,parent.width-62)
                     text: modelData.name; textFormat: Text.PlainText; elide: Text.ElideRight
-                    color: previewRow.chosen && root.previewFocused ? ZzzStyle.ink : ZzzStyle.paper
+                    color: previewRow.chosen && root.previewFocused ? ZzzStyle.accent : ZzzStyle.paper
                     font { family: ZzzStyle.body; pixelSize: 16; weight: Font.DemiBold }
                 }
                 MouseArea {
@@ -485,7 +491,7 @@ Item {
             width: previewPane.sideDetails ? Math.max(190, Math.min(630, parent.width * .56)) : parent.width - 36
             height: previewPane.sideDetails ? Math.max(1,parent.height-102) : Math.max(80, Math.min(176,(parent.height-102)*.40))
             radius: 12
-            color: ZzzStyle.tile
+            color: ZzzStyle.menuCard
             clip: true
             visible: !root.previewLoading && !root.previewError && !!root.selectedEntry
             readonly property bool textActive: typeof root.thumbnailData.text === "string"

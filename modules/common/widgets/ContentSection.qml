@@ -32,7 +32,7 @@ ColumnLayout {
         }
         StyledText {
             text: root.title
-            font.pixelSize: 21
+            font.pixelSize: 23
             font.family: ZzzStyle.body; font.italic: true; font.weight: Font.Black
             color: ZzzStyle.paper
         }

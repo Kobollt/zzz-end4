@@ -135,7 +135,7 @@ ContentPage {
                         id: allRow
                         Layout.fillWidth: true
                         implicitHeight: allSwitchItem.implicitHeight + 16 + 8
-                        color: Appearance.colors.colLayer1
+                        color: ZzzStyle.menuCard
                         topLeftRadius: Appearance.rounding.normal
                         topRightRadius: Appearance.rounding.normal
                         bottomLeftRadius: Appearance.rounding.unsharpenmore
@@ -170,7 +170,7 @@ ContentPage {
 
                             Layout.fillWidth: true
                             implicitHeight: switchItem.implicitHeight + 16 + 8
-                            color: Appearance.colors.colLayer1
+                            color: ZzzStyle.menuCard
                             topLeftRadius:     Appearance.rounding.unsharpenmore
                             topRightRadius:    Appearance.rounding.unsharpenmore
                             bottomLeftRadius:  isLast ? Appearance.rounding.normal : Appearance.rounding.unsharpenmore

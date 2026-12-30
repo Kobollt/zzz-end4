@@ -127,17 +127,6 @@ Item {
             }
         }
 
-        Rectangle {
-            anchors.fill: parent
-            z: -1
-            radius: 14
-            // The dark menu print is intentionally visible between tiles and
-            // when filtering down to only a few items; the tile faces stay opaque.
-            color: "#0c090a0d"
-            border.width: 1
-            border.color: "#18FFFFFF"
-        }
-
         delegate: Item {
             required property var modelData
             required property int index
@@ -162,14 +151,14 @@ Item {
                     readonly property bool hot: mouseArea.containsMouse || isFocused
                     anchors.fill: parent
                     radius: 14
-                    color: hot ? ZzzStyle.tile : ZzzStyle.panel
+                    color: hot ? ZzzStyle.menuHighlight : ZzzStyle.menuCard
                     clip: true
 
                     // Визуальный фокус = цветная граница как при hover
-                    border.width: hot ? 3 : 2
+                    border.width: hot ? 2 : 1
                     border.color: (mouseArea.containsMouse || isFocused)
                                   ? ZzzStyle.accent
-                                  : ZzzStyle.line
+                                  : ZzzStyle.menuEdge
 
                     Behavior on border.width { NumberAnimation { duration: 80 } }
                     Behavior on border.color { ColorAnimation { duration: 80 } }
@@ -206,7 +195,7 @@ Item {
                         }
                         height: 24
                         radius: 8
-                        color: iconBox.hot ? ZzzStyle.accent : ZzzStyle.ink
+                        color: iconBox.hot ? ZzzStyle.menuHighlight : ZzzStyle.menuProfile
                     }
 
                     Text {
@@ -219,7 +208,7 @@ Item {
                             rightMargin: 6
                         }
                         text: modelData.name || ""
-                        color: iconBox.hot ? ZzzStyle.ink : ZzzStyle.paper
+                        color: iconBox.hot ? ZzzStyle.accent : ZzzStyle.paper
                         font.family: ZzzStyle.body
                         font.pixelSize: 13
                         font.bold: true
