@@ -10,6 +10,7 @@ import Qt.labs.synchronizer
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import "StickerGeometry.js" as StickerGeometry
 
 PanelWindow {
     id: root
@@ -94,6 +95,7 @@ PanelWindow {
     property bool draggedAway: (dragDiffX !== 0 || dragDiffY !== 0)
     property bool dragging: false
     property list<point> points: []
+    property var pathBounds: null
     property var mouseButton: null
     property var imageRegions: []
     readonly property list<var> windowRegions: root.onNiri ? [] : RegionFunctions.filterWindowRegionsByLayers(
@@ -200,6 +202,32 @@ PanelWindow {
     property real regionHeight: Math.abs(draggingY - dragStartY)
     property real regionX: Math.min(dragStartX, draggingX)
     property real regionY: Math.min(dragStartY, draggingY)
+
+    readonly property bool stickerAction: root.action === RegionSelection.SnipAction.Copy || root.action === RegionSelection.SnipAction.Edit
+    readonly property var selectionPreview: {
+        if(!root.screen)return null;
+        let v=null;
+        if(root.dragging&&root.draggedAway){
+            v={x:root.regionX,y:root.regionY,w:root.regionWidth,h:root.regionHeight};
+            if(root.isCircleSelection){
+                // The original lasso export uses the path bounds plus padding.
+                const padding=Config.options.regionSelector.circle.padding+Config.options.regionSelector.circle.strokeWidth/2;
+                const bounds=root.pathBounds??{l:root.draggingX,t:root.draggingY,r:root.draggingX,b:root.draggingY};
+                v={x:bounds.l-padding,y:bounds.t-padding,w:bounds.r-bounds.l+padding*2,h:bounds.b-bounds.t+padding*2};
+            }
+        }else if(root.targetedRegionValid()){
+            const padding=Config.options.regionSelector.targetRegions.selectionPadding;
+            v={x:root.targetedRegionX-padding,y:root.targetedRegionY-padding,w:root.targetedRegionWidth+padding*2,h:root.targetedRegionHeight+padding*2};
+        }
+        return v?StickerGeometry.selectionRect(v,root.screen.width,root.screen.height):null;
+    }
+    readonly property var selectionPhysical: {
+        if(!selectionPreview||width<=0||height<=0)return {w:0,h:0};
+        const source=frozenSource.item?.sourceSize;
+        const sw=source?.width||Math.round(root.width*root.monitorScale),sh=source?.height||Math.round(root.height*root.monitorScale);
+        return StickerGeometry.physicalSize(selectionPreview,root.width,root.height,sw,sh);
+    }
+    readonly property var selectionBadge: selectionPreview?StickerGeometry.dimensionBadge(selectionPreview,width,height):{x:0,y:0,w:0,h:0}
 
     // Screenshot stuff
     TempScreenshotProcess {
@@ -374,6 +402,7 @@ PanelWindow {
     // One immutable grim PNG for both compositors. The selector and editor
     // show exactly the pixels exported later; no second DMA-BUF capture.
     Loader {
+        id:frozenSource
         anchors.fill: parent
         active: root.phase === RegionSelection.Phase.Select
         sourceComponent: Image {
@@ -405,7 +434,7 @@ PanelWindow {
             root.draggingX = mouse.x;
             root.draggingY = mouse.y;
             root.dragging = true;
-            root.dragDiffX = 0; root.dragDiffY = 0; root.points = [];
+            root.dragDiffX = 0; root.dragDiffY = 0; root.points = []; root.pathBounds = null;
             root.mouseButton = mouse.button;
         }
         onReleased: (mouse) => {
@@ -439,6 +468,10 @@ PanelWindow {
             root.dragDiffX = mouse.x - root.dragStartX;
             root.dragDiffY = mouse.y - root.dragStartY;
             root.points.push({ x: mouse.x, y: mouse.y });
+            if(root.isCircleSelection){
+                const b=root.pathBounds??{l:mouse.x,t:mouse.y,r:mouse.x,b:mouse.y};
+                root.pathBounds={l:Math.min(b.l,mouse.x),t:Math.min(b.t,mouse.y),r:Math.max(b.r,mouse.x),b:Math.max(b.b,mouse.y)};
+            }
         }
         
         Loader {
@@ -454,6 +487,7 @@ PanelWindow {
                 mouseY: mouseArea.mouseY
                 color: root.selectionBorderColor
                 overlayColor: root.overlayColor
+                showDimensions: !root.stickerAction
                 breathingBorderOnly: root.phase === RegionSelection.Phase.Post
             }
         }
@@ -467,6 +501,16 @@ PanelWindow {
                 overlayColor: root.overlayColor
                 points: root.points
             }
+        }
+
+        // A live physical-pixel badge during region/window selection. The
+        // subsequent inline editor alone hides this badge while drawing.
+        Rectangle {
+            objectName:"stickerSelectionPixelBadge";z:8
+            visible:root.stickerAction&&root.phase===RegionSelection.Phase.Select&&root.selectionPhysical.w>0&&root.selectionPhysical.h>0
+            x:root.selectionBadge.x;y:root.selectionBadge.y;width:root.selectionBadge.w;height:root.selectionBadge.h
+            radius:height/2;color:Qt.rgba(.095,.11,.125,.98);border.color:"#667371"
+            StyledText {anchors.centerIn:parent;font.pixelSize:12;color:"#f2f0e8";text:`${root.selectionPhysical.w} × ${root.selectionPhysical.h} px`}
         }
 
         // The thing to the bottom-right with an icon

@@ -50,6 +50,8 @@ bwrap --unshare-all --die-with-parent --ro-bind / / --proc /proc --dev /dev --tm
  # Actual WLR window target (not a synthetic guessed snap rectangle).
  read -r x y < <(jq -r ".[]|select(.class==\"region-synthetic\")|\"\((.at[0]+.size[0]/2)|round) \((.at[1]+.size[1]/2)|round)\"" /tmp/qa/clients.json)
  qa-pointer 10 10 "$W" "$H" move;sleep .2;grim /tmp/qa/selector.png
+ qa-pointer "$x" "$y" "$W" "$H" move;sleep .25;grim /tmp/qa/selector-snap.png
+ qa-pointer 10 10 "$W" "$H" move;sleep .1
  qa-pointer "$x" "$y" "$W" "$H" left
  for i in $(seq 1 100);do preview=$(find "$XDG_RUNTIME_DIR/" -path "*/zzz-sticker-*/preview-0.png" -print -quit);[[ -n "$preview" ]]&&break;sleep .15;done
  test -s "$preview"||{ cat /tmp/qa/qs.log;exit 1; };test "$(wl-paste --type text/plain)" = hypr-sticker-sentinel

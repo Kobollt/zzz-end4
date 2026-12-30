@@ -47,7 +47,23 @@ KDL
  test -s "$source";echo "QA_SOURCE $source";cp "$source" /tmp/qa/synthetic-full.png
  for i in $(seq 1 100);do niri msg -j layers|jq -e "any(.[]; .namespace==\"quickshell:regionSelector\")" >/dev/null&&break;sleep .1;done
  sleep 1
- qa-pointer 120 100 "$W" "$H" drag 520 360
+ qa-pointer 120 100 "$W" "$H" drag 520 360 & select_pid=$!
+ for n in $(seq 1 50);do kill -0 "$select_pid" 2>/dev/null||break;grim "/tmp/qa/selecting-$n.png";sleep .025;done;wait "$select_pid"
+ # A real active initial selection must display a dimension badge without
+ # annotation controls. Badge surface is dark against the synthetic magenta.
+ python3 -c "from PIL import Image;import glob,shutil,re,subprocess; sizes=set()
+for f in sorted(glob.glob(\"/tmp/qa/selecting-*.png\")):
+ im=Image.open(f).convert(\"RGB\");dark=[x for x in range(72,390) if 15<max(im.getpixel((x,76)))<50];rail=sum(1 for y in range(108,210) for x in range(530,569) if 15<max(im.getpixel((x,y)))<50)
+ if len(dark)<95 or rail>=100:continue
+ # Real crop geometry and the actual rendered badge are captured in the same frame.
+ bright=im.crop((100,95,540,370)).convert(\"RGB\"); mask=Image.new(\"L\",bright.size);mask.putdata([255 if r>240 and b>240 and g<20 else 0 for r,g,b in bright.getdata()]);bb=mask.getbbox()
+ if not bb:continue
+ size=(bb[2]-bb[0],bb[3]-bb[1]);cx=(min(dark)+max(dark))//2
+ if shutil.which(\"tesseract\"):
+  crop=im.crop((cx-60,73,cx+60,93)).resize((480,80));crop.save(\"/tmp/qa/badge-ocr.png\");label=subprocess.run([\"tesseract\",\"/tmp/qa/badge-ocr.png\",\"stdout\",\"--psm\",\"7\"],capture_output=True,text=True).stdout;m=re.search(r\"(\\d+)\\s*[x×]\\s*(\\d+)\\s*px\",label)
+  if not m or abs(int(m[1])-size[0])>1 or abs(int(m[2])-size[1])>1:continue
+ if size not in sizes:shutil.copyfile(f,\"/tmp/qa/selecting-badge-\"+str(len(sizes)+1)+\".png\");sizes.add(size)
+assert len(sizes)>=2,sizes;print(\"QA_STICKER_SELECT_BADGE_PASS distinct active sizes\",sorted(sizes))"
  for i in $(seq 1 100);do preview=$(find "$XDG_RUNTIME_DIR/" -path "*/zzz-sticker-*/preview-0.png" -print -quit);[[ -n "$preview" ]]&&break;sleep .15;done
  test -s "$preview" || { cat /tmp/qa/qs.log;exit 1; };test "$(wl-paste --type text/plain)" = sticker-clipboard-sentinel
  sleep .5;grim /tmp/qa/editor.png;cp "$preview" /tmp/qa/selection.png

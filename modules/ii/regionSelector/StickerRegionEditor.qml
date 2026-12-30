@@ -51,6 +51,7 @@ FocusScope {
     readonly property bool russian: Translation.languageCode === "ru_RU"
     readonly property var layout: Geometry.layout(width,height,{x:region.x,y:region.y,w:region.width,h:region.height},russian?250:232,40,44,129,24)
     component StickerIcon: IconToolbarButton {
+        id:stickerIcon
         buttonRadius: Math.min(width,height)/2
         colBackground: "transparent"
         colBackgroundHover: root.stickerHover
@@ -59,6 +60,7 @@ FocusScope {
         colRipple: root.stickerEdge
         colRippleToggled: root.stickerOnMint
         colText: toggled?root.stickerOnMint:root.stickerCream
+        contentItem: MaterialSymbol {anchors.centerIn:parent;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;iconSize:Math.max(8,Math.min(22,Math.min(stickerIcon.width,stickerIcon.height)-6));text:stickerIcon.text;color:stickerIcon.colText;animateChange:true}
         rippleEnabled: false
     }
     component StickerAction: IconAndTextToolbarButton {
@@ -239,10 +241,17 @@ FocusScope {
     Rectangle {
         id:rail;objectName:"stickerRail";z:5;x:root.layout.rail.x;y:root.layout.rail.y;width:root.layout.rail.w;height:root.layout.rail.h;radius:Math.min(width,height)/2;color:root.stickerBg;border.color:root.stickerEdge
         Grid {anchors.centerIn:parent;columns:root.layout.rail.horizontal?9:1;spacing:2
-            Repeater {model:root.tools;delegate:StickerIcon {required property var modelData;width:root.layout.rail.horizontal?root.layout.rail.cell-2:rail.width-6;height:root.layout.rail.horizontal?rail.height-6:root.layout.rail.cell-2;text:modelData.icon;toggled:root.tool===modelData.key;enabled:!root.exporting&&(modelData.key!=="undo"||root.marks.length>0)&&(modelData.key!=="redo"||root.redoMarks.length>0);onClicked:root.setTool(modelData.key);StyledToolTip{text:modelData.label}}}
-            StickerIcon {width:root.layout.rail.horizontal?root.layout.rail.cell-2:rail.width-6;height:root.layout.rail.horizontal?rail.height-6:root.layout.rail.cell-2;text:"";onClicked:root.paletteOpen=!root.paletteOpen;enabled:!root.exporting
-                Rectangle{anchors.centerIn:parent;width:Math.min(18,parent.width*.6,parent.height*.6);height:width;radius:width/2;color:root.markColor}
-                StyledToolTip{text:Translation.tr("Color")}
+            Repeater {model:root.tools;delegate:Item {
+                required property var modelData
+                required property int index
+                width:root.layout.rail.horizontal?root.layout.rail.cell-2:rail.width-6;height:root.layout.rail.horizontal?rail.height-6:root.layout.rail.cell-2
+                StickerIcon {anchors.centerIn:parent;width:index===0?Math.min(parent.width,parent.height):parent.width;height:index===0?Math.min(parent.width,parent.height):parent.height;text:modelData.icon;toggled:root.tool===modelData.key;enabled:!root.exporting&&(modelData.key!=="undo"||root.marks.length>0)&&(modelData.key!=="redo"||root.redoMarks.length>0);opacity:1;colText:!enabled?"#777c7c":toggled?root.stickerOnMint:root.stickerCream;onClicked:root.setTool(modelData.key);StyledToolTip{text:modelData.label}}
+            }}
+            Item {width:root.layout.rail.horizontal?root.layout.rail.cell-2:rail.width-6;height:root.layout.rail.horizontal?rail.height-6:root.layout.rail.cell-2
+                StickerIcon {anchors.centerIn:parent;width:Math.min(parent.width,parent.height);height:width;text:"";onClicked:root.paletteOpen=!root.paletteOpen;enabled:!root.exporting
+                    Rectangle{anchors.centerIn:parent;width:Math.min(18,parent.width*.6,parent.height*.6);height:width;radius:width/2;color:root.markColor}
+                    StyledToolTip{text:Translation.tr("Color")}
+                }
             }
         }
     }

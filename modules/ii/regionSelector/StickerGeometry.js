@@ -1,6 +1,19 @@
 .pragma library
 function clamp(value, lo, hi) { return Math.min(Math.max(value,lo),Math.max(lo,hi)); }
 function intersects(a,b) { return a.w>0&&a.h>0&&b.w>0&&b.h>0&&a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y; }
+// Match the actual selector crop clamping and raster renderer rounding.
+function selectionRect(v,w,h) {
+    const x=clamp(v.x,0,w-v.w),y=clamp(v.y,0,h-v.h);
+    return {x:x,y:y,w:clamp(v.w,0,w-x),h:clamp(v.h,0,h-y)};
+}
+function physicalSize(v,w,h,sourceW,sourceH) {
+    const sx=sourceW/w,sy=sourceH/h;
+    return {w:clamp(Math.round((v.x+v.w)*sx),0,sourceW)-clamp(Math.round(v.x*sx),0,sourceW),h:clamp(Math.round((v.y+v.h)*sy),0,sourceH)-clamp(Math.round(v.y*sy),0,sourceH)};
+}
+function dimensionBadge(v,w,h,bw=129,bh=24) {
+    bw=Math.min(bw,w-6);bh=Math.min(bh,h-6);
+    return {x:clamp(v.x+(v.w-bw)/2,3,w-bw-3),y:clamp(v.y>=bh+8?v.y-bh-5:v.y+5,3,h-bh-3),w:bw,h:bh};
+}
 // Match Native region_layout.hpp; all dimensions are logical, never crop pixels.
 function layout(width,height,v,actionWidth,actionHeight,railWidth,badgeWidth,badgeHeight) {
     const gap=8,edge=4;
@@ -14,7 +27,7 @@ function layout(width,height,v,actionWidth,actionHeight,railWidth,badgeWidth,bad
     else if(v.x+v.w+gap+aw<=width-edge)action=screen({x:v.x+v.w+gap,y:v.y+(v.h-ah)/2,w:aw,h:ah});
     else if(v.x-gap-aw>=edge)action=screen({x:v.x-gap-aw,y:v.y+(v.h-ah)/2,w:aw,h:ah});
     else action=screen({x:cx,y:bottom-ah-gap,w:aw,h:ah});
-    let badge=screen({x:v.x+(v.w-badgeWidth)/2,y:v.y>=badgeHeight+8?v.y-badgeHeight-5:v.y+5,w:badgeWidth,h:badgeHeight},3);
+    let badge=dimensionBadge(v,width,height,badgeWidth,badgeHeight);
     if(intersects(badge,action)){const old=badge;badge={x:0,y:0,w:0,h:0};for(let y of [v.y+5,action.y-old.h-5,action.y+action.h+5,height-old.h-edge]){const r=screen({x:old.x,y:y,w:old.w,h:old.h});if(!intersects(r,action)){badge=r;break;}}}
     let item=Math.max(12,Math.min(clamp(Math.floor((v.h-6)/9),21,36),Math.floor((height-2*edge-6)/9)));
     let rh=item*9+6,aligned=v.y+(v.h>=rh?v.h-rh:0),rail=null;

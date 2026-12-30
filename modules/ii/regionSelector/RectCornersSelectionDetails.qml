@@ -15,6 +15,7 @@ Item {
     property bool showAimLines: Config.options.regionSelector.rect.showAimLines
 
     property bool breathingBorderOnly: false
+    property bool showDimensions: true
 
     // Overlay to darken screen
     // Base dark overlay around region
@@ -64,7 +65,7 @@ Item {
 
     StyledText {
         z: 2
-        visible: !root.breathingBorderOnly
+        visible: root.showDimensions && !root.breathingBorderOnly
         anchors {
             top: selectionBorder.bottom
             right: selectionBorder.right
