@@ -9,6 +9,8 @@ import "../../common/functions/OptionsViewport.js" as Viewport
 Item {
     id: root
     required property Item viewport
+    property bool stickyDetail: false
+    property real zoomPart: .5
     readonly property var barOptions: Config.options.bar
     readonly property bool vertical: barOptions.vertical ?? false
     readonly property bool opposite: barOptions.bottom ?? false
@@ -69,7 +71,8 @@ Item {
         Rectangle {
             Layout.alignment: Qt.AlignHCenter
             Layout.fillWidth: true
-            Layout.fillHeight: true
+            Layout.fillHeight: !root.stickyDetail || root.vertical
+            Layout.preferredHeight: root.stickyDetail && !root.vertical ? 28 : -1
             radius: 12
             color: ZzzStyle.menuCard
             Item {
@@ -90,7 +93,7 @@ Item {
                 }
                 // Inspect small tray icons at native size without forwarding clicks.
                 Rectangle {
-                    visible: hover.hovered && !!root.snapshot
+                    visible: hover.hovered && !!root.snapshot && (!root.stickyDetail || root.vertical)
                     color: Appearance.colors.colLayer0
                     clip: true
                     width: root.vertical ? magnified.width : desktop.width
@@ -107,6 +110,30 @@ Item {
                     }
                 }
             }
+        }
+        // A right-side full-width strip alone would make a 2560px bar
+        // unreadably small. Show a true native-size clipped segment as well,
+        // using the same actual panel capture rather than a synthetic render.
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 50
+            visible: root.stickyDetail && !root.vertical && !!root.snapshot
+            radius: 10; color: Appearance.colors.colLayer0; clip: true
+            Image {
+                source: parent.visible ? root.snapshot?.url ?? "" : ""
+                cache: false
+                width: root.bar?.width ?? 0; height: root.bar?.height ?? 0
+                anchors.verticalCenter: parent.verticalCenter
+                x: -Math.max(0,width-parent.width)*root.zoomPart
+            }
+        }
+        ConfigSelectionArray {
+            visible: root.stickyDetail && !root.vertical && !!root.snapshot
+            Layout.fillWidth: true; Layout.leftMargin: 0; Layout.rightMargin: 0
+            optionsStyle: true; compactLabels: true
+            currentValue: root.zoomPart
+            options: [{displayName: Translation.tr("Left"),value: 0},{displayName: Translation.tr("Center"),value: .5},{displayName: Translation.tr("Right"),value: 1}]
+            onSelected: value => root.zoomPart=value
         }
         Text {
             Layout.fillWidth: true

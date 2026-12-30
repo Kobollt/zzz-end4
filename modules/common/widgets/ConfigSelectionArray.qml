@@ -8,8 +8,10 @@ import qs.modules.common.functions
 Item {
     id: root
     readonly property real gap: text ? 10 : 0
-    implicitWidth: (text ? labelRow.implicitWidth : 0) + gap + buttonsFlow.naturalWidth
-    implicitHeight: Math.max(text ? labelRow.implicitHeight : 0, buttonsFlow.implicitHeight)
+    implicitWidth: (text ? labelRow.implicitWidth : 0) + gap + buttonsFlow.requiredWidth
+    readonly property bool stacked: optionsStyle && text !== "" && width < labelNatural.width + (icon !== "" ? 34 : 0) + gap + buttonsFlow.requiredWidth
+    implicitHeight: stacked ? labelRow.implicitHeight + 8 + buttonsFlow.implicitHeight : Math.max(text ? labelRow.implicitHeight : 0, buttonsFlow.implicitHeight)
+    TextMetrics { id: labelNatural; font.family: ZzzStyle.body; font.weight: Font.Bold; font.pixelSize: Appearance.font.pixelSize.normal; text: root.text }
     Layout.minimumWidth: 0
     property bool optionsStyle: false
     property bool compactLabels: false
@@ -37,8 +39,8 @@ Item {
     RowLayout {
         id: labelRow
         spacing: 10
-        anchors.verticalCenter: parent.verticalCenter
-        width: Math.max(0, root.width - root.gap - buttonsFlow.width)
+        y: root.stacked ? 0 : (parent.height-height)/2
+        width: root.stacked ? root.width : Math.max(0, root.width - root.gap - buttonsFlow.width)
         visible: root.text !== ""
         OptionalMaterialSymbol {
             icon: root.icon
@@ -78,10 +80,11 @@ Item {
                 result = Math.max(result, choices.itemAt(i)?.implicitWidth ?? 0)
             return result
         }
+        readonly property real requiredWidth: root.optionsStyle ? widest*choices.count + Math.max(0,choices.count-1)*spacing : naturalWidth
         readonly property int columns: Math.max(1, Math.min(choices.count, Math.floor((width + spacing) / (widest + spacing))))
-        anchors.verticalCenter: parent.verticalCenter
+        y: root.stacked ? labelRow.height + 8 : (parent.height-height)/2
         anchors.right: parent.right
-        width: !root.text ? root.width : Math.min(naturalWidth, Math.max(root.width * 0.58, root.width - labelRow.implicitWidth - root.gap))
+        width: !root.text || root.stacked ? root.width : root.optionsStyle ? Math.min(requiredWidth,root.width) : Math.min(naturalWidth, Math.max(root.width * 0.58, root.width - labelRow.implicitWidth - root.gap))
         spacing: root.optionsStyle ? 5 : 2
 
         Repeater {
@@ -91,11 +94,7 @@ Item {
             onItemRemoved: buttonsFlow.itemRevision++
             delegate: SelectionGroupButton {
                 id: paletteButton
-                width: root.optionsStyle && (buttonsFlow.naturalWidth > buttonsFlow.width || (!root.text && buttonsFlow.columns === choices.count))
-                    ? Math.max(1, Math.floor((buttonsFlow.width + buttonsFlow.spacing) / buttonsFlow.columns - buttonsFlow.spacing))
-                    : root.optionsStyle && !root.text
-                        ? implicitWidth + Math.floor((buttonsFlow.width - buttonsFlow.naturalWidth) / Math.max(1, choices.count))
-                        : Math.min(implicitWidth, buttonsFlow.width)
+                width: root.optionsStyle ? Math.max(1,Math.floor((buttonsFlow.width+buttonsFlow.spacing)/buttonsFlow.columns-buttonsFlow.spacing)) : Math.min(implicitWidth,buttonsFlow.width)
                 // These fixed choices do not bounce. Size changes should
                 // settle layout once, not animate Flow wrapping per frame.
                 enableImplicitWidthAnimation: false

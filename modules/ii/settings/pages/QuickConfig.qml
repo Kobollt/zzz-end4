@@ -15,6 +15,8 @@ ContentPage {
     id: page
     forceWidth: true
     bottomContentPadding: 35
+    stickyPreviewItem: wallpaperPreview
+
 
     function goTo(term) {
         const t = term.toLowerCase().trim()
@@ -83,141 +85,107 @@ ContentPage {
         ContentSection {
             icon: "screenshot_monitor"
             title: Translation.tr("Wallpaper & Colors")
+
+            StickyWallpaperPreview {
+                id: wallpaperPreview
+                parent: page.stickyPreviewContainer
+                anchors { top: parent.top; left: parent.left; right: parent.right }
+                compact: page.stickyCompact
+                accentAction: true
+                text: Translation.tr("Change wallpaper")
+            }
             shape: MaterialShape.Shape.Puffy
             Layout.fillWidth: true
 
-            RowLayout {
+            ColumnLayout {
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.preferredWidth: -1
                 spacing: 9
-                ColumnLayout {
-                    Layout.preferredWidth: Math.max(1, (parent.width - parent.spacing) * 0.45)
-                    Layout.maximumWidth: Layout.preferredWidth
-                    Layout.minimumWidth: 0
+
+                RowLayout {
                     Layout.fillWidth: true
-                    Layout.alignment: Qt.AlignTop
-                    spacing: 8
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 224
-                        radius: ZzzStyle.menuRadius
-                        color: ZzzStyle.tile
-                        clip: true
-                        RoundedWallpaperPreview {
-                            anchors.fill: parent
-                            cornerRadius: parent.radius
-                            borderInset: 0
-                            artworkSource: /\.(mp4|webm|mkv|avi|mov)$/i.test(Config.options.background.wallpaperPath)
-                                ? Config.options.background.thumbnailPath : Config.options.background.wallpaperPath
-                        }
-                    }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 8
-                        WallpaperAction { text: Translation.tr("Change wallpaper"); Layout.fillWidth: true; Layout.minimumWidth: 0 }
-                        RippleButton {
-                            Layout.preferredHeight: 38
-                            Layout.preferredWidth: 38
-                            buttonRadius: height / 2
-                            colBackground: ZzzStyle.controlSurface
-                            colBackgroundHover: ZzzStyle.controlHover
-                            rippleEnabled: false
-                            Accessible.name: Translation.tr("Change accent color")
-                            contentItem: MaterialSymbol { text: "colorize"; iconSize: 20; color: ZzzStyle.accent; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                            onClicked: SettingsExternalHandoff.detached([Directories.wallpaperSwitchScriptPath, "--noswitch", "--color"])
-                            StyledToolTip { text: Translation.tr("Change accent color") }
-                        }
-                    }
+                    Layout.fillHeight: true
+                    spacing: 6
+                    uniformCellSizes: true
+                    SmallLightDarkPreferenceButton { dark: false }
+                    SmallLightDarkPreferenceButton { dark: true }
                 }
-                ColumnLayout {
+                GridLayout {
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    Layout.preferredWidth: 1
-                    spacing: 9
+                    columns: mainLayout.width >= 350 ? 3 : 2
+                    rowSpacing: 6
+                    columnSpacing: 6
 
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        spacing: 6
-                        uniformCellSizes: true
-                        SmallLightDarkPreferenceButton { dark: false }
-                        SmallLightDarkPreferenceButton { dark: true }
-                    }
-                    GridLayout {
-                        Layout.fillWidth: true
-                        columns: 3
-                        rowSpacing: 6
-                        columnSpacing: 6
+                    Repeater {
+                        model: [
+                            { value: "auto",               displayName: Translation.tr("Auto"),        icon: "auto_awesome" },
+                            { value: "scheme-content",     displayName: Translation.tr("Content"),     icon: "image" },
+                            { value: "scheme-expressive",  displayName: Translation.tr("Expressive"),  icon: "palette" },
+                            { value: "scheme-fidelity",    displayName: Translation.tr("Fidelity"),    icon: "equal" },
+                            { value: "scheme-fruit-salad", displayName: Translation.tr("Fruit Salad"), icon: "nutrition" },
+                            { value: "scheme-monochrome",  displayName: Translation.tr("Monochrome"),  icon: "invert_colors" },
+                            { value: "scheme-neutral",     displayName: Translation.tr("Neutral"),     icon: "tonality" },
+                            { value: "scheme-rainbow",     displayName: Translation.tr("Rainbow"),     icon: "gradient" },
+                            { value: "scheme-tonal-spot",  displayName: Translation.tr("Tonal Spot"),  icon: "lens" },
+                        ]
 
-                        Repeater {
-                            model: [
-                                { value: "auto",               displayName: Translation.tr("Auto"),        icon: "auto_awesome" },
-                                { value: "scheme-content",     displayName: Translation.tr("Content"),     icon: "image" },
-                                { value: "scheme-expressive",  displayName: Translation.tr("Expressive"),  icon: "palette" },
-                                { value: "scheme-fidelity",    displayName: Translation.tr("Fidelity"),    icon: "equal" },
-                                { value: "scheme-fruit-salad", displayName: Translation.tr("Fruit Salad"), icon: "nutrition" },
-                                { value: "scheme-monochrome",  displayName: Translation.tr("Monochrome"),  icon: "invert_colors" },
-                                { value: "scheme-neutral",     displayName: Translation.tr("Neutral"),     icon: "tonality" },
-                                { value: "scheme-rainbow",     displayName: Translation.tr("Rainbow"),     icon: "gradient" },
-                                { value: "scheme-tonal-spot",  displayName: Translation.tr("Tonal Spot"),  icon: "lens" },
-                            ]
+                        delegate: Rectangle {
+                            id: paletteCell
+                            required property int index
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 69
+                            radius: 16
+                            property bool isSelected: Config.options.appearance.palette.type === modelData.value
+                            property bool hovered: hoverArea.containsMouse
+                            Behavior on color { ColorAnimation { duration: 130; easing.type: Easing.OutCubic } }
+                            Behavior on border.color { ColorAnimation { duration: 130 } }
+                            color: isSelected ? ZzzStyle.menuSelection : hovered ? ZzzStyle.menuHover : ZzzStyle.menuCard
+                            border.width: isSelected ? 2 : 1; border.color: isSelected ? ZzzStyle.accent : ZzzStyle.menuEdge
 
-                            delegate: Rectangle {
-                                id: paletteCell
-                                required property int index
-                                required property var modelData
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 69
-                                radius: 16
-                                property bool isSelected: Config.options.appearance.palette.type === modelData.value
-                                property bool hovered: hoverArea.containsMouse
-                                Behavior on color { ColorAnimation { duration: 130; easing.type: Easing.OutCubic } }
-                                Behavior on border.color { ColorAnimation { duration: 130 } }
-                                color: isSelected ? ZzzStyle.menuSelection : hovered ? ZzzStyle.menuHover : ZzzStyle.menuCard
-                                border.width: isSelected ? 2 : 1; border.color: isSelected ? ZzzStyle.accent : ZzzStyle.menuEdge
-
-                                // Small illustrative palette samples. Selection stays bound to
-                                // the existing scheme, independently of the wallpaper accent.
-                                Row {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    y: 12
-                                    spacing: -3
-                                    Repeater {
-                                        model: [
-                                            [ZzzStyle.accent, Qt.lighter(ZzzStyle.accent, 1.26), "#dededa"],
-                                            ["#87ad79", "#b1c88c", "#e9ced0"],
-                                            ["#a696ff", "#ffa2b0", "#ffd792"],
-                                            ["#60af68", "#9fda64", "#f5e883"],
-                                            ["#fa8a69", "#eec855", "#91d269"],
-                                            ["#707078", "#aaabb1", "#f2f2f4"],
-                                            ["#979e90", "#b3baa7", "#d5d9c9"],
-                                            ["#ff8585", "#ffd464", "#7ade69", "#7abafe", "#c699ff"],
-                                            ["#82c596", "#86a598", "#b3b0d7"]
-                                        ][paletteCell.index]
-                                        Rectangle { required property var modelData; width: 15; height: 15; radius: 8; color: modelData }
-                                    }
+                            // Small illustrative palette samples. Selection stays bound to
+                            // the existing scheme, independently of the wallpaper accent.
+                            Row {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                y: 12
+                                spacing: -3
+                                Repeater {
+                                    model: [
+                                        [ZzzStyle.accent, Qt.lighter(ZzzStyle.accent, 1.26), "#dededa"],
+                                        ["#87ad79", "#b1c88c", "#e9ced0"],
+                                        ["#a696ff", "#ffa2b0", "#ffd792"],
+                                        ["#60af68", "#9fda64", "#f5e883"],
+                                        ["#fa8a69", "#eec855", "#91d269"],
+                                        ["#707078", "#aaabb1", "#f2f2f4"],
+                                        ["#979e90", "#b3baa7", "#d5d9c9"],
+                                        ["#ff8585", "#ffd464", "#7ade69", "#7abafe", "#c699ff"],
+                                        ["#82c596", "#86a598", "#b3b0d7"]
+                                    ][paletteCell.index]
+                                    Rectangle { required property var modelData; width: 15; height: 15; radius: 8; color: modelData }
                                 }
+                            }
 
-                                StyledText {
-                                    anchors.bottom: parent.bottom
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    anchors.bottomMargin: 9
-                                    width: parent.width - 6; horizontalAlignment: Text.AlignHCenter
-                                    fontSizeMode: Text.HorizontalFit; minimumPixelSize: 10; elide: Text.ElideRight
-                                    text: modelData.displayName
-                                    font.pixelSize: 14
-                                    font.weight: Font.Black
-                                    color: parent.isSelected ? ZzzStyle.accent : ZzzStyle.paper
-                                }
+                            StyledText {
+                                anchors.bottom: parent.bottom
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                anchors.bottomMargin: 9
+                                width: parent.width - 6; horizontalAlignment: Text.AlignHCenter
+                                fontSizeMode: Text.HorizontalFit; minimumPixelSize: 10; elide: Text.ElideRight
+                                text: modelData.displayName
+                                font.pixelSize: 14
+                                font.weight: Font.Black
+                                color: parent.isSelected ? ZzzStyle.accent : ZzzStyle.paper
+                            }
 
-                                MouseArea {
-                                    id: hoverArea
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        Config.options.appearance.palette.type = modelData.value
-                                        Quickshell.execDetached(["bash", "-c", `${Directories.wallpaperSwitchScriptPath} --noswitch`])
-                                    }
+                            MouseArea {
+                                id: hoverArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    Config.options.appearance.palette.type = modelData.value
+                                    Quickshell.execDetached(["bash", "-c", `${Directories.wallpaperSwitchScriptPath} --noswitch`])
                                 }
                             }
                         }
@@ -256,7 +224,7 @@ ContentPage {
 
             GridLayout {
                 Layout.fillWidth: true
-                columns: 2
+                columns: mainLayout.width >= 520 ? 2 : 1
                 rowSpacing: 8
                 columnSpacing: 8
 

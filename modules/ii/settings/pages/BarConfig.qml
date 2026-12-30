@@ -11,6 +11,32 @@ import Quickshell.Hyprland
 ContentPage {
     id: page
     forceWidth: true
+    stickyPreviewItem: barPreviewPane
+    ColumnLayout {
+        id: barPreviewPane
+        parent: page.stickyPreviewContainer
+        anchors { top: parent.top; left: parent.left; right: parent.right }
+        spacing: 8
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: page.stickyCompact ? 110 : Config.options.bar.vertical ? Math.min(390,page.height - 18) : 223
+            radius: ZzzStyle.menuRadius
+            color: ZzzStyle.menuCard
+            BarSettingsPreview {
+                id: preview
+                anchors.fill: parent
+                viewport: page
+                stickyDetail: page.stickySplit
+            }
+        }
+        StyledText {
+            Layout.fillWidth: true
+            visible: !preview.bar && !page.stickyCompact
+            text: Translation.tr("Bar preview is unavailable on the selected screen")
+            wrapMode: Text.Wrap
+            color: ZzzStyle.muted
+        }
+    }
 
     function goTo(term) {
         const t = term.toLowerCase().trim()
@@ -232,41 +258,21 @@ ContentPage {
             shape: MaterialShape.Shape.Cookie6Sided
             title: Translation.tr("Bar layout")
 
-            Rectangle {
-                Layout.fillWidth: true
-                visible: !!preview.bar && GlobalStates.effectiveBarOpen
-                implicitHeight: Config.options.bar.vertical ? 330 : 130
-                radius: 14
-                color: ZzzStyle.panel
-                BarSettingsPreview {
-                    id: preview
-                    anchors.fill: parent
-                    viewport: page
-                }
-            }
-
-            RowLayout {
+            ConfigSelectionArray {
+                optionsStyle: true
                 visible: !Config.options.bar.vertical
                 readonly property bool canMove: Config.options.bar.layouts.middleLayout.some(id => id !== "resources")
-                StyledText {
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    text: parent.canMove ? Translation.tr("Move all center widgets") : Translation.tr("Center is empty")
-                    color: ZzzStyle.paper
-                }
-                ConfigSelectionArray {
-                    optionsStyle: true
-                    enabled: parent.canMove
-                    opacity: enabled ? 1 : 0.62
-                    options: [{ displayName: Translation.tr("Left"), value: 0 },
-                              { displayName: Translation.tr("Right"), value: 1 }]
-                    onSelected: side => {
-                        const groups = Config.options.bar.layouts
-                        const middle = groups.middleLayout.filter(id => id !== "resources")
-                        if (side === 0) groups.leftLayout = groups.leftLayout.slice().concat(middle)
-                        else groups.rightLayout = middle.concat(groups.rightLayout.slice())
-                        groups.middleLayout = []
-                    }
+                enabled: canMove
+                opacity: enabled ? 1 : .72
+                Layout.fillWidth: true
+                text: canMove ? Translation.tr("Move all center widgets") : Translation.tr("Center is empty")
+                options: [{ displayName: Translation.tr("Left"), value: 0 },{ displayName: Translation.tr("Right"), value: 1 }]
+                onSelected: side => {
+                    const groups=Config.options.bar.layouts
+                    const middle=groups.middleLayout.filter(id => id !== "resources")
+                    if(side===0)groups.leftLayout=groups.leftLayout.slice().concat(middle)
+                    else groups.rightLayout=middle.concat(groups.rightLayout.slice())
+                    groups.middleLayout=[]
                 }
             }
 

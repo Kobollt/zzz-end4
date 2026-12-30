@@ -15,6 +15,39 @@ ContentPage {
     id: page
     forceWidth: true
     bottomContentPadding: 22
+    stickyPreviewItem: lockPreviewPane
+    ColumnLayout {
+        id: lockPreviewPane
+        parent: page.stickyPreviewContainer
+        anchors { top: parent.top; left: parent.left; right: parent.right }
+        spacing: 8
+        StyledText {
+            visible: !page.stickyCompact; Layout.fillWidth: true
+            text: page.lockTab ? Translation.tr("Lock Screen") + " · " + Translation.tr("Preview") : "SDDM · " + Translation.tr("Preview")
+            color: ZzzStyle.paper; font.family: ZzzStyle.body; font.weight: Font.Black; font.italic: true; font.pixelSize: 20
+            elide: Text.ElideRight
+        }
+        Item {
+            id: previewSlot
+            Layout.fillWidth: true
+            implicitHeight: frame.implicitHeight
+        }
+        GridLayout {
+            id: loginWallpaperActions
+            visible: !page.stickyCompact && !page.lockTab
+            Layout.fillWidth: true; columns: 1; rowSpacing: 8
+        }
+        GridLayout {
+            id: lockWallpaperActions
+            visible: !page.stickyCompact && page.lockTab
+            Layout.fillWidth: true; columns: 1; rowSpacing: 8
+        }
+        GridLayout {
+            id: loginCommitActions
+            visible: !page.stickyCompact && !page.lockTab
+            Layout.fillWidth: true; columns: 2; columnSpacing: 8; uniformCellWidths: true
+        }
+    }
     readonly property string theme: "/usr/share/sddm/themes/zzz-sddm-theme/"
     readonly property string helper: Quickshell.shellPath("scripts/sddm-options.py")
     property string avatarPath: ""
@@ -199,14 +232,17 @@ ContentPage {
         property bool selected: false
         // Keep background choices distinct from selected navigation tabs.
         property bool shadeSelection: false
-        readonly property color selectedBackground: shadeSelection ? Qt.darker(colBackground, 1.65) : ZzzStyle.menuSelection
-        readonly property color labelColor: selected && !shadeSelection ? ZzzStyle.accent : ZzzStyle.paper
+        property bool primaryAction: false
+        readonly property color selectedBackground: shadeSelection ? Qt.darker(colBackground, 1.65) : primaryAction ? ZzzStyle.accent : ZzzStyle.menuSelection
+        readonly property color labelColor: selected && !shadeSelection ? (primaryAction ? ZzzStyle.ink : ZzzStyle.accent) : ZzzStyle.paper
         Accessible.role: shadeSelection ? Accessible.RadioButton : Accessible.Button
         Accessible.name: mainText
         Accessible.checkable: shadeSelection
         Accessible.checked: shadeSelection && selected
-        implicitHeight: 40
-        implicitWidth: label.implicitWidth + 32
+        Layout.minimumWidth: 0
+        implicitHeight: Math.max(40,contentItem.implicitHeight+12)
+        implicitWidth: label.implicitWidth + 24
+        leftPadding: 12; rightPadding: 12; topPadding: 6; bottomPadding: 6
         hoverEnabled: true
         HoverHandler { enabled: key.enabled; cursorShape: Qt.PointingHandCursor }
         scale: down ? .98 : 1
@@ -219,14 +255,14 @@ ContentPage {
             border.width: 1
             Behavior on color { ColorAnimation { duration: 150 } }
         }
-        contentItem: Row {
+        contentItem: RowLayout {
             id: label
             spacing: 7
-            leftPadding: 8
-            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: key.materialIcon; iconSize: 19; color: caption.color }
+            MaterialSymbol { Layout.alignment: Qt.AlignVCenter; text: key.materialIcon; iconSize: 19; color: caption.color }
             Text {
                 id: caption
-                anchors.verticalCenter: parent.verticalCenter
+                Layout.alignment: Qt.AlignVCenter; Layout.fillWidth: true; Layout.minimumWidth: 0
+                wrapMode: Text.Wrap
                 text: key.mainText
                 color: key.labelColor
                 font { family: ZzzStyle.body; pixelSize: 15; weight: Font.Black; italic: true }
@@ -266,9 +302,11 @@ ContentPage {
                 repeat: true
                 onTriggered: now = new Date()
             }
-            RowLayout {
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: 10
+                columns: body.width >= 520 ? 3 : body.width >= 340 ? 2 : 1
+                rowSpacing: 9; columnSpacing: 9
+                uniformCellWidths: true
                 Repeater {
                     model: [Translation.tr("Week"), Translation.tr("Stickers"), Translation.tr("Time of day")]
                     delegate: RippleButton {
@@ -346,7 +384,8 @@ ContentPage {
         Layout.fillWidth: true
         spacing: 12
         GridLayout {
-            columns: 2
+            id: loginControlsGrid
+            columns: body.width >= 420 ? 2 : 1
             Layout.fillWidth: true
             rowSpacing: 6; columnSpacing: 6
             uniformCellWidths: true
@@ -366,15 +405,19 @@ ContentPage {
             Action {
                 Layout.fillWidth: true
                 objectName: "sddmCustomWallpaper"
+                parent: page.stickyCompact ? loginControlsGrid : loginWallpaperActions
+                Layout.row: page.stickyCompact ? -1 : 0
                 shadeSelection: true
                 materialIcon: "image"
-                mainText: Translation.tr("Wallpaper")
+                mainText: Translation.tr("Change wallpaper")
                 selected: page.useWall && !page.follow
                 onClicked: page.editImage(false)
             }
             Action {
                 Layout.fillWidth: true
                 objectName: "sddmDefaultWallpaper"
+                parent: page.stickyCompact ? loginControlsGrid : loginWallpaperActions
+                Layout.row: page.stickyCompact ? -1 : 1
                 shadeSelection: true
                 materialIcon: "wallpaper"
                 mainText: Translation.tr("Default wallpaper")
@@ -384,8 +427,10 @@ ContentPage {
             }
             Action {
                 objectName: "sddmCurrentWallpaper"
+                parent: page.stickyCompact ? loginControlsGrid : loginWallpaperActions
+                Layout.row: page.stickyCompact ? -1 : 2
                 shadeSelection: true
-                Layout.columnSpan: 2
+                Layout.columnSpan: parent.columns ?? 1
                 Layout.fillWidth: true
                 materialIcon: "sync"
                 mainText: Translation.tr("Current desktop wallpaper")
@@ -484,15 +529,24 @@ ContentPage {
             }
         }
         RowLayout {
+            id: loginButtonsRow
+            visible: page.stickyCompact
             Layout.fillWidth: true
             Item { Layout.fillWidth: true }
             Action {
+                parent: page.stickyCompact ? loginButtonsRow : loginCommitActions
+                Layout.fillWidth: true
+                Layout.column: page.stickyCompact ? -1 : 0
                 materialIcon: "play_arrow"
                 mainText: Translation.tr("Preview")
                 enabled: page.ready && page.greeter && (!page.follow || !!page.desktop) && !page.externalJobActive
                 onClicked: page.run("preview")
             }
             Action {
+                parent: page.stickyCompact ? loginButtonsRow : loginCommitActions
+                Layout.fillWidth: true
+                Layout.column: page.stickyCompact ? -1 : 1
+                primaryAction: true
                 materialIcon: "save"
                 mainText: Translation.tr("Apply")
                 enabled: page.ready && page.greeter && page.terminal && (!page.follow || !!page.desktop) && !page.externalJobActive
@@ -641,15 +695,16 @@ ContentPage {
             }
 
             GridLayout {
-                columns: 2
+                id: lockImageGrid
+                columns: body.width >= 420 ? 2 : 1
                 Layout.fillWidth: true
                 rowSpacing: 6; columnSpacing: 6
                 uniformCellWidths: true
                 uniformCellHeights: true
                 Action { Layout.fillWidth: true; materialIcon: "account_circle"; mainText: Translation.tr("Avatar"); onClicked: page.editImage(true) }
                 Action { Layout.fillWidth: true; materialIcon: "restart_alt"; mainText: Translation.tr("Use login avatar"); onClicked: { Config.options.lock.avatarPath = ""; Config.options.lock.showPhoto = true } }
-                Action { Layout.fillWidth: true; materialIcon: "wallpaper"; mainText: Translation.tr("Wallpaper"); onClicked: { GlobalStates.wallpaperSelectorTarget = "lockWall"; GlobalStates.wallpaperSelectorOpen = true } }
-                Action { Layout.fillWidth: true; materialIcon: "sync"; mainText: Translation.tr("Use desktop wallpaper"); enabled: !!Config.options.background.lockWall; onClicked: Config.options.background.lockWall = "" }
+                Action { parent: page.stickyCompact ? lockImageGrid : lockWallpaperActions; Layout.fillWidth: true; Layout.row: page.stickyCompact ? -1 : 0; materialIcon: "wallpaper"; mainText: Translation.tr("Change wallpaper"); onClicked: { GlobalStates.wallpaperSelectorTarget = "lockWall"; GlobalStates.wallpaperSelectorOpen = true } }
+                Action { parent: page.stickyCompact ? lockImageGrid : lockWallpaperActions; Layout.fillWidth: true; Layout.row: page.stickyCompact ? -1 : 1; materialIcon: "sync"; mainText: Translation.tr("Use desktop wallpaper"); enabled: !!Config.options.background.lockWall; onClicked: Config.options.background.lockWall = "" }
             }
             ContentSubsection {
                 title: Translation.tr("Style: General")
@@ -697,8 +752,12 @@ ContentPage {
         }
         Rectangle {
             id: frame
+            parent: previewSlot
             objectName: "accessPreviewFrame"
-            Layout.fillWidth: true
+            anchors.top: parent.top
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: page.stickyCompact ? Math.min(parent.width, Math.max(100, (page.stickyPreviewHeight-10)*16/9)) : parent.width
+            height: implicitHeight
             radius: 12
             // A slim, opaque bezel encloses the live preview without wrapping
             // its wallpaper blur/animated gear in another RHI layer or mask.
@@ -741,7 +800,7 @@ ContentPage {
                     readonly property real blurRadius: Math.min(42, (page.lockTab ? Config.options.lock.blur.radius : page.loginBlurRadius) * .18)
                     readonly property int blurSamples: Math.max(1, Math.min(200, page.lockTab ? Config.options.lock.blur.size : page.loginBlurSamples))
                     scale: blurEnabled ? blurZoom : 1
-                    layer.enabled: blurEnabled && blurSamples > 1 && (page.lockTab || GraphicsInfo.api !== GraphicsInfo.Software)
+                    layer.enabled: blurEnabled && blurSamples > 1 && GraphicsInfo.api !== GraphicsInfo.Software
                     layer.effect: GaussianBlur { radius: previewWallpaper.blurRadius; samples: Math.max(2, previewWallpaper.blurSamples) }
                 }
                 AccessFace {

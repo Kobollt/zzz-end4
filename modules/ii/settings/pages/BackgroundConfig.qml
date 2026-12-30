@@ -12,6 +12,8 @@ import Quickshell.Hyprland
 ContentPage {
     id: page
     forceWidth: true
+    stickyPreviewItem: wallpaperPreview
+
 
     function goTo(term) {
         const t = term.toLowerCase().trim()
@@ -53,79 +55,15 @@ ContentPage {
         ContentSection {
             icon: "panorama"
             title: Translation.tr("Wallpaper")
-            shape: MaterialShape.Shape.Clover4Leaf
 
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: niriWrapperCol.implicitHeight + 16
-                topLeftRadius: Appearance.rounding.verylarge
-                topRightRadius: Appearance.rounding.verylarge
-                bottomLeftRadius: Appearance.rounding.normal
-                bottomRightRadius: Appearance.rounding.normal
-                color: ZzzStyle.menuCard
-                ColumnLayout {
-                    id: niriWrapperCol
-                    anchors.fill: parent
-                    anchors.margins: 8
-                    spacing: 8
-                    Rectangle {
-                        Layout.fillWidth: true
-                        implicitHeight: 280
-                        radius: Appearance.rounding.large
-                        color: Appearance.colors.colSurfaceContainerHigh
-                        RoundedWallpaperPreview {
-                            anchors.fill: parent
-                            cornerRadius: parent.radius
-                            borderInset: 0
-                            artworkSource: page.displayPathFor(Config.options.background.wallpaperPath)
-                        }
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: 32; height: 32; radius: 16
-                            color: Appearance.colors.colPrimary
-                            MaterialSymbol {
-                                anchors.centerIn: parent
-                                text: "check"
-                                iconSize: Appearance.font.pixelSize.larger
-                                color: Appearance.colors.colOnPrimary
-                                fill: 1
-                            }
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            onClicked: {
-                                GlobalStates.wallpaperSelectorTarget = "wallpaper"
-                                GlobalStates.wallpaperSelectorOpen = true
-                            }
-                        }
-                    }
-                    WallpaperAction { text: Translation.tr("Change wallpaper"); Layout.alignment: Qt.AlignHCenter; Layout.maximumWidth: niriWrapperCol.width }
-                    Rectangle {
-                        Layout.fillWidth: true
-                        implicitHeight: 24
-                        radius: Appearance.rounding.normal
-                        color: "transparent"
-                        RowLayout {
-                            anchors.centerIn: parent
-                            spacing: 8
-                            MaterialSymbol {
-                                text: "image"
-                                iconSize: Appearance.font.pixelSize.larger
-                                color: Appearance.colors.colPrimary
-                            }
-                            StyledText {
-                                text: Config.options.background.wallpaperPath.split("/").pop()
-                                font.pixelSize: Appearance.font.pixelSize.normal
-                                font.weight: Font.Medium
-                                color: Appearance.colors.colOnLayer1
-                                elide: Text.ElideMiddle
-                            }
-                        }
-                    }
-                }
+            StickyWallpaperPreview {
+                id: wallpaperPreview
+                parent: page.stickyPreviewContainer
+                anchors { top: parent.top; left: parent.left; right: parent.right }
+                compact: page.stickyCompact
+                text: Translation.tr("Change wallpaper")
             }
+            shape: MaterialShape.Shape.Clover4Leaf
 
             GroupedList {
                 optionsStyle: true
@@ -857,7 +795,7 @@ ContentPage {
 
             GridLayout {
                 Layout.fillWidth: true
-                columns: 3
+                columns: mainLayout.width >= 520 ? 3 : 2
                 rowSpacing: 8
                 columnSpacing: 8
                 Repeater {

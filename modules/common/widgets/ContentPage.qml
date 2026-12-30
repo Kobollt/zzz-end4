@@ -10,7 +10,17 @@ Item {
     // when the thumb is hidden. Horizontal scrolling cannot move a row under it.
     property real scrollbarClearance: 16
     property real contentPadding: 10
-    property real baseWidth: Math.min(900, Math.max(480, view.width - 2 * contentPadding))
+    // Optional real contextual preview outside the scrolling settings lane.
+    // Small logical viewports retain a bounded sticky footer instead of
+    // forcing horizontally clipped cards or hiding the preview entirely.
+    property Item stickyPreviewItem: null
+    readonly property alias stickyPreviewContainer: previewPane
+    readonly property bool stickySplit: !!stickyPreviewItem && width >= 535
+    readonly property bool stickyCompact: !!stickyPreviewItem && !stickySplit
+    readonly property real stickyPreviewWidth: stickySplit ? Math.min(364, Math.max(180, width * .36)) : width
+    readonly property real stickyPreviewHeight: stickyCompact ? Math.min(170, height * .32) : height
+    readonly property real settingsLaneWidth: view.width
+    property real baseWidth: Math.min(900, Math.max(stickyPreviewItem ? 0 : 480, view.width - 2 * contentPadding))
     property bool forceWidth: false
     property real bottomContentPadding: 90
     property alias contentY: view.contentY
@@ -95,6 +105,15 @@ Item {
             }
             return null
         }
+        // The sticky pane is outside the scroll viewport but remains a real
+        // searchable control target, e.g. Change wallpaper.
+        const stickyTarget = stickyPreviewItem ? stickyPreviewItem.children.map(child => find(child)).find(Boolean) || find(stickyPreviewItem) : null
+        if (stickyTarget) {
+            const rect = stickyTarget.mapToItem(previewPane, 0, 0, stickyTarget.width, stickyTarget.height)
+            previewMark.x = rect.x; previewMark.y = rect.y
+            previewMark.width = rect.width; previewMark.height = Math.min(56, rect.height)
+            previewFade.restart(); return true
+        }
         const group = section ? find(contentColumn, true) : null
         const target = group ? find(group) || group : find(contentColumn)
         if (!target) return false
@@ -111,21 +130,24 @@ Item {
 
     StyledFlickable {
         id: view
-        anchors { top: parent.top; bottom: parent.bottom; left: parent.left; right: parent.right; rightMargin: root.scrollbarClearance }
+        anchors { top: parent.top; bottom: parent.bottom; left: parent.left; right: parent.right
+            rightMargin: root.scrollbarClearance + (root.stickySplit ? root.stickyPreviewWidth + 10 : 0)
+            bottomMargin: root.stickyCompact ? root.stickyPreviewHeight + 10 : 0
+        }
         clip: true
         // The entire page used to revisit every section/row for every
         // touchpad sample, even if none was approaching the viewport.
         readonly property real optionsCullBandSize: 64
         readonly property real optionsCullBand: Math.floor(contentY / optionsCullBandSize) * optionsCullBandSize
         contentHeight: contentColumn.implicitHeight + root.bottomContentPadding
-        contentWidth: Math.max(width, contentColumn.width + 2 * root.contentPadding, contentColumn.implicitWidth + 2 * root.contentPadding)
+        contentWidth: root.stickyPreviewItem && root.forceWidth ? width : Math.max(width, contentColumn.width + 2 * root.contentPadding, contentColumn.implicitWidth + 2 * root.contentPadding)
         flickableDirection: Flickable.AutoFlickIfNeeded
         ScrollBar.horizontal: StyledScrollBar { policy: ScrollBar.AsNeeded }
         ScrollBar.vertical: StyledScrollBar {
             id: thumb
             parent: root
             x: view.width; y: 0
-            width: root.scrollbarClearance; height: root.height
+            width: root.scrollbarClearance; height: view.height
             z: 2
             leftPadding: 6; rightPadding: 6
             policy: ScrollBar.AsNeeded
@@ -150,6 +172,22 @@ Item {
                 leftMargin: Math.max(root.contentPadding, (view.width - contentColumn.width) / 2)
             }
             spacing: 30
+        }
+    }
+    Item {
+        id: previewPane
+        parent: root
+        objectName: "settingsStickyPreview"
+        visible: !!root.stickyPreviewItem
+        x: root.stickySplit ? root.width - width : 0
+        y: root.stickyCompact ? root.height - height : 0
+        width: root.stickyPreviewWidth
+        height: root.stickyPreviewHeight
+        clip: root.stickyCompact
+        Rectangle {
+            id: previewMark
+            z: 20; opacity: 0; color: ZzzStyle.accent; radius: 10
+            NumberAnimation { id: previewFade; target: previewMark; property: "opacity"; from: .24; to: 0; duration: 1100 }
         }
     }
     // Paint only over edges where content continues beyond the viewport.

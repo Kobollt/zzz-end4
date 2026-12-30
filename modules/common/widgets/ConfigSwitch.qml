@@ -15,6 +15,7 @@ RippleButton {
     buttonRadius: optionsStyle ? 14 : Appearance.rounding.small
 
     Layout.fillWidth: true
+    Layout.minimumWidth: 0
     Layout.bottomMargin: optionsStyle ? 0 : 6
     implicitHeight: contentItem.implicitHeight + 8 
     font.pixelSize: optionsStyle ? 16 : Appearance.font.pixelSize.small
@@ -36,7 +37,7 @@ RippleButton {
             id: labelWidget
             Layout.fillWidth: true
             text: root.text
-            wrapMode: Text.WordWrap
+            wrapMode: Text.Wrap
             Layout.minimumWidth: 0
             font: root.font
             color: root.optionsStyle ? ZzzStyle.paper : Appearance.colors.colOnSecondaryContainer
