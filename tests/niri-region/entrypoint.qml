@@ -40,9 +40,13 @@ ShellRoot {
                 console.log("QA_REGION_PREPARED",s.monitorScale,s.screenshotPath)
                 s.dragStartX=10; s.dragStartY=10; s.draggingX=110; s.draggingY=90
                 s.mouseButton=Qt.LeftButton
-                s.snip(); copyFixture.active=false
-                stage=4; ticks=0
-            } else if(stage===4 && ticks>5) {
+                s.snip(); stage=4; ticks=0
+            } else if(stage===4 && copyFixture.item?.stickerEditor) {
+                // The selection itself must no longer change the clipboard.
+                copyFixture.item.stickerEditor.exportAction("copy")
+                stage=5; ticks=0
+            } else if(stage===5 && copyFixture.item?.stickerEditor?.status.length>0 && ticks>3) {
+                copyFixture.active=false
                 console.log("QA_REGION_PASS")
                 Qt.quit()
             }

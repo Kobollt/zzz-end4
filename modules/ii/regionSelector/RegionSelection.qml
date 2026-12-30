@@ -30,11 +30,17 @@ PanelWindow {
     // TODO: Ask: sidebar AI
     enum SnipAction { Copy, Edit, Search, CharRecognition, Record, RecordWithSound } 
     enum SelectionMode { RectCorners, Circle }
-    enum Phase { Select, Post }
+    enum Phase { Select, Edit, Post }
     property var action: RegionSelection.SnipAction.Copy
     property var selectionMode: RegionSelection.SelectionMode.RectCorners
     property var phase: RegionSelection.Phase.Select
     signal dismiss()
+    signal editingStarted(var selectedScreen)
+    readonly property var stickerEditor: inlineEditor.item
+    property bool sourceHandedOff: false
+    Component.onDestruction: {
+        if (!sourceHandedOff && screenshotPath.length) Quickshell.execDetached(["rm", "-f", "--", screenshotPath])
+    }
 
     // Styles
     property string screenshotDir: Directories.screenshotTemp
@@ -72,7 +78,13 @@ PanelWindow {
     readonly property real monitorOffsetX: monitorGeometry.x
     readonly property real monitorOffsetY: monitorGeometry.y
     property int activeWorkspaceId: WM.activeWorkspaceForMonitor(root.monitor?.name)?.id ?? 0
-    property string screenshotPath: `${root.screenshotDir}/image-${screen.name}`
+    property string screenshotPath: ""
+    Component.onCompleted: {
+        // A single immutable filename shared by grim, frozen preview and the
+        // inline document. Start grim only after the actual screen is bound.
+        screenshotPath = `${root.screenshotDir}/image-${screen.name.replace(/[^A-Za-z0-9._-]/g,"_")}-${Date.now()}-${Math.floor(Math.random()*1000000000)}.png`
+        screenshotProc.running = true
+    }
     property real dragStartX: 0
     property real dragStartY: 0
     property real draggingX: 0
@@ -192,12 +204,12 @@ PanelWindow {
     // Screenshot stuff
     TempScreenshotProcess {
         id: screenshotProc
-        running: true
+        running: false
         screen: root.screen
         screenshotDir: root.screenshotDir
         screenshotPath: root.screenshotPath
         onExited: (exitCode, exitStatus) => {
-            if (root.onNiri && exitCode !== 0) {
+            if (exitCode !== 0) {
                 console.warn("[Region Selector] Screenshot capture failed")
                 root.dismiss()
                 return
@@ -313,7 +325,17 @@ PanelWindow {
         root.regionWidth = Math.max(0, Math.min(root.regionWidth, root.screen.width - root.regionX));
         root.regionHeight = Math.max(0, Math.min(root.regionHeight, root.screen.height - root.regionY));
 
-        // Adjust action: left click copies straight to clipboard, right click opens editor
+        // Screenshot selection is now a document, not a clipboard side
+        // effect. Preserve the existing right-click external editor shortcut
+        // and all non-screenshot actions. Only LMB enters inline editing.
+        if ((root.action === RegionSelection.SnipAction.Copy || root.action === RegionSelection.SnipAction.Edit)
+                && root.mouseButton !== Qt.RightButton) {
+            root.dragging = false
+            root.phase = RegionSelection.Phase.Edit
+            root.editingStarted(root.screen)
+            return
+        }
+        // Existing right-click opens the configured external editor.
         if (root.action === RegionSelection.SnipAction.Copy || root.action === RegionSelection.SnipAction.Edit) {
             root.action = root.mouseButton === Qt.RightButton ? RegionSelection.SnipAction.Edit : RegionSelection.SnipAction.Copy;
         }
@@ -330,6 +352,7 @@ PanelWindow {
             screenshotAction, //
             screenshotDir
         )
+        root.sourceHandedOff = !root.isRecording; // detached original image action owns its source lifetime
         Quickshell.execDetached(command);
         if (root.action == RegionSelection.SnipAction.Record || root.action == RegionSelection.SnipAction.RecordWithSound) {
             root.phase = RegionSelection.Phase.Post
@@ -343,47 +366,34 @@ PanelWindow {
     mask: Region {
         item: switch(root.phase) {
             case RegionSelection.Phase.Select: return mouseArea;
+            case RegionSelection.Phase.Edit: return inlineEditor;
             case RegionSelection.Phase.Post: return null;
         }
     }
 
-    // A native Niri capture already exists before the overlay appears.
-    // Reuse it instead of creating a second DMA-BUF screencopy stream.
+    // One immutable grim PNG for both compositors. The selector and editor
+    // show exactly the pixels exported later; no second DMA-BUF capture.
     Loader {
         anchors.fill: parent
-        // Keep Hyprland's original ScreencopyView alive for the full selection
-        // lifecycle. Niri can release the frozen image after selecting.
-        active: !root.onNiri || root.phase === RegionSelection.Phase.Select
-        visible: root.phase === RegionSelection.Phase.Select
-        sourceComponent: root.onNiri ? niriFrozenFrame : hyprlandFrozenFrame
-        focus: root.visible
-        Keys.onPressed: (event) => {
-            if (event.key === Qt.Key_Escape) Qt.callLater(root.dismiss)
-        }
-    }
-    Component {
-        id: niriFrozenFrame
-        Image {
+        active: root.phase === RegionSelection.Phase.Select
+        sourceComponent: Image {
             source: root.preparationDone ? "file://" + root.screenshotPath : ""
             fillMode: Image.Stretch
             cache: false
             asynchronous: false
         }
-    }
-    Component {
-        id: hyprlandFrozenFrame
-        ScreencopyView {
-            live: false
-            captureSource: root.screen
-        }
+        focus: root.visible && root.phase === RegionSelection.Phase.Select
+        Keys.onPressed: event => { if(event.key === Qt.Key_Escape) Qt.callLater(root.dismiss) }
     }
 
     MouseArea {
         id: mouseArea
         anchors.fill: parent
+        visible: root.phase !== RegionSelection.Phase.Edit
         cursorShape: Qt.CrossCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        hoverEnabled: true
+        hoverEnabled: root.phase === RegionSelection.Phase.Select
+        enabled: root.phase === RegionSelection.Phase.Select
 
         // Controls
         onPressed: (mouse) => {
@@ -392,6 +402,7 @@ PanelWindow {
             root.draggingX = mouse.x;
             root.draggingY = mouse.y;
             root.dragging = true;
+            root.dragDiffX = 0; root.dragDiffY = 0; root.points = [];
             root.mouseButton = mouse.button;
         }
         onReleased: (mouse) => {
@@ -414,6 +425,7 @@ PanelWindow {
                 root.regionWidth = maxX - minX + padding * 2;
                 root.regionHeight = maxY - minY + padding * 2;
             }
+            root.dragging = false;
             root.snip();
         }
         onPositionChanged: (mouse) => {
@@ -429,7 +441,7 @@ PanelWindow {
         Loader {
             z: 2
             anchors.fill: parent
-            active: root.selectionMode === RegionSelection.SelectionMode.RectCorners
+            active: root.phase !== RegionSelection.Phase.Edit && root.selectionMode === RegionSelection.SelectionMode.RectCorners
             sourceComponent: RectCornersSelectionDetails {
                 regionX: root.regionX
                 regionY: root.regionY
@@ -446,7 +458,7 @@ PanelWindow {
         Loader {
             z: 2
             anchors.fill: parent
-            active: root.selectionMode === RegionSelection.SelectionMode.Circle
+            active: root.phase === RegionSelection.Phase.Select && root.selectionMode === RegionSelection.SelectionMode.Circle
             sourceComponent: CircleSelectionDetails {
                 color: root.selectionBorderColor
                 overlayColor: root.overlayColor
@@ -598,4 +610,29 @@ PanelWindow {
         }
         
     }
+    Loader {
+        id:inlineEditor
+        anchors.fill:parent
+        z:20
+        active:root.phase === RegionSelection.Phase.Edit
+        sourceComponent: StickerRegionEditor {
+            screenshotPath: root.screenshotPath
+            region: Qt.rect(root.regionX,root.regionY,root.regionWidth,root.regionHeight)
+            monitorScale: root.monitorScale
+            // Save is explicit. Honor the existing configured directory;
+            // without one, use the standard local Pictures/Screenshots.
+            saveDir: Config.options.screenSnip.savePath !== "" ? Config.options.screenSnip.savePath : (FileUtils.trimFileProtocol(Directories.pictures ?? "").startsWith("/")?FileUtils.trimFileProtocol(Directories.pictures):Quickshell.env("HOME")+"/Pictures")+"/Screenshots"
+            onCloseRequested:root.dismiss()
+            onReselectRequested: {
+                root.dragStartX=0;root.dragStartY=0;root.draggingX=0;root.draggingY=0
+                root.regionX=Qt.binding(()=>Math.min(root.dragStartX,root.draggingX))
+                root.regionY=Qt.binding(()=>Math.min(root.dragStartY,root.draggingY))
+                root.regionWidth=Qt.binding(()=>Math.abs(root.draggingX-root.dragStartX))
+                root.regionHeight=Qt.binding(()=>Math.abs(root.draggingY-root.dragStartY))
+                root.dragDiffX=0;root.dragDiffY=0;root.points=[];root.targetedRegionX=-1;root.targetedRegionY=-1
+                root.phase=RegionSelection.Phase.Select
+            }
+        }
+    }
+
 }

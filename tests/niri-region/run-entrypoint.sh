@@ -43,9 +43,9 @@ bwrap --unshare-all --die-with-parent --ro-bind / / --proc /proc --dev /dev \
  for i in $(seq 1 60); do grep -q QA_REGION_READY /tmp/qa/qs.log && break; sleep .2; done
  grep QA_REGION_READY /tmp/qa/qs.log
  qs -p /tmp/qa/fixture/shell.qml ipc call region screenshot
- for i in $(seq 1 30); do test -f /tmp/quickshell/media/screenshot/image-winit && break; sleep .1; done
- test -f /tmp/quickshell/media/screenshot/image-winit
- cp /tmp/quickshell/media/screenshot/image-winit /tmp/qa/synthetic-full.png
+ for i in $(seq 1 30); do screenshot=$(find /tmp/quickshell/media/screenshot -name "image-winit-*.png" -print -quit 2>/dev/null||true); [[ -n "$screenshot" ]] && test -s "$screenshot" && break; sleep .1; done
+ test -s "$screenshot"
+ cp "$screenshot" /tmp/qa/synthetic-full.png
  for i in $(seq 1 60); do grep -q QA_REGION_PASS /tmp/qa/qs.log && break; sleep .2; done
  grep -E "QA_REGION|QA_COPY|TypeError|ReferenceError|ERROR" /tmp/qa/qs.log | tail -25
  grep -q QA_REGION_PASS /tmp/qa/qs.log

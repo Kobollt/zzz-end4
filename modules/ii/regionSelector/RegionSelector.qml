@@ -10,9 +10,12 @@ import Quickshell.Hyprland
 Scope {
     id: root
 
+    property var editorScreen: null
     function dismiss() {
         GlobalStates.regionSelectorOpen = false
+        editorScreen = null
     }
+    Connections {target:GlobalStates;function onRegionSelectorOpenChanged(){if(!GlobalStates.regionSelectorOpen)root.editorScreen=null}}
 
     property var action: RegionSelection.SnipAction.Copy
     property var selectionMode: RegionSelection.SelectionMode.RectCorners
@@ -22,11 +25,12 @@ Scope {
         delegate: Loader {
             id: regionSelectorLoader
             required property var modelData
-            active: GlobalStates.regionSelectorOpen
+            active: GlobalStates.regionSelectorOpen && (root.editorScreen === null || root.editorScreen === regionSelectorLoader.modelData.name)
 
             sourceComponent: RegionSelection {
                 screen: regionSelectorLoader.modelData
                 onDismiss: root.dismiss()
+                onEditingStarted: selectedScreen => {root.editorScreen=selectedScreen.name}
                 action: root.action
                 selectionMode: root.selectionMode
             }
