@@ -62,6 +62,23 @@ These previews use the shell’s QML components with a sample profile. The deskt
 
 </details>
 
+### Lock Screen clock panel
+
+In **Options → Login and lock → Lock Screen**, Week, Stickers and Time of day
+are shared with the existing Hyprlock provider when **Use Hyprlock** is enabled.
+The built-in QML lock uses the original artwork. Stock Hyprlock uses a
+compatible layout of its own labels and shapes (including the current week
+day or sun/moon), not a copy of the full QML lock screen. Date labels update
+once a minute and use the selected installed locale, with system fallback.
+The existing 12/24-hour Hyprlock setting, authentication, keyboard layout
+behavior and all non-clock widgets remain unchanged.
+
+On the next lock request, only the recognizable shipped Clock/Date labels
+are replaced in a private temporary config. A manually edited/custom clock
+is left alone; `~/.config/hypr/hyprlock.conf` is never rewritten by this
+helper. If a derived config cannot be prepared or the provider fails, the
+existing ordinary Hyprlock command is retained as a fallback.
+
 ## Using an existing end4 profile
 
 Run the [install and update command](#установка-и-обновление-на-arch-linux) at the top of this README. It preserves your current Hyprland configuration. If it already starts a different Quickshell profile, update the startup setting below.

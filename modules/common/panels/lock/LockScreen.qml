@@ -101,7 +101,13 @@ Scope {
 
     function lock() {
         if (Config.options.lock.useHyprlock) {
-            Quickshell.execDetached(["bash", "-c", "pidof hyprlock || hyprlock"]);
+            // The chosen clock plate is shared with the built-in lock screen.
+            // The helper derives a temporary stock config; it never rewrites
+            // custom Hyprlock rules or changes authentication.
+            const plate = Config.options.lock.clockPlate;
+            Quickshell.execDetached(["python3", Quickshell.shellPath("scripts/hyprlock-clock.py"),
+                "--launch", "--style", String(plate === 0 || plate === 1 ? plate : 2),
+                "--language", String(Translation.languageCode || "C")]);
             return;
         }
         // A live lock object must not be destroyed by an automatic source
