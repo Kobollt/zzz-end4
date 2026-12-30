@@ -8,7 +8,7 @@ work=$(mktemp -d /tmp/zm.XXXXXX)
 wp= compositor=
 cleanup(){ for child in "$compositor" "$wp";do [[ -z "$child" ]]||kill "$child" 2>/dev/null||true;done;wait 2>/dev/null||true;rm -rf -- "$work"; }
 trap cleanup EXIT
-mkdir -p "$work"/{home/Pictures/Wallpapers,config/illogical-impulse,state,cache,data,run,fixture}; chmod700(){ chmod 700 "$@"; };chmod700 "$work/run"
+mkdir -p "$work"/{home/Pictures/Wallpapers,config/illogical-impulse,state,cache,data,run,fixture,bin}; chmod 700 "$work/run"
 printf '{}\n' > "$work/config/illogical-impulse/config.json"
 python3 - "$work" <<'PY'
 from pathlib import Path
@@ -38,6 +38,10 @@ KDL
  "$NIRI_TEST_BIN" --config "$work/niri.kdl" > "$QA_OUTPUT/compositor.log" 2>&1 & compositor=$!
  for i in {1..200};do NIRI_SOCKET=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -type s -name 'niri.*.sock' -print -quit);[[ -n "$NIRI_SOCKET" ]]&&break;kill -0 "$compositor";sleep .1;done
  export NIRI_SOCKET; test -S "$NIRI_SOCKET"
+ # The PC can run Niri via QEMU; do not bind the real home into the shell
+ # sandbox just to execute the matching CLI. Proxy only genuine read-only IPC.
+ cp "$repo/tests/menu-overlay-qa/niri-readonly.py" "$work/bin/niri";chmod +x "$work/bin/niri"
+ export PATH="$work/bin:$PATH"
 else
  cat > "$work/hyprland.lua" <<'LUA'
 hl.config({animations={enabled=true}, misc={disable_hyprland_logo=true,disable_splash_rendering=true}, xwayland={enabled=false}})
