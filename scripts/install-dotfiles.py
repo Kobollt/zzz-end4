@@ -80,24 +80,37 @@ def migrate_hyprland(plan):
     return obsolete
 
 
-def install(apply, hyprland_only=False):
+def install(apply, hyprland_only=False, niri_only=False):
     profile = ROOT / "dotfiles"
     # Never deploy editor backups, untracked files or local shell history.
     files = subprocess.check_output(["git", "-C", str(ROOT), "ls-files", "-z", "dotfiles"]).decode().split("\0")
     plan = {}
+    config_home = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
+    if not config_home.is_absolute():
+        config_home = HOME / ".config"
     for name in filter(None, files):
         src = ROOT / name
         if not src.is_file() or src.is_symlink():
             raise SystemExit(f"Invalid source: {src}")
-        dest = HOME / src.relative_to(profile)
+        relative = src.relative_to(profile)
+        is_niri = relative.parts[:2] == (".config", "niri")
+        # Niri is an explicit alternative profile, never installed by the
+        # standard Hyprland bootstrap (nor vice versa).
+        if is_niri != niri_only:
+            continue
+        dest = config_home.joinpath(*relative.parts[1:]) if is_niri else HOME / relative
         # Application entry points and their includes use the native .conf names.
         if dest.suffix == ".in":
             dest = dest.with_suffix(".conf")
         plan[dest] = src
     if not plan:
         raise SystemExit("Install from a git clone of zzz-end4.")
-    walls = pictures() / "Wallpapers"
-    if hyprland_only:
+    walls = None if niri_only else pictures() / "Wallpapers"
+    if niri_only:
+        # Only tracked starter files. No settings/autostart migration and no
+        # touching Hyprland, the active compositor or existing Niri config.
+        pass
+    elif hyprland_only:
         hypr = HOME / ".config/hypr"
         targets = {hypr / name for name in ("hyprland.lua", "hyprland/general.lua", "custom/general.lua")}
         plan = {dest: src for dest, src in plan.items() if dest in targets}
@@ -108,7 +121,7 @@ def install(apply, hyprland_only=False):
         settings = HOME / ".config/illogical-impulse/config.json"
         if not settings.exists():
             plan[settings] = None
-    obsolete = migrate_hyprland(plan)
+    obsolete = set() if niri_only else migrate_hyprland(plan)
     changed = {}
     for dest, src in plan.items():
         if dest.is_symlink() or any(p.is_symlink() for p in dest.parents if p != HOME):
@@ -136,7 +149,7 @@ def install(apply, hyprland_only=False):
             saved.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(dest, saved)
     # Switch the entry point after its includes are ready.
-    for dest in sorted(changed, key=lambda path: path.name == "hyprland.lua"):
+    for dest in sorted(changed, key=lambda path: path.name in ("hyprland.lua", "config.kdl")):
         src = changed[dest]
         dest.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
@@ -169,8 +182,10 @@ def install(apply, hyprland_only=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apply", action="store_true", help="install missing files and apply migrations with backups")
-    parser.add_argument("--hyprland-only", action="store_true", help="deploy only the Hyprland files involved in migrating shellOverrides")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--hyprland-only", action="store_true", help="deploy only the Hyprland files involved in migrating shellOverrides")
+    mode.add_argument("--niri-only", action="store_true", help="install only the clean Niri starter and local include templates; preserve all existing files")
     if os.getuid() == 0:
         parser.error("Run as the desktop user without sudo.")
     args = parser.parse_args()
-    install(args.apply, args.hyprland_only)
+    install(args.apply, args.hyprland_only, args.niri_only)

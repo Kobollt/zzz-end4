@@ -1,0 +1,29 @@
+// Minimal zzz-end4 starter for Niri 26.04 (stock or patched).
+// Existing configs are never overwritten by the installer.
+// Add personal bindings, window/column rules, or autostart in zzz-end4-local.
+
+layout {
+    gaps 8
+    default-column-width { proportion 0.5; }
+    focus-ring { off; }
+    border {
+        on
+        width 1
+    }
+}
+
+spawn-at-startup "qs" "-c" "zzz-end4"
+hotkey-overlay { skip-at-startup; }
+
+include "zzz-end4-defaults/keybinds.kdl"
+include "zzz-end4-defaults/window-rules.kdl"
+
+include optional=true "zzz-end4-local/keybinds.kdl"
+include optional=true "zzz-end4-local/window-rules.kdl"
+include optional=true "zzz-end4-local/autostart.kdl"
+
+// Shell Options generates these only when the user changes a setting.
+include optional=true "qssettings/shell.kdl"
+include optional=true "qssettings/outputs.kdl"
+include optional=true "qssettings/autostart.kdl"
+include optional=true "qssettings/binds.kdl"

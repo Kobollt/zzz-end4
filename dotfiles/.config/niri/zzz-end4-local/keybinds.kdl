@@ -1,0 +1,3 @@
+// Your shortcuts. This file is created only if missing and never overwritten.
+// Example (uncomment to enable):
+// binds { Mod+Shift+Return { spawn "foot"; }; }

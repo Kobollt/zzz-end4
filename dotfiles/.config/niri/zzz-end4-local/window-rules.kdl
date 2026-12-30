@@ -1,0 +1,3 @@
+// Your window and column rules. This file is never overwritten.
+// Example (uncomment to enable and use your own application ID):
+// window-rule { match app-id="my-app"; default-column-width { proportion 0.6; }; }

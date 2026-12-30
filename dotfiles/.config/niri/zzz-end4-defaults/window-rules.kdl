@@ -1,0 +1,12 @@
+// Generic appearance and desktop dialogs only. No app-specific workspace,
+// size/column assignments, monitor names, forced floating for user apps, etc.
+window-rule {
+    geometry-corner-radius 12
+    clip-to-geometry true
+}
+
+// Native desktop auth and file dialogs should remain independently usable.
+window-rule {
+    match app-id=r#"^(xdg-desktop-portal-gtk|org[.]kde[.]polkit-kde-authentication-agent-1)$"#
+    open-floating true
+}
