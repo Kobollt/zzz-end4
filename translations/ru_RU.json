@@ -1,4 +1,14 @@
 {
+  "Preview wallpapers on hover": "Предпросмотр обоев при наведении",
+  "Appearance": "Оформление",
+  "Bar & Screen": "Панель и экран",
+  "Bar layout": "Виджеты панели",
+  "Positioning & Styles": "Положение и стиль",
+  "System Icons": "Системные значки",
+  "Add widget": "Добавить виджет",
+  "Change wallpaper": "Сменить обои",
+  "Move all center widgets": "Переместить все виджеты из центра",
+  "Center is empty": "В центре нет виджетов",
   "WAITING": "ОЖИДАНИЕ",
   "FINGERPRINT": "Отпечаток пальца",
   "Check the request, then touch\nthe fingerprint sensor.": "Проверьте запрос, затем\nприложите палец к датчику.",
@@ -831,5 +841,8 @@
   "Keyboard Layout": "Раскладка клавиатуры",
   "Current desktop wallpaper": "Текущие обои рабочего стола",
   "Choose a desktop wallpaper first.": "Сначала выберите обои рабочего стола.",
-  "After Apply, SDDM follows the desktop wallpaper, including future changes.": "После применения SDDM будет использовать обои рабочего стола, включая последующие изменения."
+  "After Apply, SDDM follows the desktop wallpaper, including future changes.": "После применения SDDM будет использовать обои рабочего стола, включая последующие изменения.",
+    "Screen": "Экран",
+    "Lock provider": "Экран блокировки",
+    "Drag to rearrange. Click to remove.": "Перетащите для перемещения. Нажмите для удаления."
 }

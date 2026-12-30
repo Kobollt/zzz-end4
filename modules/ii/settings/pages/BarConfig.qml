@@ -5,6 +5,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.ii.settings
+import Quickshell
 import Quickshell.Hyprland
 
 ContentPage {
@@ -78,7 +79,7 @@ ContentPage {
         { id: "workspaces",        name: Translation.tr("Workspaces"),           icon: "steppers" },
         { id: "weatherBar",        name: Translation.tr("Weather"),              icon: "flare" },
         { id: "media",             name: Translation.tr("Media"),                icon: "music_note" },
-        { id: "resources",         name: Translation.tr("Resources"),            icon: "empty_dashboard" },
+
         { id: "systemIcons",       name: Translation.tr("System Icons"),         icon: "info" },
         { id: "networkSpeed",      name: Translation.tr("Network Speed"),        icon: "network_check" },
         { id: "clockWidget",       name: Translation.tr("Clock"),                icon: "schedule" },
@@ -107,21 +108,50 @@ ContentPage {
         })
     }
 
+    readonly property var screenNames: Quickshell.screens.map(s => s.name).filter(name => !!name)
+    readonly property var shownScreenNames: screenNames.filter(name => Config.options.bar.screenList.length === 0 || Config.options.bar.screenList.includes(name))
+    function toggleBarScreen(name) {
+        if (!screenNames.includes(name)) return
+        const configured = Config.options.bar.screenList.slice()
+        let next = configured.length === 0 ? screenNames.slice() : configured
+        if (shownScreenNames.includes(name)) {
+            if (shownScreenNames.length <= 1) return
+            next = next.filter(value => value !== name)
+        } else if (!next.includes(name)) next.push(name)
+        Config.options.bar.screenList = screenNames.every(name => next.includes(name)) && next.every(name => screenNames.includes(name)) ? [] : next
+    }
+    function moveLaneWidget(source, index, x, y) {
+        const lanes = [leftLane, middleLane, rightLane]
+        if (index < 0 || index >= source.layout.length) return false
+        for (const target of lanes) {
+            if (target === source || !target.contains(target.mapFromItem(null,x,y))) continue
+            const from = source.layout.slice(), to = target.layout.slice()
+            const item = from.splice(index, 1)[0]
+            // Duplicate IDs are intentional only for visualizer and divider.
+            if (to.includes(item) && !["visualizer", "divisor"].includes(item)) return false
+            to.push(item)
+            source.onUpdate(from)
+            target.onUpdate(to)
+            return true
+        }
+        return false
+    }
+    function getWidgetIcon(id) { return allWidgets.find(w => w.id === id)?.icon ?? "widgets" }
     function getWidgetName(id) {
         const w = allWidgets.find(w => w.id === id)
         return w ? w.name : id
     }
 
     ColumnLayout {
-        id: mainLayout 
-        Layout.fillWidth: true   
+        id: mainLayout
+        Layout.fillWidth: true
         Layout.fillHeight: true
         spacing: 20
 
         ContentSection {
             icon: "monitor"
             shape: MaterialShape.Shape.ClamShell
-            visible: Hyprland.monitors.values.length > 1
+            visible: Quickshell.screens.length > 0
             title: Translation.tr("Screens")
             ContentSubsection {
                 title: Translation.tr("Show bar on")
@@ -129,7 +159,7 @@ ContentPage {
                 ColumnLayout {
                     id: monitorsCol
                     Layout.fillWidth: true
-                    spacing: 2
+                    spacing: 6
 
                     Rectangle {
                         id: allRow
@@ -147,9 +177,8 @@ ContentPage {
                             anchors { fill: parent; margins: 8 }
                             buttonIcon: "tv_displays"
                             text: Translation.tr("All")
-                            onCheckedChanged: {
-                                if (checked) Config.options.bar.screenList = []
-                            }
+                            enabled: Config.options.bar.screenList.length !== 0
+                            onClicked: { Config.options.bar.screenList = [] }
 
                             Binding {
                                 target: allSwitchItem
@@ -161,12 +190,12 @@ ContentPage {
                     }
 
                     Repeater {
-                        model: Hyprland.monitors
+                        model: Quickshell.screens
                         delegate: Rectangle {
                             id: monitorRow
                             required property var modelData
                             required property int index
-                            readonly property bool isLast: index === Hyprland.monitors.values.length - 1
+                            readonly property bool isLast: index === Quickshell.screens.length - 1
 
                             Layout.fillWidth: true
                             implicitHeight: switchItem.implicitHeight + 16 + 8
@@ -181,17 +210,9 @@ ContentPage {
                                 id: switchItem
                                 anchors { fill: parent; margins: 8 }
                                 buttonIcon: "monitor"
-                                text: monitorRow.modelData.name
-                                onCheckedChanged: {
-                                    const allNames = Hyprland.monitors.values.map(m => m.name)
-                                    let list = Config.options.bar.screenList.length === 0 ? allNames.slice() : Config.options.bar.screenList.slice()
-                                    if (checked) {
-                                        if (!list.includes(monitorRow.modelData.name)) list.push(monitorRow.modelData.name)
-                                    } else {
-                                        list = list.filter(s => s !== monitorRow.modelData.name)
-                                    }
-                                    Config.options.bar.screenList = list.length === allNames.length ? [] : list
-                                }
+                                text: monitorRow.modelData.name || Translation.tr("Screen") + " " + (monitorRow.index + 1)
+                                enabled: !!monitorRow.modelData.name && (!page.shownScreenNames.includes(monitorRow.modelData.name) || page.shownScreenNames.length > 1)
+                                onClicked: page.toggleBarScreen(monitorRow.modelData.name)
 
                                 Binding {
                                     target: switchItem
@@ -211,21 +232,37 @@ ContentPage {
             shape: MaterialShape.Shape.Cookie6Sided
             title: Translation.tr("Bar layout")
 
+            Rectangle {
+                Layout.fillWidth: true
+                visible: !!preview.bar && GlobalStates.effectiveBarOpen
+                implicitHeight: Config.options.bar.vertical ? 330 : 130
+                radius: 14
+                color: ZzzStyle.panel
+                BarSettingsPreview {
+                    id: preview
+                    anchors.fill: parent
+                    viewport: page
+                }
+            }
+
             RowLayout {
-                visible: !Config.options.bar.vertical && Config.options.bar.layouts.middleLayout.length > 0
+                visible: !Config.options.bar.vertical
+                readonly property bool canMove: Config.options.bar.layouts.middleLayout.some(id => id !== "resources")
                 StyledText {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
-                    text: Translation.tr("Move center widgets away from the camera")
+                    text: parent.canMove ? Translation.tr("Move all center widgets") : Translation.tr("Center is empty")
                     color: ZzzStyle.paper
                 }
                 ConfigSelectionArray {
                     optionsStyle: true
+                    enabled: parent.canMove
+                    opacity: enabled ? 1 : 0.62
                     options: [{ displayName: Translation.tr("Left"), value: 0 },
                               { displayName: Translation.tr("Right"), value: 1 }]
                     onSelected: side => {
                         const groups = Config.options.bar.layouts
-                        const middle = groups.middleLayout.slice()
+                        const middle = groups.middleLayout.filter(id => id !== "resources")
                         if (side === 0) groups.leftLayout = groups.leftLayout.slice().concat(middle)
                         else groups.rightLayout = middle.concat(groups.rightLayout.slice())
                         groups.middleLayout = []
@@ -233,30 +270,176 @@ ContentPage {
                 }
             }
 
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 9
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: leftLane.implicitHeight + 24
+                    radius: ZzzStyle.menuRadius
+                    color: ZzzStyle.menuCard
+                    LayoutSection {
+                        id: leftLane
+                        anchors.fill: parent; anchors.margins: 12
+                        tryCrossLaneDrop: (index,x,y) => page.moveLaneWidget(leftLane, index,x,y)
+                        getWidgetIcon: page.getWidgetIcon
+                        sectionTitle: Config.options.bar.vertical ? Translation.tr("Top") : Translation.tr("Left")
+                        layout: Config.options.bar.layouts.leftLayout.filter(id => id !== "resources")
+                        availableWidgets: page.availableFor()
+                        getWidgetName: page.getWidgetName
+                        onUpdate: list => Config.options.bar.layouts.leftLayout = list
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: middleLane.implicitHeight + 24
+                    radius: ZzzStyle.menuRadius
+                    color: ZzzStyle.menuCard
+                    LayoutSection {
+                        id: middleLane
+                        anchors.fill: parent; anchors.margins: 12
+                        tryCrossLaneDrop: (index,x,y) => page.moveLaneWidget(middleLane, index,x,y)
+                        getWidgetIcon: page.getWidgetIcon
+                        sectionTitle: Translation.tr("Center")
+                        layout: Config.options.bar.layouts.middleLayout.filter(id => id !== "resources")
+                        availableWidgets: page.availableFor()
+                        getWidgetName: page.getWidgetName
+                        onUpdate: list => Config.options.bar.layouts.middleLayout = list
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: rightLane.implicitHeight + 24
+                    radius: ZzzStyle.menuRadius
+                    color: ZzzStyle.menuCard
+                    LayoutSection {
+                        id: rightLane
+                        anchors.fill: parent; anchors.margins: 12
+                        tryCrossLaneDrop: (index,x,y) => page.moveLaneWidget(rightLane, index,x,y)
+                        getWidgetIcon: page.getWidgetIcon
+                        sectionTitle: Config.options.bar.vertical ? Translation.tr("Bottom") : Translation.tr("Right")
+                        layout: Config.options.bar.layouts.rightLayout.filter(id => id !== "resources")
+                        availableWidgets: page.availableFor()
+                        getWidgetName: page.getWidgetName
+                        onUpdate: list => Config.options.bar.layouts.rightLayout = list
+                    }
+                }
+            }
+        }
+
+        ContentSection {
+            icon: "info"
+            shape: MaterialShape.Shape.Square
+            title: Translation.tr("System Icons")
+
             GroupedList {
                 optionsStyle: true
-                LayoutSection {
-                    sectionTitle: Config.options.bar.vertical ? Translation.tr("Top") : Translation.tr("Left")
-                    layout: Config.options.bar.layouts.leftLayout
-                    availableWidgets: page.availableFor()
-                    getWidgetName: page.getWidgetName
-                    onUpdate: list => Config.options.bar.layouts.leftLayout = list
+                ConfigRow {
+                    uniform: true
+                    ConfigSwitch {
+                        optionsStyle: true
+                        buttonIcon: "volume_up"
+                        text: Translation.tr("Volume")
+                        readonly property bool configured: Config.options.bar.indicators.showVolume
+                        checked: configured
+                        onConfiguredChanged: if (checked !== configured) checked = configured
+                        onCheckedChanged: Config.options.bar.indicators.showVolume = checked
+                    }
+                    ConfigSwitch {
+                        optionsStyle: true
+                        buttonIcon: "mic_off"
+                        text: Translation.tr("Muted microphone")
+                        readonly property bool configured: Config.options.bar.indicators.showMutedMicrophone
+                        checked: configured
+                        onConfiguredChanged: if (checked !== configured) checked = configured
+                        onCheckedChanged: Config.options.bar.indicators.showMutedMicrophone = checked
+                    }
                 }
-
-                LayoutSection {
-                    sectionTitle: Translation.tr("Center")
-                    layout: Config.options.bar.layouts.middleLayout
-                    availableWidgets: page.availableFor()
-                    getWidgetName: page.getWidgetName
-                    onUpdate: list => Config.options.bar.layouts.middleLayout = list
+                ConfigRow {
+                    uniform: true
+                    ConfigSwitch {
+                        optionsStyle: true
+                        buttonIcon: "keyboard"
+                        text: Translation.tr("Keyboard Layout")
+                        readonly property bool configured: Config.options.bar.indicators.showKeyboardLayout
+                        checked: configured
+                        onConfiguredChanged: if (checked !== configured) checked = configured
+                        onCheckedChanged: Config.options.bar.indicators.showKeyboardLayout = checked
+                    }
+                    ConfigSwitch {
+                        optionsStyle: true
+                        buttonIcon: "wifi"
+                        text: Translation.tr("Network")
+                        readonly property bool configured: Config.options.bar.indicators.showNetwork
+                        checked: configured
+                        onConfiguredChanged: if (checked !== configured) checked = configured
+                        onCheckedChanged: Config.options.bar.indicators.showNetwork = checked
+                    }
                 }
+                ConfigSwitch {
+                    optionsStyle: true
+                    buttonIcon: "bluetooth"
+                    text: Translation.tr("Bluetooth")
+                    readonly property bool configured: Config.options.bar.indicators.showBluetooth
+                    checked: configured
+                    onConfiguredChanged: if (checked !== configured) checked = configured
+                    onCheckedChanged: Config.options.bar.indicators.showBluetooth = checked
+                }
+            }
+        }
 
-                LayoutSection {
-                    sectionTitle: Config.options.bar.vertical ? Translation.tr("Bottom") : Translation.tr("Right")
-                    layout: Config.options.bar.layouts.rightLayout
-                    availableWidgets: page.availableFor()
-                    getWidgetName: page.getWidgetName
-                    onUpdate: list => Config.options.bar.layouts.rightLayout = list
+        ContentSection {
+            shape: MaterialShape.Shape.Cookie12Sided
+            icon: "steppers"; title: Translation.tr("Workspaces")
+            GroupedList {
+                optionsStyle: true
+                ConfigSwitch {
+                    optionsStyle: true
+                    buttonIcon: "counter_1"; text: Translation.tr("Always show numbers")
+                    checked: Config.options.bar.workspaces.alwaysShowNumbers
+                    onCheckedChanged: { Config.options.bar.workspaces.alwaysShowNumbers = checked; }
+                }
+                ConfigSelectionArray {
+                    optionsStyle: true
+                    text: Translation.tr("Numbers style")
+                    icon: "looks_3"
+                    currentValue: JSON.stringify(Config.options.bar.workspaces.numberMap)
+                    onSelected: newValue => {
+                        Config.options.bar.workspaces.numberMap = JSON.parse(newValue)
+                    }
+                    options: [
+                        { displayName: Translation.tr("Normal"),    icon: "timer_10",        value: '[]' },
+                        { displayName: Translation.tr("Han chars"), icon: "glyphs",          value: '["一","二","三","四","五","六","七","八","九","十","十一","十二","十三","十四","十五","十六","十七","十八","十九","二十"]' },
+                        { displayName: Translation.tr("Roman"),     icon: "account_balance", value: '["I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII","XIII","XIV","XV","XVI","XVII","XVIII","XIX","XX"]' }
+                    ]
+                }
+                ConfigSwitch {
+                    optionsStyle: true
+                    buttonIcon: "award_star"; text: Translation.tr("Show app icons")
+                    checked: Config.options.bar.workspaces.showAppIcons
+                    onCheckedChanged: { Config.options.bar.workspaces.showAppIcons = checked; }
+                }
+                ConfigSpinBox {
+                    optionsStyle: true
+                    icon: "view_column"; text: Translation.tr("Workspaces shown")
+                    value: Config.options.bar.workspaces.shown
+                    from: 1; to: 30
+                    onValueChanged: { Config.options.bar.workspaces.shown = value; }
+                }
+                ConfigSelectionArray {
+                    optionsStyle: true
+                    text: Translation.tr("Indicator style")
+                    icon: "page_control"
+                    currentValue: Config.options.bar.workspaces.indicatorStyle ?? "icon"
+                    onSelected: newValue => {
+                        Config.options.bar.workspaces.indicatorStyle = newValue
+                    }
+                    options: [
+                        { displayName: Translation.tr("Dots"),  icon: "radio_button_checked",   value: "dot" },
+                        { displayName: Translation.tr("Icons"), icon: "interests",              value: "icon" },
+                    ]
                 }
             }
         }
@@ -268,14 +451,12 @@ ContentPage {
             GroupedList {
                 optionsStyle: true
                 ConfigSelectionArray {
+                    compactLabels: true
                     optionsStyle: true
                     text: Translation.tr("Bar position")
                     icon: "swap_vert"
                     currentValue: (Config.options.bar.bottom ? 1 : 0) | (Config.options.bar.vertical ? 2 : 0)
-                    onSelected: newValue => {
-                        Config.options.bar.bottom = (newValue & 1) !== 0;
-                        Config.options.bar.vertical = (newValue & 2) !== 0;
-                    }
+                    onSelected: newValue => Config.selectBarPosition(newValue)
                     options: [
                         { displayName: Translation.tr("Top"),    icon: "arrow_upward",   value: 0 },
                         { displayName: Translation.tr("Left"),   icon: "arrow_back",     value: 2 },
@@ -284,6 +465,7 @@ ContentPage {
                     ]
                 }
                 ConfigSelectionArray {
+                    compactLabels: true
                     optionsStyle: true
                     text: Translation.tr("Bar style")
                     icon: "style"
@@ -298,6 +480,7 @@ ContentPage {
                     ]
                 }
                 ConfigSelectionArray {
+                    compactLabels: true
                     optionsStyle: true
                     text: Translation.tr("Group style")
                     icon: "tab_group"
@@ -309,7 +492,7 @@ ContentPage {
                         { displayName: Translation.tr("Separated"), icon: "view_column_2",  value: "separated" }
                     ]
                 }
-                ConfigRow{
+                ConfigRow {
                     uniform: true
                     ConfigSwitch {
                         optionsStyle: true
@@ -322,6 +505,8 @@ ContentPage {
                         }
                     }
                     ConfigSelectionArray {
+                        compactLabels: true
+                        Layout.fillWidth: true
                         optionsStyle: true
                         text: Translation.tr("Autohide")
                         icon: "preview_off"
@@ -354,70 +539,16 @@ ContentPage {
                     onEdited: pixels => Config.options.bar.frameRadius = pixels
                 }
             }
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: 102 + Math.min(640, Math.max(1, width - 28)) * 9 / 16
-                radius: 14
-                color: ZzzStyle.panel
-                BarSettingsPreview {
-                    anchors.fill: parent
-                    viewport: page
-                }
-            }
+
         }
 
         ContentSection {
-            icon: "info"
-            shape: MaterialShape.Shape.Square
-            title: Translation.tr("System Icons")
+            icon: "notifications"
+            shape: MaterialShape.Shape.Bun
+            title: Translation.tr("Notifications")
 
             GroupedList {
                 optionsStyle: true
-                ConfigSwitch {
-                    optionsStyle: true
-                    buttonIcon: "volume_up"
-                    text: Translation.tr("Volume")
-                    readonly property bool configured: Config.options.bar.indicators.showVolume
-                    checked: configured
-                    onConfiguredChanged: if (checked !== configured) checked = configured
-                    onCheckedChanged: Config.options.bar.indicators.showVolume = checked
-                }
-                ConfigSwitch {
-                    optionsStyle: true
-                    buttonIcon: "mic_off"
-                    text: Translation.tr("Muted microphone")
-                    readonly property bool configured: Config.options.bar.indicators.showMutedMicrophone
-                    checked: configured
-                    onConfiguredChanged: if (checked !== configured) checked = configured
-                    onCheckedChanged: Config.options.bar.indicators.showMutedMicrophone = checked
-                }
-                ConfigSwitch {
-                    optionsStyle: true
-                    buttonIcon: "keyboard"
-                    text: Translation.tr("Keyboard Layout")
-                    readonly property bool configured: Config.options.bar.indicators.showKeyboardLayout
-                    checked: configured
-                    onConfiguredChanged: if (checked !== configured) checked = configured
-                    onCheckedChanged: Config.options.bar.indicators.showKeyboardLayout = checked
-                }
-                ConfigSwitch {
-                    optionsStyle: true
-                    buttonIcon: "wifi"
-                    text: Translation.tr("Network")
-                    readonly property bool configured: Config.options.bar.indicators.showNetwork
-                    checked: configured
-                    onConfiguredChanged: if (checked !== configured) checked = configured
-                    onCheckedChanged: Config.options.bar.indicators.showNetwork = checked
-                }
-                ConfigSwitch {
-                    optionsStyle: true
-                    buttonIcon: "bluetooth"
-                    text: Translation.tr("Bluetooth")
-                    readonly property bool configured: Config.options.bar.indicators.showBluetooth
-                    checked: configured
-                    onConfiguredChanged: if (checked !== configured) checked = configured
-                    onCheckedChanged: Config.options.bar.indicators.showBluetooth = checked
-                }
                 ConfigSwitch {
                     optionsStyle: true
                     buttonIcon: "notifications"
@@ -427,19 +558,9 @@ ContentPage {
                     onConfiguredChanged: if (checked !== configured) checked = configured
                     onCheckedChanged: Config.options.bar.indicators.showNotifications = checked
                 }
-            }
-        }
-
-        ContentSection {
-            icon: "notifications"
-            shape: MaterialShape.Shape.Bun
-            title: Translation.tr("Notifications")
-            
-            GroupedList {
-                optionsStyle: true
                 ConfigComboBox { // too much items for configselectionarray - I know it's not the best place to put this but I can change it later
                     text: Translation.tr("Popup position")
-                    buttonIcon: "my_location" 
+                    buttonIcon: "my_location"
                     currentValue: Config.options.notifications.position
                     fieldWidth: 50
                     onSelected: newValue => {
@@ -623,143 +744,6 @@ ContentPage {
                         text: Translation.tr("Wallpapers Toggle")
                         checked: Config.options.bar.utilButtons.showWallpaperToggle
                         onCheckedChanged: { Config.options.bar.utilButtons.showWallpaperToggle = checked }
-                    }
-                }
-            }
-        }
-
-        ContentSection {
-            shape: MaterialShape.Shape.Cookie12Sided
-            icon: "steppers"; title: Translation.tr("Workspaces")
-            GroupedList {
-                optionsStyle: true
-                ConfigSwitch {
-                    optionsStyle: true
-                    buttonIcon: "counter_1"; text: Translation.tr("Always show numbers")
-                    checked: Config.options.bar.workspaces.alwaysShowNumbers
-                    onCheckedChanged: { Config.options.bar.workspaces.alwaysShowNumbers = checked; }
-                }
-                ConfigSelectionArray {
-                    optionsStyle: true
-                    text: Translation.tr("Numbers style")
-                    icon: "looks_3"
-                    currentValue: JSON.stringify(Config.options.bar.workspaces.numberMap)
-                    onSelected: newValue => {
-                        Config.options.bar.workspaces.numberMap = JSON.parse(newValue)
-                    }
-                    options: [
-                        { displayName: Translation.tr("Normal"),    icon: "timer_10",        value: '[]' },
-                        { displayName: Translation.tr("Han chars"), icon: "glyphs",          value: '["一","二","三","四","五","六","七","八","九","十","十一","十二","十三","十四","十五","十六","十七","十八","十九","二十"]' },
-                        { displayName: Translation.tr("Roman"),     icon: "account_balance", value: '["I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII","XIII","XIV","XV","XVI","XVII","XVIII","XIX","XX"]' }
-                    ]
-                }
-                ConfigSwitch {
-                    optionsStyle: true
-                    buttonIcon: "award_star"; text: Translation.tr("Show app icons")
-                    checked: Config.options.bar.workspaces.showAppIcons
-                    onCheckedChanged: { Config.options.bar.workspaces.showAppIcons = checked; }
-                }
-                ConfigSpinBox {
-                    optionsStyle: true
-                    icon: "view_column"; text: Translation.tr("Workspaces shown")
-                    value: Config.options.bar.workspaces.shown
-                    from: 1; to: 30
-                    onValueChanged: { Config.options.bar.workspaces.shown = value; }
-                }
-                ConfigSelectionArray {
-                    optionsStyle: true
-                    text: Translation.tr("Indicator style")
-                    icon: "page_control"
-                    currentValue: Config.options.bar.workspaces.indicatorStyle ?? "icon"
-                    onSelected: newValue => {
-                        Config.options.bar.workspaces.indicatorStyle = newValue
-                    }
-                    options: [
-                        { displayName: Translation.tr("Dots"),  icon: "radio_button_checked",   value: "dot" },
-                        { displayName: Translation.tr("Icons"), icon: "interests",              value: "icon" },
-                    ]
-                }
-            }
-        }
-
-        ContentSection {
-            icon: "empty_dashboard"
-            shape: MaterialShape.Shape.Burst
-            title: Translation.tr("Resources")
-
-            GroupedList {
-                optionsStyle: true
-                ConfigRow {
-                    uniform: true
-                    ConfigSwitch {
-                        optionsStyle: true
-                        buttonIcon: "planner_review"
-                        text: Translation.tr("CPU")
-                        checked: Config.options.bar.resources.alwaysShowCpu
-                        onCheckedChanged: { Config.options.bar.resources.alwaysShowCpu = checked }
-                    }
-                    ConfigSwitch {
-                        optionsStyle: true
-                        buttonIcon: "thermostat"
-                        text: Translation.tr("CPU Temperature")
-                        checked: Config.options.bar.resources.alwaysShowCpuTemp
-                        onCheckedChanged: { Config.options.bar.resources.alwaysShowCpuTemp = checked }
-                    }
-                }
-                ConfigRow {
-                    uniform: true
-                    ConfigSwitch {
-                        optionsStyle: true
-                        buttonIcon: "memory"
-                        text: Translation.tr("RAM")
-                        checked: Config.options.bar.resources.alwaysShowRam
-                        onCheckedChanged: { Config.options.bar.resources.alwaysShowRam = checked }
-                    }
-                    ConfigSwitch {
-                        optionsStyle: true
-                        buttonIcon: "storage"
-                        text: Translation.tr("Disk")
-                        checked: Config.options.bar.resources.alwaysShowDisk
-                        onCheckedChanged: { Config.options.bar.resources.alwaysShowDisk = checked }
-                    }
-                }
-                ConfigRow {
-                    uniform: true
-                    ConfigSwitch {
-                        optionsStyle: true
-                        buttonIcon: "swap_horiz"
-                        text: Translation.tr("Swap")
-                        checked: Config.options.bar.resources.alwaysShowSwap
-                        onCheckedChanged: { Config.options.bar.resources.alwaysShowSwap = checked }
-                    }
-                }
-                ConfigSelectionArray {
-                    optionsStyle: true
-                    text: Translation.tr("Style")
-                    icon: "style"
-                    currentValue: Config.options.bar.resources.style
-                    onSelected: newValue => { Config.options.bar.resources.style = newValue; }
-                    options: [
-                        { displayName: Translation.tr("Filled"),    icon: "incomplete_circle",  value: "filled" },
-                        { displayName: Translation.tr("Outline"),   icon: "circles",            value: "outline" }
-                    ]
-                }
-                ConfigSwitch {
-                    optionsStyle: true
-                    buttonIcon: "decimal_increase"; text: Translation.tr("Show Percentage")
-                    checked: Config.options.bar.resources.showValue
-                    onCheckedChanged: { Config.options.bar.resources.showValue = checked; }
-                }
-                ConfigSpinBox {
-                    optionsStyle: true
-                    icon: "av_timer"
-                    text: Translation.tr("Polling interval (ms)")
-                    value: Config.options.resources.updateInterval
-                    from: 100
-                    to: 10000
-                    stepSize: 100
-                    onValueChanged: {
-                        Config.options.resources.updateInterval = value;
                     }
                 }
             }

@@ -43,6 +43,21 @@ Singleton {
         obj[keys[keys.length - 1]] = convertedValue;
     }
 
+    // Read one pending value per event loop so rapid clicks do not rebuild
+    // both panel orientations for intermediate positions.
+    property int pendingPosition: -1
+    function selectBarPosition(value) {
+        pendingPosition = value
+        Qt.callLater(applyBarPosition)
+    }
+    function applyBarPosition() {
+        const bar = root.options.bar
+        const bottom = !!(pendingPosition & 1)
+        const vertical = !!(pendingPosition & 2)
+        if (bar.bottom !== bottom) bar.bottom = bottom
+        if (bar.vertical !== vertical) bar.vertical = vertical
+    }
+
     Timer {
         id: fileReloadTimer
         interval: root.readWriteDelay
@@ -384,18 +399,6 @@ Singleton {
                 property bool showBackground: true
                 property bool verbose: true
                 property bool vertical: false
-                property JsonObject resources: JsonObject {
-                    property string style: "filled"
-                    property bool showValue: false
-                    property bool alwaysShowSwap: false
-                    property bool alwaysShowCpu: true
-                    property bool alwaysShowCpuTemp: false
-                    property bool alwaysShowDisk: false
-                    property bool alwaysShowRam: true
-                    property int memoryWarningThreshold: 95
-                    property int swapWarningThreshold: 85
-                    property int cpuWarningThreshold: 90
-                }
                 property JsonObject divider: JsonObject {
                     property string style: "rect" // rect - dot - space
                     property int spacing: 20
@@ -667,7 +670,7 @@ Singleton {
                 property int nonAppResultDelay: 30 // This prevents lagging when typing
                 property string engineBaseUrl: "https://www.google.com/search?q="
                 property list<string> excludedSites: ["quora.com", "facebook.com"]
-                property bool sloppy: false // Uses levenshtein distance based scoring instead of fuzzy sort. Very weird.
+                property bool sloppy: true // Levenshtein for new profiles.
                 property JsonObject prefix: JsonObject {
                     property bool showDefaultActionsWithoutPrefix: true
                     property string action: "/"

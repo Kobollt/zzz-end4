@@ -24,7 +24,7 @@ SpinBox {
     implicitWidth: leftPadding + contentItem.implicitWidth + rightPadding
     implicitHeight: baseHeight
 
-    opacity: root.enabled ? 1 : 0.4
+    opacity: root.enabled ? 1 : root.optionsStyle ? 0.72 : 0.4
 
     background: Rectangle {
         color: root.controlSurface
@@ -46,8 +46,10 @@ SpinBox {
             font.variableAxes: Appearance.font.variableAxes.numbers
             font.pixelSize: Appearance.font.pixelSize.small
             validator: root.validator
-            onTextChanged: {
-                root.value = parseFloat(text);
+            onEditingFinished: {
+                const next = Number(text)
+                if (text.trim() && Number.isFinite(next)) root.value = Math.max(root.from, Math.min(root.to, Math.round(next)))
+                text = Qt.binding(() => String(root.value))
             }
         }
     }
@@ -66,7 +68,7 @@ SpinBox {
         bottomRightRadius: root.innerButtonRadius
 
         color: root.down.pressed ? root.controlPressed :
-            root.down.hovered ? root.controlHover :
+            root.down.hovered ? (root.optionsStyle ? Qt.alpha(root.foreground, 0.09) : root.controlHover) :
             ColorUtils.transparentize(root.controlSurface)
         Behavior on color {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
@@ -94,7 +96,7 @@ SpinBox {
         bottomLeftRadius: root.innerButtonRadius
 
         color: root.up.pressed ? root.controlPressed :
-            root.up.hovered ? root.controlHover :
+            root.up.hovered ? (root.optionsStyle ? Qt.alpha(root.foreground, 0.09) : root.controlHover) :
             ColorUtils.transparentize(root.controlSurface)
         Behavior on color {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)

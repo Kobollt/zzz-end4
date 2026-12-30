@@ -101,6 +101,7 @@ ContentPage {
                             }
                         }
                     }
+                    WallpaperAction { text: Translation.tr("Change wallpaper"); Layout.alignment: Qt.AlignHCenter; Layout.maximumWidth: niriWrapperCol.width }
                     Rectangle {
                         Layout.fillWidth: true
                         implicitHeight: 24
@@ -133,7 +134,7 @@ ContentPage {
                 ConfigSwitch {
                     optionsStyle: true
                     buttonIcon: "preview"
-                    text: Translation.tr("Preview wallpaper")
+                    text: Translation.tr("Preview wallpapers on hover")
                     checked: Config.options.background.enableWallpaperPreview
                     onCheckedChanged: {
                         Config.options.background.enableWallpaperPreview = checked;

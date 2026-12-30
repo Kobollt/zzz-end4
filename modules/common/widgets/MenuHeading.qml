@@ -2,9 +2,10 @@ import QtQuick
 import qs.modules.common
 
 Text {
-    color: ZzzStyle.paper
+    property bool secondary: false
+    color: secondary ? ZzzStyle.accent : ZzzStyle.paper
     font.family: ZzzStyle.display
-    font.pixelSize: ZzzStyle.menuTitleSize
+    font.pixelSize: secondary ? 21 : ZzzStyle.menuTitleSize
     font.weight: Font.Black
     font.italic: true
     textFormat: Text.PlainText

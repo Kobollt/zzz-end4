@@ -1,4 +1,8 @@
 {
+  "Add widget": "Add widget",
+  "Change wallpaper": "Change wallpaper",
+  "Move all center widgets": "Move all center widgets",
+  "Center is empty": "Center is empty",
   "WAITING": "WAITING",
   "FINGERPRINT": "FINGERPRINT",
   "Check the request, then touch\nthe fingerprint sensor.": "Check the request, then touch\nthe fingerprint sensor.",
@@ -768,5 +772,8 @@
   "Network": "Network",
   "Current desktop wallpaper": "Current desktop wallpaper",
   "Choose a desktop wallpaper first.": "Choose a desktop wallpaper first.",
-  "After Apply, SDDM follows the desktop wallpaper, including future changes.": "After Apply, SDDM follows the desktop wallpaper, including future changes."
+  "After Apply, SDDM follows the desktop wallpaper, including future changes.": "After Apply, SDDM follows the desktop wallpaper, including future changes.",
+    "Screen": "Screen",
+    "Lock provider": "Lock provider",
+    "Drag to rearrange. Click to remove.": "Drag to rearrange. Click to remove."
 }

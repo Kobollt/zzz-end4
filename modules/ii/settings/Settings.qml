@@ -208,10 +208,7 @@ Scope {
             opacity: overlayMotion.surfaceOpacity
             enabled: overlayMotion.interactive
             motionEnabled: !overlayMotion.reducedMotion
-            onClicked: {
-                if (settingsContent.showingProfile) settingsContent.showingProfile = false
-                else panelWindow.hide()
-            }
+            onClicked: panelWindow.hide()
         }
         // SDDM-style stage shutter must be a window sibling, independent
         // of the page's opacity and rounded surface.

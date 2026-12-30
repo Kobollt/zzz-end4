@@ -152,4 +152,21 @@ Item {
             spacing: 30
         }
     }
+    // Paint only over edges where content continues beyond the viewport.
+    Repeater {
+        model: 2
+        Rectangle {
+            required property int index
+            width: view.width
+            height: 16
+            y: index ? view.height - height : 0
+            rotation: index ? 180 : 0
+            opacity: view.contentHeight > view.height && (index ? !view.atYEnd : !view.atYBeginning) ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 100 } }
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#70090a0d" }
+                GradientStop { position: 1; color: "#00090a0d" }
+            }
+        }
+    }
 }

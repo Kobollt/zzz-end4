@@ -10,17 +10,19 @@ ContentSubsection {
     property string sectionTitle
     property var layout
     property var getWidgetName: (id) => id
+    property var tryCrossLaneDrop: (index, x, y) => false
+    property var getWidgetIcon: (id) => "widgets"
     property var availableWidgets: []
     property var onUpdate: (list) => {}
 
     title: sectionTitle
     Layout.fillWidth: true
-    Layout.leftMargin: 8
-    Layout.topMargin: -4
+    Layout.leftMargin: 0
+    Layout.topMargin: 2
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 2
+        spacing: 10
 
         Item {
             Layout.fillWidth: true
@@ -29,7 +31,7 @@ ContentSubsection {
             Flow {
                 id: itemFlow
                 anchors.fill: parent
-                spacing: 2
+                spacing: 5
 
                 Repeater {
                     id: itemRepeater
@@ -42,14 +44,21 @@ ContentSubsection {
                         enableImplicitHeightAnimation: false
                         isDragging: dragHandler.active
                         leftmost: true; rightmost: true
-                        buttonIcon: "close"
+                        buttonIcon: root.getWidgetIcon(modelData)
+                        trailingIcon: "close"
+                        StyledToolTip { text: Translation.tr("Drag to rearrange. Click to remove.") }
                         buttonText: root.getWidgetName(modelData)
-                        toggled: !dragHandler.active
+                        toggled: dragHandler.active
+                        colText: toggled ? ZzzStyle.ink : ZzzStyle.paper
+                        colBackground: "#393a40"
+                        colBackgroundHover: ZzzStyle.controlHover
+                        colBackgroundToggled: ZzzStyle.accent
 
                         DragHandler {
                             id: dragHandler
                             target: null
 
+                            property bool wasDragging: false
                             function findNewIndex(dragX, dragY) {
                                 let newIndex = index
                                 let minDist = Infinity
@@ -71,11 +80,16 @@ ContentSubsection {
                             }
 
                             onActiveChanged: {
-                                if (!active) {
+                                if (active) { wasDragging = true; return }
+                                if (wasDragging) {
+                                    wasDragging = false
                                     dropIndicator.visible = false
                                     dropIndicator.targetIndex = -1
                                     const dragX = dragHandler.centroid.scenePosition.x
                                     const dragY = dragHandler.centroid.scenePosition.y
+                                    if (root.tryCrossLaneDrop(index, dragX, dragY)) return
+                                    const at = root.mapFromItem(null, dragX, dragY)
+                                    if (!root.contains(at)) return
                                     const newIndex = findNewIndex(dragX, dragY)
                                     if (newIndex !== index) {
                                         let list = root.layout.slice()
@@ -151,12 +165,23 @@ ContentSubsection {
             }
         }
 
-        ToolbarPairedFab {
+        RippleButton {
             objectName: "barLayoutAddWidget"
             Layout.rightMargin: 8
-            Layout.topMargin: -20
+            implicitWidth: 34
+            implicitHeight: 34
+            buttonRadius: 17
+            colBackground: dropdown.dropdownOpen ? ZzzStyle.accent : "#424349"
+            colBackgroundHover: ZzzStyle.controlHover
+            contentItem: MaterialSymbol {
+                text: dropdown.dropdownOpen ? "remove" : "add"
+                iconSize: 21
+                color: dropdown.dropdownOpen ? ZzzStyle.ink : ZzzStyle.paper
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
             Layout.alignment: Qt.AlignVCenter
-            iconText: dropdown.dropdownOpen ? "keyboard_arrow_up" : "add"
+            Accessible.name: Translation.tr("Add widget")
             onClicked: dropdown.dropdownOpen = !dropdown.dropdownOpen
         }
     }
@@ -194,14 +219,14 @@ ContentSubsection {
             asynchronous: true
             sourceComponent: Rectangle {
                 id: dropdownRect
-                implicitHeight: dropdownFlow.implicitHeight + 8
+                implicitHeight: dropdownFlow.implicitHeight + 16
                 color: "transparent"
                 radius: Appearance.rounding.large
 
                 Flow {
                     id: dropdownFlow
                     anchors { fill: parent; margins: 8 }
-                    spacing: 2
+                    spacing: 5
                     Repeater {
                         model: root.availableWidgets
                         delegate: SelectionGroupButton {
@@ -210,6 +235,9 @@ ContentSubsection {
                             enableImplicitWidthAnimation: false
                             enableImplicitHeightAnimation: false
                             leftmost: true; rightmost: true
+                            colText: ZzzStyle.paper
+                            colBackground: "#393a40"
+                            colBackgroundHover: ZzzStyle.controlHover
                             buttonText: modelData.name
                             buttonIcon: modelData.icon ?? ""
                             onClicked: {

@@ -272,7 +272,8 @@ ContentPage {
                             }
                             ConfigSelectionArray {
                                 optionsStyle: true
-                                Layout.fillWidth: false
+                                Layout.fillWidth: true
+                                compactLabels: true
                                 Layout.alignment: Qt.AlignRight
                                 currentValue: Config.options.policies.ai
                                 onSelected: newValue => { Config.options.policies.ai = newValue }
@@ -311,7 +312,8 @@ ContentPage {
                             }
                             ConfigSelectionArray {
                                 optionsStyle: true
-                                Layout.fillWidth: false
+                                Layout.fillWidth: true
+                                compactLabels: true
                                 Layout.alignment: Qt.AlignRight
                                 currentValue: Config.options.policies.weeb
                                 onSelected: newValue => { Config.options.policies.weeb = newValue }

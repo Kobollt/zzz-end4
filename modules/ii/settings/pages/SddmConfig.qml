@@ -209,8 +209,8 @@ ContentPage {
         implicitWidth: label.implicitWidth + 32
         hoverEnabled: true
         HoverHandler { enabled: key.enabled; cursorShape: Qt.PointingHandCursor }
-        scale: down ? .97 : hovered ? 1.01 : 1
-        opacity: enabled ? 1 : .45
+        scale: down ? .98 : 1
+        opacity: enabled ? 1 : .72
         Behavior on scale { NumberAnimation { duration: 135; easing.type: Easing.OutCubic } }
         background: Rectangle {
             radius: height/2
@@ -255,115 +255,90 @@ ContentPage {
             Action { materialIcon: "lock"; mainText: Translation.tr("Lock Screen"); selected: page.lockTab; onClicked: page.lockTab = true }
             Item { Layout.fillWidth: true }
         }
-        ConfigSelectionArray {
-            Layout.fillWidth: true
-            optionsStyle: true
-            enabled: page.lockTab || page.ready
-            text: Translation.tr("Clock panel")
+        ContentSection {
             icon: "schedule"
-            currentValue: page.lockTab ? Config.options.lock.clockPlate : page.loginClockPlate
-            options: [
-                {displayName: Translation.tr("Week"), icon: "calendar_month", value: 0},
-                {displayName: Translation.tr("Stickers"), icon: "style", value: 1},
-                {displayName: Translation.tr("Time of day"), icon: "light_mode", value: 2}
-            ]
-            onSelected: value => {
-                if (page.lockTab) Config.options.lock.clockPlate = value
-                else page.loginClockPlate = value
+            title: Translation.tr("Clock panel")
+            Timer {
+                id: clockSamples
+                property date now: new Date()
+                interval: 60000
+                running: page.visible
+                repeat: true
+                onTriggered: now = new Date()
             }
-        }
-        Rectangle {
-            id: frame
-            objectName: "accessPreviewFrame"
-            Layout.fillWidth: true
-            radius: 12
-            // A slim, opaque bezel encloses the live preview without wrapping
-            // its wallpaper blur/animated gear in another RHI layer or mask.
-            // Every rectangular viewport corner lies inside the rounded bezel.
-            readonly property int inset: Math.ceil(radius * (1 - Math.SQRT1_2)) + 1
-            readonly property real previewWidth: Math.max(1, width - 2 * inset)
-            implicitHeight: Math.round(previewWidth * 9/16) + 2 * inset
-            color: "#08080a"
-            border.width: 1
-            border.color: "#414145"
-            clip: true
-            NumberAnimation { id: entrance; target: frame; property: "opacity"; from: 0.25; to: 1; duration: 310; easing.type: Easing.OutQuart }
-            Item {
-                id: previewStage
-                objectName: "accessPreviewStage"
-                x: frame.inset; y: frame.inset
-                width: 1920; height: 1080; scale: frame.previewWidth/1920; transformOrigin: Item.TopLeft
-                // The wallpaper may zoom. Keep its scissored pixels inside
-                // the inset without even a temporary offscreen render target.
-                clip: true
-                Keys.onPressed: event => {
-                    // Preview has no password field: only synthetic amounts.
-                    if (event.key === Qt.Key_Backspace) sample.count = Math.max(0,sample.count-1)
-                    else if (event.key === Qt.Key_Delete || event.key === Qt.Key_Escape) sample.count = 0
-                    else if (event.key >= 0x20 && event.key < 0x01000000
-                            && !(event.modifiers & (Qt.ControlModifier|Qt.AltModifier|Qt.MetaModifier)))
-                        sample.count = Math.min(64,sample.count+1)
-                    else return
-                    sampleReset.restart()
-                    event.accepted = true
-                }
-                Image {
-                    id: previewWallpaper
-                    objectName: "accessPreviewWallpaper"
-                    anchors.fill: parent; fillMode: Image.PreserveAspectCrop
-                    source: page.previewRetained && page.still ? Qt.resolvedUrl(page.still) : ""
-                    asynchronous: true; sourceSize.width: 1300
-                    readonly property bool blurEnabled: page.lockTab ? Config.options.lock.blur.enable : page.loginBlurEnabled
-                    readonly property real blurZoom: page.lockTab ? Config.options.lock.blur.extraZoom : page.loginBlurZoom / 100
-                    readonly property real blurRadius: Math.min(42, (page.lockTab ? Config.options.lock.blur.radius : page.loginBlurRadius) * .18)
-                    readonly property int blurSamples: Math.max(1, Math.min(200, page.lockTab ? Config.options.lock.blur.size : page.loginBlurSamples))
-                    scale: blurEnabled ? blurZoom : 1
-                    layer.enabled: blurEnabled && blurSamples > 1 && (page.lockTab || GraphicsInfo.api !== GraphicsInfo.Software)
-                    layer.effect: GaussianBlur { radius: previewWallpaper.blurRadius; samples: Math.max(2, previewWallpaper.blurSamples) }
-                }
-                AccessFace {
-                    id: sample
-                    anchors.fill: parent
-                    accent: page.lockTab || page.autoAccent ? palette.accent : page.accent
-                    avatarPath: Qt.resolvedUrl(page.photo)
-                    equipmentPath: Qt.resolvedUrl(Quickshell.shellPath("assets/icons/equipment.png"))
-                    usePhoto: page.lockTab ? Config.options.lock.showPhoto : page.usePhoto
-                    heading: page.lockTab ? "" : "‹   ESC"
-                    languageCode: Translation.languageCode
-                    reservePlayerSpace: previewPlayer.visible
-                    clockPlate: page.lockTab ? Config.options.lock.clockPlate : page.loginClockPlate
-                    spinTime: page.lockTab ? Config.options.lock.gearTime : rotationTime.value
-                    shapes: !page.lockTab || Config.options.lock.materialShapeChars
-                    username: SystemInfo.username
-                    Timer { running: page.visible; interval: 10000; repeat: true; onTriggered: sample.currentTime = new Date() }
-                }
-                LockMediaCard {
-                    id: previewPlayer
-                    visible: page.lockTab && Config.options.lock.showMpv
-                        && !!MediaSelection.chooseLocalPlayer(MprisController.activePlayer, MprisController.players, true)
-                    opacity: Math.min(1, sample.splitProgress * 2)
-                    languageCode: Translation.languageCode
-                    accent: sample.accent
-                    width: implicitWidth; height: implicitHeight
-                    x: parent.width*.725-width/2; y: (parent.height-height)/2
-                    identity: Translation.tr("Preview")
-                    title: "Night Drive"
-                    artist: "Midnight Radio"
-                    playing: true
-                    timelineKnown: true
-                    position: 72
-                    duration: 192
-                    canSeek: true
-                    artUrl: Qt.resolvedUrl("../../lock/media-preview-cover.svg").toString()
-                    canPrevious: true; canToggle: true; canNext: true
-                }
-                SessionBar { showSession: !page.lockTab; sessionName: Translation.tr("Session"); wallpaperSource: page.previewRetained && page.still ? Qt.resolvedUrl(page.still) : ""; accent: sample.accent; languageCode: Translation.languageCode; layoutCode: ((WM.compositor === "niri" ? NiriXkb.currentLayoutCode : HyprlandXkb.currentLayoutCode) || "US").toUpperCase() }
-                MouseArea { anchors.fill: parent; onClicked: mouse => {
-                        previewStage.forceActiveFocus()
-                        if (sample.containsAvatar(mouse.x, mouse.y)) return
-                        sample.count = Math.min(64,sample.count+1); sampleReset.restart()
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+                Repeater {
+                    model: [Translation.tr("Week"), Translation.tr("Stickers"), Translation.tr("Time of day")]
+                    delegate: RippleButton {
+                        id: choice
+                        required property int index
+                        required property string modelData
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        Layout.preferredHeight: Math.max(126, Math.min(182, body.width / 5))
+                        enabled: page.lockTab || page.ready
+                        toggled: index === (page.lockTab ? Config.options.lock.clockPlate : page.loginClockPlate)
+                        buttonRadius: ZzzStyle.menuRadius
+                        padding: 0
+                        Accessible.name: modelData
+                        colBackground: ZzzStyle.menuCard
+                        colBackgroundHover: ZzzStyle.controlHover
+                        colBackgroundToggled: ZzzStyle.menuHighlight
+                        colBackgroundToggledHover: ZzzStyle.controlHover
+                        onClicked: {
+                            if (page.lockTab) Config.options.lock.clockPlate = index
+                            else page.loginClockPlate = index
+                        }
+                        contentItem: Item {
+                            Image {
+                                anchors.fill: parent
+                                anchors.margins: 7
+                                anchors.bottomMargin: 44
+                                source: page.still || ""
+                                sourceSize: Qt.size(22, 12)
+                                smooth: true
+                                asynchronous: true
+                                opacity: 0.32
+                            }
+                            Item {
+                                anchors.fill: parent
+                                anchors.margins: 7
+                                anchors.bottomMargin: 44
+                                ClockPlate {
+                                    now: clockSamples.now
+                                    style: choice.index
+                                    languageCode: Translation.languageCode
+                                    unit: Math.max(0, Math.min((parent.width - 12) / [524,326,456][style], (parent.height - 8) / 137) / 1.34)
+                                    y: (parent.height - height) / 2
+                                }
+                            }
+                            Rectangle {
+                                anchors.fill: parent
+                                color: "transparent"
+                                radius: ZzzStyle.menuRadius
+                                border.width: choice.toggled ? 2 : 1
+                                border.color: choice.toggled ? ZzzStyle.accent : "#19ffffff"
+                            }
+                            RowLayout {
+                                anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: 12 }
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    text: choice.modelData
+                                    elide: Text.ElideRight
+                                    color: choice.toggled ? ZzzStyle.accent : ZzzStyle.paper
+                                    font { family: ZzzStyle.body; pixelSize: 15; weight: Font.Black; italic: true }
+                                }
+                                MaterialSymbol {
+                                    text: choice.toggled ? "check_circle" : "radio_button_unchecked"
+                                    color: choice.toggled ? ZzzStyle.accent : ZzzStyle.muted
+                                    iconSize: 19
+                                }
+                            }
+                        }
                     }
-                    Timer { id: sampleReset; interval: 4500; onTriggered: sample.count = 0 } }
+                }
             }
         }
     ColumnLayout {
@@ -533,108 +508,115 @@ ContentPage {
             Layout.fillWidth: true
             spacing: 12
             GridLayout {
-                columns: 2
                 Layout.fillWidth: true
-                rowSpacing: 6; columnSpacing: 6
+                columns: body.width >= 680 ? 2 : 1
                 uniformCellWidths: true
-                uniformCellHeights: true
-                Action { Layout.fillWidth: true; materialIcon: "account_circle"; mainText: Translation.tr("Avatar"); onClicked: page.editImage(true) }
-                Action { Layout.fillWidth: true; materialIcon: "restart_alt"; mainText: Translation.tr("Use login avatar"); onClicked: { Config.options.lock.avatarPath = ""; Config.options.lock.showPhoto = true } }
-                Action { Layout.fillWidth: true; materialIcon: "wallpaper"; mainText: Translation.tr("Wallpaper"); onClicked: { GlobalStates.wallpaperSelectorTarget = "lockWall"; GlobalStates.wallpaperSelectorOpen = true } }
-                Action { Layout.fillWidth: true; materialIcon: "sync"; mainText: Translation.tr("Use desktop wallpaper"); enabled: !!Config.options.background.lockWall; onClicked: Config.options.background.lockWall = "" }
+                columnSpacing: 12
+                rowSpacing: 12
+                ContentSection {
+                    Layout.alignment: Qt.AlignTop
+                    icon: "lock"
+                    title: Translation.tr("Lock screen")
+                    shape: MaterialShape.Shape.Pentagon
+
+                    GroupedList {
+                        optionsStyle: true
+                        ConfigSelectionArray {
+                            optionsStyle: true
+                            compactLabels: true
+                            icon: "lock"
+                            text: Translation.tr("Lock provider")
+                            currentValue: Config.options.lock.useHyprlock
+                            options: [{ displayName: "Shell Zenless", icon: "lock", value: false },
+                                      { displayName: "Hyprlock", icon: "water_drop", value: true }]
+                            onSelected: enabled => Config.options.lock.useHyprlock = enabled
+                        }
+                        ConfigSwitch {
+                            optionsStyle: true
+                            buttonIcon: "account_circle"
+                            text: Translation.tr("Launch on startup")
+                            checked: Config.options.lock.launchOnStartup
+                            onCheckedChanged: { Config.options.lock.launchOnStartup = checked }
+                        }
+                        ConfigSwitch {
+                            optionsStyle: true
+                            buttonIcon: "widgets"
+                            enabled: WM.compositor !== "niri"
+                            text: Translation.tr("Show Widgets")
+                            checked: Config.options.lock.showWidgets
+                            onCheckedChanged: { Config.options.lock.showWidgets = checked }
+                        }
+                        ConfigSwitch {
+                            optionsStyle: true
+                            buttonIcon: "tools_installation_kit"
+                            text: Translation.tr("Show Toolbars")
+                            checked: Config.options.lock.showToolbars
+                            onCheckedChanged: { Config.options.lock.showToolbars = checked }
+                        }
+                        ConfigSwitch {
+                            optionsStyle: true
+                            buttonIcon: "music_note"
+                            enabled: Config.options.lock.showToolbars
+                            text: Translation.tr("Show media player info")
+                            checked: Config.options.lock.showMedia
+                            onCheckedChanged: { Config.options.lock.showMedia = checked }
+                        }
+                        ConfigSwitch {
+                            optionsStyle: true
+                            text: Translation.tr("Show media player")
+                            buttonIcon: "music_note"
+                            checked: Config.options.lock.showMpv
+                            onCheckedChanged: Config.options.lock.showMpv = checked
+                        }
+                    }
+
+                }
+                ContentSection {
+                    Layout.alignment: Qt.AlignTop
+                    icon: "palette"
+                    title: Translation.tr("Appearance")
+                    GroupedList {
+                        optionsStyle: true
+
+                        ConfigSpinBox {
+                            optionsStyle: true
+                            text: Translation.tr("Gear rotation (ms)"); icon: "rotate_right"
+                            from: 80; to: 450; stepSize: 10
+                            value: Config.options.lock.gearTime
+                            onValueChanged: Config.options.lock.gearTime = value
+                        }
+                        ConfigSwitch {
+                            optionsStyle: true
+                            text: Translation.tr("Show avatar"); buttonIcon: "person"
+                            checked: Config.options.lock.showPhoto
+                            onCheckedChanged: Config.options.lock.showPhoto = checked
+                        }
+                        ConfigSwitch {
+                            optionsStyle: true
+                            visible: page.hasVideo
+                            text: Translation.tr("Lock intro video"); buttonIcon: "movie"
+                            checked: Config.options.lock.videoIntro
+                            onCheckedChanged: Config.options.lock.videoIntro = checked
+                        }
+                        ConfigSwitch {
+                            optionsStyle: true
+                            text: Translation.tr("Animate video and GIF wallpaper"); buttonIcon: "play_circle"
+                            checked: Config.options.lock.animateWallpaper
+                            onCheckedChanged: Config.options.lock.animateWallpaper = checked
+                        }
+                        ConfigSwitch {
+                            optionsStyle: true
+                            visible: Config.options.lock.useHyprlock && Config.options.background.centeredWallpaper
+                            text: Translation.tr("Centered wallpaper on lock"); buttonIcon: "image"
+                            checked: Config.options.background.centeredWallpaperOnlyWhenLocked
+                            onCheckedChanged: Config.options.background.centeredWallpaperOnlyWhenLocked = checked
+                        }
+
+                    }
+                }
             }
-            GroupedList {
-                optionsStyle: true
-
-                ConfigSpinBox {
-                    optionsStyle: true
-                    text: Translation.tr("Gear rotation (ms)"); icon: "rotate_right"
-                    from: 80; to: 450; stepSize: 10
-                    value: Config.options.lock.gearTime
-                    onValueChanged: Config.options.lock.gearTime = value
-                }
-                ConfigSwitch {
-                    optionsStyle: true
-                    text: Translation.tr("Show avatar"); buttonIcon: "person"
-                    checked: Config.options.lock.showPhoto
-                    onCheckedChanged: Config.options.lock.showPhoto = checked
-                }
-                ConfigSwitch {
-                    optionsStyle: true
-                    visible: page.hasVideo
-                    text: Translation.tr("Lock intro video"); buttonIcon: "movie"
-                    checked: Config.options.lock.videoIntro
-                    onCheckedChanged: Config.options.lock.videoIntro = checked
-                }
-                ConfigSwitch {
-                    optionsStyle: true
-                    text: Translation.tr("Animate video and GIF wallpaper"); buttonIcon: "play_circle"
-                    checked: Config.options.lock.animateWallpaper
-                    onCheckedChanged: Config.options.lock.animateWallpaper = checked
-                }
-                ConfigSwitch {
-                    optionsStyle: true
-                    visible: Config.options.lock.useHyprlock && Config.options.background.centeredWallpaper
-                    text: Translation.tr("Centered wallpaper on lock"); buttonIcon: "image"
-                    checked: Config.options.background.centeredWallpaperOnlyWhenLocked
-                    onCheckedChanged: Config.options.background.centeredWallpaperOnlyWhenLocked = checked
-                }
-
-            }
-        ContentSection {
-            icon: "lock"
-            title: Translation.tr("Lock screen")
-            shape: MaterialShape.Shape.Pentagon
-
-            GroupedList {
-                optionsStyle: true
-                ConfigSwitch {
-                    optionsStyle: true
-                    buttonIcon: "water_drop"
-                    text: Translation.tr("Use Hyprlock (instead of Quickshell)")
-                    checked: Config.options.lock.useHyprlock
-                    onCheckedChanged: { Config.options.lock.useHyprlock = checked }
-                }
-                ConfigSwitch {
-                    optionsStyle: true
-                    buttonIcon: "account_circle"
-                    text: Translation.tr("Launch on startup")
-                    checked: Config.options.lock.launchOnStartup
-                    onCheckedChanged: { Config.options.lock.launchOnStartup = checked }
-                }
-                ConfigSwitch {
-                    optionsStyle: true
-                    buttonIcon: "widgets"
-                    enabled: WM.compositor !== "niri"
-                    text: Translation.tr("Show Widgets")
-                    checked: Config.options.lock.showWidgets
-                    onCheckedChanged: { Config.options.lock.showWidgets = checked }
-                }
-                ConfigSwitch {
-                    optionsStyle: true
-                    buttonIcon: "tools_installation_kit"
-                    text: Translation.tr("Show Toolbars")
-                    checked: Config.options.lock.showToolbars
-                    onCheckedChanged: { Config.options.lock.showToolbars = checked }
-                }
-                ConfigSwitch {
-                    optionsStyle: true
-                    buttonIcon: "music_note"
-                    enabled: Config.options.lock.showToolbars
-                    text: Translation.tr("Show media player info")
-                    checked: Config.options.lock.showMedia
-                    onCheckedChanged: { Config.options.lock.showMedia = checked }
-                }
-                ConfigSwitch {
-                    optionsStyle: true
-                    text: Translation.tr("Show media player")
-                    buttonIcon: "music_note"
-                    checked: Config.options.lock.showMpv
-                    onCheckedChanged: Config.options.lock.showMpv = checked
-                }
-            }
-
-            ContentSubsection {
+            ContentSection {
+                icon: "security"
                 title: Translation.tr("Security")
                 GroupedList {
                     optionsStyle: true
@@ -658,6 +640,17 @@ ContentPage {
                 }
             }
 
+            GridLayout {
+                columns: 2
+                Layout.fillWidth: true
+                rowSpacing: 6; columnSpacing: 6
+                uniformCellWidths: true
+                uniformCellHeights: true
+                Action { Layout.fillWidth: true; materialIcon: "account_circle"; mainText: Translation.tr("Avatar"); onClicked: page.editImage(true) }
+                Action { Layout.fillWidth: true; materialIcon: "restart_alt"; mainText: Translation.tr("Use login avatar"); onClicked: { Config.options.lock.avatarPath = ""; Config.options.lock.showPhoto = true } }
+                Action { Layout.fillWidth: true; materialIcon: "wallpaper"; mainText: Translation.tr("Wallpaper"); onClicked: { GlobalStates.wallpaperSelectorTarget = "lockWall"; GlobalStates.wallpaperSelectorOpen = true } }
+                Action { Layout.fillWidth: true; materialIcon: "sync"; mainText: Translation.tr("Use desktop wallpaper"); enabled: !!Config.options.background.lockWall; onClicked: Config.options.background.lockWall = "" }
+            }
             ContentSubsection {
                 title: Translation.tr("Style: General")
                 GroupedList {
@@ -702,6 +695,99 @@ ContentPage {
                 }
             }
         }
+        Rectangle {
+            id: frame
+            objectName: "accessPreviewFrame"
+            Layout.fillWidth: true
+            radius: 12
+            // A slim, opaque bezel encloses the live preview without wrapping
+            // its wallpaper blur/animated gear in another RHI layer or mask.
+            // Every rectangular viewport corner lies inside the rounded bezel.
+            readonly property int inset: Math.ceil(radius * (1 - Math.SQRT1_2)) + 1
+            readonly property real previewWidth: Math.max(1, width - 2 * inset)
+            implicitHeight: Math.round(previewWidth * 9/16) + 2 * inset
+            color: "#08080a"
+            border.width: 1
+            border.color: "#414145"
+            clip: true
+            NumberAnimation { id: entrance; target: frame; property: "opacity"; from: 0.25; to: 1; duration: 310; easing.type: Easing.OutQuart }
+            Item {
+                id: previewStage
+                objectName: "accessPreviewStage"
+                x: frame.inset; y: frame.inset
+                width: 1920; height: 1080; scale: frame.previewWidth/1920; transformOrigin: Item.TopLeft
+                // The wallpaper may zoom. Keep its scissored pixels inside
+                // the inset without even a temporary offscreen render target.
+                clip: true
+                Keys.onPressed: event => {
+                    // Preview has no password field: only synthetic amounts.
+                    if (event.key === Qt.Key_Backspace) sample.count = Math.max(0,sample.count-1)
+                    else if (event.key === Qt.Key_Delete || event.key === Qt.Key_Escape) sample.count = 0
+                    else if (event.key >= 0x20 && event.key < 0x01000000
+                            && !(event.modifiers & (Qt.ControlModifier|Qt.AltModifier|Qt.MetaModifier)))
+                        sample.count = Math.min(64,sample.count+1)
+                    else return
+                    sampleReset.restart()
+                    event.accepted = true
+                }
+                Image {
+                    id: previewWallpaper
+                    objectName: "accessPreviewWallpaper"
+                    anchors.fill: parent; fillMode: Image.PreserveAspectCrop
+                    source: page.previewRetained && page.still ? Qt.resolvedUrl(page.still) : ""
+                    asynchronous: true; sourceSize.width: 1300
+                    readonly property bool blurEnabled: page.lockTab ? Config.options.lock.blur.enable : page.loginBlurEnabled
+                    readonly property real blurZoom: page.lockTab ? Config.options.lock.blur.extraZoom : page.loginBlurZoom / 100
+                    readonly property real blurRadius: Math.min(42, (page.lockTab ? Config.options.lock.blur.radius : page.loginBlurRadius) * .18)
+                    readonly property int blurSamples: Math.max(1, Math.min(200, page.lockTab ? Config.options.lock.blur.size : page.loginBlurSamples))
+                    scale: blurEnabled ? blurZoom : 1
+                    layer.enabled: blurEnabled && blurSamples > 1 && (page.lockTab || GraphicsInfo.api !== GraphicsInfo.Software)
+                    layer.effect: GaussianBlur { radius: previewWallpaper.blurRadius; samples: Math.max(2, previewWallpaper.blurSamples) }
+                }
+                AccessFace {
+                    id: sample
+                    anchors.fill: parent
+                    accent: page.lockTab || page.autoAccent ? palette.accent : page.accent
+                    avatarPath: Qt.resolvedUrl(page.photo)
+                    equipmentPath: Qt.resolvedUrl(Quickshell.shellPath("assets/icons/equipment.png"))
+                    usePhoto: page.lockTab ? Config.options.lock.showPhoto : page.usePhoto
+                    heading: page.lockTab ? "" : "‹   ESC"
+                    languageCode: Translation.languageCode
+                    reservePlayerSpace: previewPlayer.visible
+                    clockPlate: page.lockTab ? Config.options.lock.clockPlate : page.loginClockPlate
+                    spinTime: page.lockTab ? Config.options.lock.gearTime : rotationTime.value
+                    shapes: !page.lockTab || Config.options.lock.materialShapeChars
+                    username: SystemInfo.username
+                    Timer { running: page.visible; interval: 10000; repeat: true; onTriggered: sample.currentTime = new Date() }
+                }
+                LockMediaCard {
+                    id: previewPlayer
+                    visible: page.lockTab && Config.options.lock.showMpv
+                        && !!MediaSelection.chooseLocalPlayer(MprisController.activePlayer, MprisController.players, true)
+                    opacity: Math.min(1, sample.splitProgress * 2)
+                    languageCode: Translation.languageCode
+                    accent: sample.accent
+                    width: implicitWidth; height: implicitHeight
+                    x: parent.width*.725-width/2; y: (parent.height-height)/2
+                    identity: Translation.tr("Preview")
+                    title: "Night Drive"
+                    artist: "Midnight Radio"
+                    playing: true
+                    timelineKnown: true
+                    position: 72
+                    duration: 192
+                    canSeek: true
+                    artUrl: Qt.resolvedUrl("../../lock/media-preview-cover.svg").toString()
+                    canPrevious: true; canToggle: true; canNext: true
+                }
+                SessionBar { showSession: !page.lockTab; sessionName: Translation.tr("Session"); wallpaperSource: page.previewRetained && page.still ? Qt.resolvedUrl(page.still) : ""; accent: sample.accent; languageCode: Translation.languageCode; layoutCode: ((WM.compositor === "niri" ? NiriXkb.currentLayoutCode : HyprlandXkb.currentLayoutCode) || "US").toUpperCase() }
+                MouseArea { anchors.fill: parent; onClicked: mouse => {
+                        previewStage.forceActiveFocus()
+                        if (sample.containsAvatar(mouse.x, mouse.y)) return
+                        sample.count = Math.min(64,sample.count+1); sampleReset.restart()
+                    }
+                    Timer { id: sampleReset; interval: 4500; onTriggered: sample.count = 0 } }
+            }
         }
     }
 }

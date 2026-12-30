@@ -4,7 +4,7 @@ set -euo pipefail
 repo=$(realpath "$(dirname "$0")/../..")
 render=${ZZZ_QA_RENDER_NODE:-/dev/dri/renderD128}
 fixture=${1:-scroll}
-case "$fixture" in scroll|scroll-heavy|search|artwork|osd-search|heavy|bar-preview|layout-menu) ;; *) exit 2 ;; esac
+case "$fixture" in scroll|scroll-heavy|search|artwork|osd-search|heavy|bar-preview|layout-menu|approved-layout) ;; *) exit 2 ;; esac
 work=$(mktemp -d /tmp/zzz-overview-gpu.XXXXXX)
 trap 'if [[ -n ${ZZZ_QA_LOG_PATH:-} && -f "$work/qs.log" ]]; then cp "$work/qs.log" "$ZZZ_QA_LOG_PATH"; fi; if [[ -n ${ZZZ_QA_ARTWORK_DIR:-} && -f "$work/baked.png" ]]; then cp "$work"/{legacy,baked}.png "$ZZZ_QA_ARTWORK_DIR/"; fi; if [[ -n ${ZZZ_QA_HEAVY_DIR:-} && -f "$work/shape-grid.png" ]]; then mkdir -p "$ZZZ_QA_HEAVY_DIR"; cp "$work/shape-grid.png" "$ZZZ_QA_HEAVY_DIR/"; fi; rm -rf -- "$work"' EXIT
 mkdir -p "$work"/{config/illogical-impulse,config/niri,state,cache,data,home,run,fixture,project,bin}
@@ -25,6 +25,8 @@ if [[ "$fixture" == search ]]; then
     cp "$repo/tests/settings-search/inline-options.qml" "$work/fixture/shell.qml"
 elif [[ "$fixture" == osd-search ]]; then
     cp "$repo/tests/options-scroll/osd-search.qml" "$work/fixture/shell.qml"
+elif [[ "$fixture" == approved-layout ]]; then
+    cp "$repo/tests/options-scroll/approved-layout.qml" "$work/fixture/shell.qml"
 elif [[ "$fixture" == layout-menu ]]; then
     cp "$repo/tests/options-scroll/layout-menu.qml" "$work/fixture/shell.qml"
 elif [[ "$fixture" == bar-preview ]]; then
@@ -67,6 +69,10 @@ bwrap --unshare-all --die-with-parent --ro-bind / / --proc /proc --dev /dev --di
         timeout 38s quickshell --no-color -p /tmp/qa/fixture/shell.qml > /tmp/qa/qs.log 2>&1 || true
         grep -E "QA_|QRhi|OpenGL renderer|GL_RENDERER|RHI backend|TypeError:|ReferenceError:|ShaderEffect.*[Ee]rror|Failed.*shader" /tmp/qa/qs.log | tail -100
         grep -Ei "GL renderer|GL_RENDERER|EGL vendor|GLES2 renderer|DRM device" /tmp/qa/sway.log | head -15 || true
+        if [[ "$QA_FIXTURE" == approved-layout ]]; then
+            grep -q "QA_PASS_APPROVED_LAYOUT" /tmp/qa/qs.log
+            exit
+        fi
         if [[ "$QA_FIXTURE" == layout-menu ]]; then
             grep -q "QA_PASS_LAYOUT_MENU" /tmp/qa/qs.log
             exit

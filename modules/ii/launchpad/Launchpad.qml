@@ -490,7 +490,7 @@ Scope {
                             spacing: 10
                             z: 5
                             MenuHeading { text: "MORE"; height: parent.height }
-                            MenuHeading { text: "APPS"; height: parent.height; font.pixelSize: 23; color: ZzzStyle.accent }
+                            MenuHeading { text: "APPS"; height: parent.height; secondary: true }
                         }
                         Rectangle {
                             anchors.right: parent.right
@@ -524,6 +524,7 @@ Scope {
                             color: ZzzStyle.menuCard
                             border.width: 1
                             border.color: searchField.activeFocus ? ZzzStyle.accent : ZzzStyle.menuEdge
+                            Behavior on border.color { ColorAnimation { duration: 130 } }
                             z: 5
 
                             // One hint in all focus states. The editable field

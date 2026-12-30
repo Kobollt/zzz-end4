@@ -20,7 +20,7 @@ RowLayout {
         spacing: 10
         OptionalMaterialSymbol {
             icon: root.icon
-            opacity: root.enabled ? 1 : 0.4
+            opacity: root.enabled ? 1 : root.optionsStyle ? 0.72 : 0.4
         }
         StyledText {
             id: labelWidget
@@ -32,7 +32,7 @@ RowLayout {
             font.family: root.optionsStyle ? ZzzStyle.body : Appearance.font.family.main
             font.italic: false
             color: root.optionsStyle ? ZzzStyle.paper : Appearance.colors.colOnSecondaryContainer
-            opacity: root.enabled ? 1 : 0.4
+            opacity: root.enabled ? 1 : root.optionsStyle ? 0.72 : 0.4
         }
     }
 

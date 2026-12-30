@@ -11,10 +11,10 @@ Item {
     property real horizontalPadding: 10
     property real verticalPadding: 5
     property alias font: tooltipTextObject.font
-    implicitWidth: tooltipTextObject.implicitWidth + 2 * root.horizontalPadding
+    implicitWidth: tooltipTextObject.width + 2 * root.horizontalPadding
     implicitHeight: tooltipTextObject.implicitHeight + 2 * root.verticalPadding
 
-    property bool isVisible: backgroundRectangle.implicitHeight > 0
+    property bool isVisible: backgroundRectangle.opacity > 0
 
     Rectangle {
         id: backgroundRectangle
@@ -22,30 +22,25 @@ Item {
             bottom: root.bottom
             horizontalCenter: root.horizontalCenter
         }
-        color: Appearance?.colors.colTooltip ?? "#3C4043"
-        radius: Appearance?.rounding.verysmall ?? 7
+        color: "#f51b1d22"
+        border.width: 1
+        border.color: ZzzStyle.menuEdge
+        radius: 13
         opacity: shown ? 1 : 0
-        implicitWidth: shown ? (tooltipTextObject.implicitWidth + 2 * root.horizontalPadding) : 0
-        implicitHeight: shown ? (tooltipTextObject.implicitHeight + 2 * root.verticalPadding) : 0
+        implicitWidth: root.implicitWidth
+        implicitHeight: root.implicitHeight
         clip: true
 
-        Behavior on implicitWidth {
-            animation: Appearance?.animation.elementMoveFast.numberAnimation.createObject(this)
-        }
-        Behavior on implicitHeight {
-            animation: Appearance?.animation.elementMoveFast.numberAnimation.createObject(this)
-        }
-        Behavior on opacity {
-            animation: Appearance?.animation.elementMoveFast.numberAnimation.createObject(this)
-        }
+        Behavior on opacity { NumberAnimation { duration: 115; easing.type: Easing.OutQuad } }
 
         StyledText {
             id: tooltipTextObject
             anchors.centerIn: parent
+            width: Math.min(380, implicitWidth)
             text: root.text
             font.pixelSize: Appearance?.font.pixelSize.smaller ?? 14
             font.hintingPreference: Font.PreferNoHinting // Prevent shaky text
-            color: Appearance?.colors.colOnTooltip ?? "#FFFFFF"
+            color: ZzzStyle.paper
             wrapMode: Text.Wrap
         }
     }   

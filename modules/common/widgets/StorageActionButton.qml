@@ -48,9 +48,12 @@ AbstractButton {
     Accessible.name: text
     Accessible.selected: selected
     HoverHandler { enabled: root.enabled; cursorShape: Qt.PointingHandCursor }
-    ToolTip.visible: (root.hovered || root.keyboardFocusOutline) && (root.toolTipText !== "" || root.compact || title.truncated)
-    ToolTip.text: root.toolTipText || (root.subtitle ? root.text + " · " + root.subtitle : root.text)
-    ToolTip.delay: 350
+    StyledToolTip {
+        extraVisibleCondition: false
+        alternativeVisibleCondition: (root.hovered || root.keyboardFocusOutline) && (root.toolTipText !== "" || root.compact || title.truncated)
+        text: root.toolTipText || (root.subtitle ? root.text + " · " + root.subtitle : root.text)
+        delay: 350
+    }
     background: StorageChoiceSurface {
         id: tile
         selected: root.selected
@@ -59,15 +62,16 @@ AbstractButton {
         pressed: root.enabled && root.down
         focusOutline: root.keyboardFocusOutline
         motionEnabled: root.motionEnabled
-        restingColor: root.visualStyle === "profile" ? ZzzStyle.menuProfile : root.visualStyle === "navigation" ? "transparent" : ZzzStyle.menuCard
+        restingColor: root.visualStyle === "profile" ? ZzzStyle.menuProfile : (root.visualStyle === "navigation" || root.visualStyle === "utility") ? "transparent" : "#e0303238"
         radius: root.visualStyle === "profile" ? 17 : height/2
         border.width: focusOutline ? 2 : 1
-        border.color: focusOutline ? ZzzStyle.paper : root.selected ? Qt.alpha(ZzzStyle.accent, 0.38) : root.visualStyle === "navigation" ? "transparent" : ZzzStyle.menuEdge
+        border.color: focusOutline ? ZzzStyle.paper : root.selected ? Qt.alpha(ZzzStyle.accent, 0.38) : (root.visualStyle === "navigation" || root.visualStyle === "utility") ? "transparent" : ZzzStyle.menuEdge
     }
     contentItem: Item {
+        TextMetrics { id: utilityMetrics; font.family: ZzzStyle.body; font.pixelSize: 17; font.weight: Font.DemiBold; text: root.text }
         Item {
             id: leadingSlot
-            readonly property real center: root.compact ? parent.width / 2 : 27
+            readonly property real center: root.compact ? parent.width / 2 : root.visualStyle === "utility" ? Math.max(21,(parent.width - Math.min(utilityMetrics.width, parent.width - 44) - 42)/2 + 21) : 27
             x: center - width / 2
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(42, parent.width)
@@ -81,7 +85,7 @@ AbstractButton {
                 anchors.centerIn: parent
                 width: Math.min(37, parent.width); height: width; radius: width/2
                 visible: root.visualStyle === "navigation"
-                color: root.selected ? ZzzStyle.ink : ZzzStyle.menuCard
+                color: "#35363c"
             }
             MaterialSymbol {
                 anchors.centerIn: parent
@@ -91,14 +95,14 @@ AbstractButton {
                 text: root.iconName
                 iconSize: root.iconPixelSize
                 rotation: root.iconRotation
-                color: root.visualStyle === "navigation" ? (root.selected ? ZzzStyle.accent : ZzzStyle.paper) : tile.foreground
+                color: root.visualStyle === "utility" ? ZzzStyle.accent : root.visualStyle === "navigation" ? (root.selected ? ZzzStyle.muted : ZzzStyle.paper) : tile.foreground
             }
         }
         Column {
             visible: !root.compact
-            x: 58
+            x: root.visualStyle === "utility" ? leadingSlot.x + leadingSlot.width : 58
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(0, parent.width - (root.showChevron ? (root.visualStyle === "profile" ? 94 : 104) : 68))
+            width: Math.max(0, parent.width - x - (root.showChevron ? (root.visualStyle === "profile" ? 36 : 46) : 10))
             spacing: 1
             Text {
                 id: title

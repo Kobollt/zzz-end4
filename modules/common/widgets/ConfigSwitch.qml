@@ -9,7 +9,8 @@ RippleButton {
     property bool optionsStyle: false
     property string buttonIcon
     property alias iconSize: iconWidget.iconSize
-    colBackgroundHover: "transparent"
+    opacity: enabled ? 1 : optionsStyle ? 0.72 : 0.4
+    colBackgroundHover: optionsStyle ? "#0cffffff" : "transparent"
     rippleEnabled: !optionsStyle
     buttonRadius: optionsStyle ? 14 : Appearance.rounding.small
 
@@ -43,11 +44,15 @@ RippleButton {
         }
         StyledSwitch {
             id: switchWidget
-            activeColor: root.optionsStyle ? ZzzStyle.accent : Appearance.colors.colPrimaryContainer
+            steady: root.optionsStyle
+            activeColor: root.optionsStyle ? (root.enabled ? ZzzStyle.accent : ZzzStyle.menuHighlight) : Appearance.colors.colPrimaryContainer
             inactiveColor: root.optionsStyle ? ZzzStyle.controlSurface : Appearance.m3colors.m3surfaceBright
+            // A single click owner keeps the thumb bound to the setting.
+            focusPolicy: root.optionsStyle ? Qt.NoFocus : Qt.StrongFocus
+            checkable: !root.optionsStyle
             down: root.down
             useShadowEffect: !root.optionsStyle
-            thumbColor: root.optionsStyle ? (root.checked ? ZzzStyle.controlAccentThumb : ZzzStyle.controlThumb) : Appearance.colors.colPrimary
+            thumbColor: root.optionsStyle ? (root.enabled && root.checked ? ZzzStyle.controlAccentThumb : ZzzStyle.controlThumb) : Appearance.colors.colPrimary
             Layout.fillWidth: false
             checked: root.checked
             onClicked: root.clicked()

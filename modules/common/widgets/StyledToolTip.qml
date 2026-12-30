@@ -10,13 +10,18 @@ ToolTip {
     property bool alternativeVisibleCondition: false
 
     readonly property bool internalVisibleCondition: (extraVisibleCondition && (parent.hovered === undefined || parent?.hovered)) || alternativeVisibleCondition
-    verticalPadding: 5
-    horizontalPadding: 10
+    // Positive popup margins let Qt clamp the panel to the current window.
+    // Keep it off the hovered item to avoid covering adjacent controls.
+    margins: 8
+    y: parent ? parent.height + 5 : 0
+    verticalPadding: 8
+    horizontalPadding: 13
     background: null
     font {
-        family: Appearance.font.family.main
+        family: ZzzStyle.body
         variableAxes: Appearance.font.variableAxes.main
-        pixelSize: Appearance?.font.pixelSize.smaller ?? 14
+        pixelSize: 14
+        weight: Font.DemiBold
         hintingPreference: Font.PreferNoHinting // Prevent shaky text
     }
 

@@ -270,8 +270,7 @@ Item {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 text: "FILES"
-                color: ZzzStyle.accent
-                font.pixelSize: 20
+                secondary: true
                 minimumPixelSize: 11
             }
         }
@@ -314,6 +313,8 @@ Item {
                     x: 58; y: 6
                     width: parent.width - 105
                     text: row.modelData.title
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 14
                     elide: Text.ElideRight
                     font { family: ZzzStyle.body; pixelSize: 19; weight: Font.Black; italic: true }
                     color: row.foreground
@@ -392,8 +393,7 @@ Item {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 text: root.previewLoading ? "…" : root.previewError ? "—" : root.previewTruncated ? "40+" : String(root.previewEntries.length) + (root.previewEntries.length === 1 ? " ITEM" : " ITEMS")
-                color: ZzzStyle.accent
-                font.pixelSize: 20
+                secondary: true
                 minimumPixelSize: 11
             }
         }

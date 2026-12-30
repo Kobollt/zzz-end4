@@ -91,7 +91,7 @@ Item {
         keyNavigationEnabled: false
         model: root.filteredApps
 
-        property int columns: Math.max(1, Math.min(7, Math.floor(width / 112)))
+        property int columns: Math.max(1, Math.min(7, Math.floor(width / 124)))
         cellWidth: width / columns
         cellHeight: height / (height >= 360 ? 3 : 2)
 
@@ -150,7 +150,8 @@ Item {
                     id: iconBox
                     readonly property bool hot: mouseArea.containsMouse || isFocused
                     anchors.fill: parent
-                    radius: 14
+                    radius: ZzzStyle.menuRadius
+                    Behavior on color { ColorAnimation { duration: 130 } }
                     color: hot ? ZzzStyle.menuHighlight : ZzzStyle.menuCard
                     clip: true
 
@@ -211,6 +212,8 @@ Item {
                         color: iconBox.hot ? ZzzStyle.accent : ZzzStyle.paper
                         font.family: ZzzStyle.body
                         font.pixelSize: 13
+                        minimumPixelSize: 11
+                        fontSizeMode: Text.HorizontalFit
                         font.bold: true
                         font.italic: true
                         elide: Text.ElideRight

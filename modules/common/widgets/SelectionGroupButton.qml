@@ -11,6 +11,7 @@ GroupButton {
     id: root
     bounce: false
     property string buttonIcon
+    property string trailingIcon: ""
     property bool centerLabel: false
     property bool leftmost: false
     property bool rightmost: false
@@ -61,11 +62,23 @@ GroupButton {
             StyledText {
                 id: textItem
                 anchors.centerIn: parent
+                width: parent.width
+                minimumPixelSize: 11
+                fontSizeMode: Text.HorizontalFit
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
                 color: root.colText
                 text: root.buttonText
 
                 Behavior on color { ColorAnimation { duration: 180 } }
             }
+        }
+        MaterialSymbol {
+            visible: root.trailingIcon !== ""
+            Layout.alignment: Qt.AlignVCenter
+            text: root.trailingIcon
+            iconSize: 14
+            color: root.colText
         }
     }
 }

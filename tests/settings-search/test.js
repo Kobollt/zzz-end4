@@ -34,3 +34,8 @@ assert(niriOverview.some(row=>row.group==="Overview" && row.name==="Style"))
 assert(niriOverview.some(row=>row.group==="Overview" && row.name==="Niri Like"))
 assert(!niriOverview.some(row=>row.name==="Default Settings" && row.group==="Overview"))
 assert(hyprlandOverview.some(row=>row.group==="Overview" && row.name==="Style"))
+
+assert(page("QuickConfig", "quick").some(row => row.name === "Change wallpaper" && row.group === "Wallpaper & Colors"))
+assert(page("BackgroundConfig", "background").some(row => row.name === "Change wallpaper"))
+assert(page("BarConfig", "bar").some(row => row.name === "Notifications" && row.group === "Notifications"))
+assert(login.some(row => row.name === "Lock provider" && row.lock))

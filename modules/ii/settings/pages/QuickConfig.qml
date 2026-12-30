@@ -89,31 +89,49 @@ ContentPage {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 9
-                Rectangle {
-                    Layout.preferredWidth: Math.min(420, Math.max(220, mainLayout.width * 0.53))
-                    Layout.preferredHeight: 280
-                    radius: Appearance.rounding.large - 3
-                    color: ZzzStyle.tile
-                    clip: true
-                    RoundedWallpaperPreview {
-                        anchors.fill: parent
-                        cornerRadius: parent.radius
-                        borderInset: 0
-                        artworkSource: /\.(mp4|webm|mkv|avi|mov)$/i.test(Config.options.background.wallpaperPath)
-                            ? Config.options.background.thumbnailPath
-                            : Config.options.background.wallpaperPath
+                ColumnLayout {
+                    Layout.preferredWidth: Math.max(1, (parent.width - parent.spacing) * 0.45)
+                    Layout.maximumWidth: Layout.preferredWidth
+                    Layout.minimumWidth: 0
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignTop
+                    spacing: 8
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 224
+                        radius: ZzzStyle.menuRadius
+                        color: ZzzStyle.tile
+                        clip: true
+                        RoundedWallpaperPreview {
+                            anchors.fill: parent
+                            cornerRadius: parent.radius
+                            borderInset: 0
+                            artworkSource: /\.(mp4|webm|mkv|avi|mov)$/i.test(Config.options.background.wallpaperPath)
+                                ? Config.options.background.thumbnailPath : Config.options.background.wallpaperPath
+                        }
                     }
-                    ToolbarPairedFab {
-                        anchors.bottom: parent.bottom
-                        anchors.right: parent.right
-                        anchors.margins: 8
-                        iconText: "colorize"
-                        onClicked: SettingsExternalHandoff.detached([Directories.wallpaperSwitchScriptPath, "--noswitch", "--color"])
-                        StyledToolTip { text: "Change accent color" }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        WallpaperAction { text: Translation.tr("Change wallpaper"); Layout.fillWidth: true; Layout.minimumWidth: 0 }
+                        RippleButton {
+                            Layout.preferredHeight: 38
+                            Layout.preferredWidth: 38
+                            buttonRadius: height / 2
+                            colBackground: ZzzStyle.controlSurface
+                            colBackgroundHover: ZzzStyle.controlHover
+                            rippleEnabled: false
+                            Accessible.name: Translation.tr("Change accent color")
+                            contentItem: MaterialSymbol { text: "colorize"; iconSize: 20; color: ZzzStyle.accent; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                            onClicked: SettingsExternalHandoff.detached([Directories.wallpaperSwitchScriptPath, "--noswitch", "--color"])
+                            StyledToolTip { text: Translation.tr("Change accent color") }
+                        }
                     }
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.preferredWidth: 1
                     spacing: 9
 
                     RowLayout {
@@ -152,6 +170,8 @@ ContentPage {
                                 radius: 16
                                 property bool isSelected: Config.options.appearance.palette.type === modelData.value
                                 property bool hovered: hoverArea.containsMouse
+                                Behavior on color { ColorAnimation { duration: 130; easing.type: Easing.OutCubic } }
+                                Behavior on border.color { ColorAnimation { duration: 130 } }
                                 color: isSelected ? ZzzStyle.menuSelection : hovered ? ZzzStyle.menuHover : ZzzStyle.menuCard
                                 border.width: isSelected ? 2 : 1; border.color: isSelected ? ZzzStyle.accent : ZzzStyle.menuEdge
 
@@ -277,10 +297,7 @@ ContentPage {
                             Layout.leftMargin: 0
                             Layout.rightMargin: 0
                             currentValue: (Config.options.bar.bottom ? 1 : 0) | (Config.options.bar.vertical ? 2 : 0)
-                            onSelected: newValue => {
-                                Config.options.bar.bottom = (newValue & 1) !== 0;
-                                Config.options.bar.vertical = (newValue & 2) !== 0;
-                            }
+                            onSelected: newValue => Config.selectBarPosition(newValue)
                             options: [
                                 { displayName: Translation.tr("Top"), icon: "arrow_upward",   value: 0 },
                                 { displayName: Translation.tr("Left"), icon: "arrow_back",     value: 2 },

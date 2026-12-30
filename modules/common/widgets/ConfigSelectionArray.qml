@@ -5,8 +5,12 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 
-RowLayout {
+Item {
     id: root
+    readonly property real gap: text ? 10 : 0
+    implicitWidth: (text ? labelRow.implicitWidth : 0) + gap + buttonsFlow.naturalWidth
+    implicitHeight: Math.max(text ? labelRow.implicitHeight : 0, buttonsFlow.implicitHeight)
+    Layout.minimumWidth: 0
     property bool optionsStyle: false
     property bool compactLabels: false
     property string text: ""
@@ -27,14 +31,14 @@ RowLayout {
 
     signal selected(var newValue)
 
-    spacing: 10
     Layout.leftMargin: 8
     Layout.rightMargin: 8
 
     RowLayout {
         id: labelRow
         spacing: 10
-        Layout.fillWidth: root.text !== ""
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.max(0, root.width - root.gap - buttonsFlow.width)
         visible: root.text !== ""
         OptionalMaterialSymbol {
             icon: root.icon
@@ -67,11 +71,17 @@ RowLayout {
                 total += choices.itemAt(i)?.implicitWidth ?? 0
             return total
         }
-        Layout.fillWidth: !root.text
-        Layout.preferredWidth: root.text === "" ? naturalWidth
-            : Math.min(naturalWidth, Math.max(64, root.width - labelRow.implicitWidth - root.spacing))
-        Layout.minimumWidth: Math.min(naturalWidth, 64)
-        Layout.alignment: Qt.AlignRight
+        readonly property real widest: {
+            const revision = itemRevision
+            let result = 1
+            for (let i = 0; i < choices.count; ++i)
+                result = Math.max(result, choices.itemAt(i)?.implicitWidth ?? 0)
+            return result
+        }
+        readonly property int columns: Math.max(1, Math.min(choices.count, Math.floor((width + spacing) / (widest + spacing))))
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.right: parent.right
+        width: !root.text ? root.width : Math.min(naturalWidth, Math.max(root.width * 0.58, root.width - labelRow.implicitWidth - root.gap))
         spacing: root.optionsStyle ? 5 : 2
 
         Repeater {
@@ -81,14 +91,16 @@ RowLayout {
             onItemRemoved: buttonsFlow.itemRevision++
             delegate: SelectionGroupButton {
                 id: paletteButton
-                width: root.compactLabels && buttonsFlow.naturalWidth <= buttonsFlow.width
-                    ? implicitWidth + Math.floor((buttonsFlow.width - buttonsFlow.naturalWidth) / Math.max(1, choices.count))
-                    : Math.min(implicitWidth, buttonsFlow.width)
+                width: root.optionsStyle && (buttonsFlow.naturalWidth > buttonsFlow.width || (!root.text && buttonsFlow.columns === choices.count))
+                    ? Math.max(1, Math.floor((buttonsFlow.width + buttonsFlow.spacing) / buttonsFlow.columns - buttonsFlow.spacing))
+                    : root.optionsStyle && !root.text
+                        ? implicitWidth + Math.floor((buttonsFlow.width - buttonsFlow.naturalWidth) / Math.max(1, choices.count))
+                        : Math.min(implicitWidth, buttonsFlow.width)
                 // These fixed choices do not bounce. Size changes should
                 // settle layout once, not animate Flow wrapping per frame.
                 enableImplicitWidthAnimation: false
                 enableImplicitHeightAnimation: false
-                horizontalPadding: root.optionsStyle && root.width < 540 ? 7 : 12
+                horizontalPadding: root.optionsStyle ? (root.compactLabels ? 7 : 10) : 12
                 colBackground: root.optionsStyle ? "#393a40" : Appearance.colors.colSecondaryContainer
                 colBackgroundHover: root.optionsStyle ? ZzzStyle.controlHover : Appearance.colors.colSecondaryContainerHover
                 colBackgroundActive: root.optionsStyle ? ZzzStyle.controlPressed : Appearance.colors.colSecondaryContainerActive
@@ -104,7 +116,7 @@ RowLayout {
                 readonly property Item nextChoice: { const revision = buttonsFlow.itemRevision; return choices.itemAt(index + 1) }
                 leftmost: !previousChoice || previousChoice.y !== y
                 rightmost: !nextChoice || nextChoice.y !== y
-                centerLabel: root.compactLabels && !buttonIcon
+                centerLabel: (root.optionsStyle || root.compactLabels) && !buttonIcon
                 buttonIcon: root.compactLabels && modelData.displayName ? "" : (modelData.icon || "")
                 leftRadius: root.optionsStyle || leftmost || toggled ? height / 2 : Appearance.rounding.unsharpenmore
                 rightRadius: root.optionsStyle || rightmost || toggled ? height / 2 : Appearance.rounding.unsharpenmore

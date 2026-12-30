@@ -22,7 +22,7 @@ Item {
     readonly property bool trayHasItems: SystemTray.items.values.length > 0
 
     function filterLayout(layout) {
-        return layout.filter(name =>
+        return layout.filter(name => name !== "resources" &&
             (name !== "sysTray" || trayHasItems)
             && (name !== "systemIcons" || BarSystemIcons.hasVisibleIcons))
 
@@ -54,8 +54,6 @@ Item {
             case "media":
             case "sysTray":
                 return Appearance.colors.colSecondaryContainer;
-            case "resources":
-                return Appearance.colors.colTertiaryContainer;
             case "systemIcons":
                 return Appearance.colors.colPrimary; 
             default:

@@ -11,7 +11,8 @@ Rectangle {
     property color panelColor: Appearance.m3colors.m3surfaceContainerHigh
     property bool show: false
     default property alias data: contentColumn.data
-    property real backgroundHeight: dialogBackground.implicitHeight
+    property bool fitContent: false
+    property real backgroundHeight: fitContent ? contentColumn.implicitHeight + 2 * dialogBackground.radius : dialogBackground.implicitHeight
     property real backgroundWidth: 350
     property real backgroundAnimationMovementDistance: 60
     
@@ -31,7 +32,11 @@ Rectangle {
 
     onShowChanged: {
         dialogBackgroundHeightAnimation.easing.bezierCurve = (show ? Appearance.animationCurves.emphasizedDecel : Appearance.animationCurves.emphasizedAccel)
-        dialogBackground.implicitHeight = show ? backgroundHeight : 0
+        // Polkit content can change after the initial layout (fingerprint, messages).
+        if (fitContent && show)
+            dialogBackground.implicitHeight = Qt.binding(() => root.backgroundHeight)
+        else
+            dialogBackground.implicitHeight = show ? backgroundHeight : 0
     }
 
     radius: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1

@@ -14,6 +14,15 @@ import qs.modules.common.functions as CF
 
 Item {
     id: root
+    // A passive grab leaves the clicked control in charge of its own focus.
+    PointHandler {
+        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+        onActiveChanged: {
+            if (!active || !settingsSearch.activeFocus) return
+            const p = settingsSearch.mapFromItem(root, point.position)
+            if (!settingsSearch.contains(p)) settingsSearch.focus = false
+        }
+    }
     property real contentPadding: 8
     property real surfaceRadius: 24
     property real surfaceBorder: 1
@@ -374,15 +383,6 @@ Item {
             Layout.fillHeight: true
             clip: true
 
-            MenuHeading {
-                x: 22
-                width: Math.max(0, settingsSearch.x - x - 14)
-                height: optionsHeading.height
-                visible: width >= 80
-                text: (root.showingProfile ? Translation.tr("Profile") : (root.pages[root.currentPage]?.name ?? "")).toUpperCase()
-                color: ZzzStyle.accent
-                font.family: /[^\x00-\x7F]/.test(text) ? ZzzStyle.body : ZzzStyle.display
-            }
             SettingsSearch {
                 id: settingsSearch
                 z: 10
@@ -437,7 +437,7 @@ Item {
             Item {
                 anchors.fill: parent
                 anchors.margins: 12
-                anchors.topMargin: root.searchingSettings ? 96 : 65
+                anchors.topMargin: root.searchingSettings ? 96 : 55
                 clip: true
                 Repeater {
                     id: pagesRepeater

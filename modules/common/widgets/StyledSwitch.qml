@@ -12,6 +12,7 @@ Switch {
     property color activeColor: Appearance?.colors.colPrimaryContainer ?? "#cbc4cb"
     property color inactiveColor: Appearance?.m3colors.m3surfaceBright ?? "#3a3939"
     property bool useShadowEffect: true
+    property bool steady: false
     property color thumbColor: Appearance.colors.colPrimary
 
     PointingHandInteraction {}
@@ -38,7 +39,7 @@ Switch {
     indicator: Rectangle {
         readonly property real thumbSize: 26 * root.scale
         readonly property real pad: 2 * root.scale
-        readonly property real stretchExtra: 4 * root.scale
+        readonly property real stretchExtra: root.steady ? 0 : 4 * root.scale
 
         width: (root.pressed || root.down)
             ? thumbSize + stretchExtra
@@ -47,6 +48,7 @@ Switch {
         radius: Appearance.rounding.full
 
         color: root.thumbColor
+        Behavior on color { ColorAnimation { duration: 135 } }
 
         layer.enabled: root.useShadowEffect
         layer.effect: MultiEffect {
@@ -67,8 +69,8 @@ Switch {
 
         Behavior on anchors.leftMargin {
             NumberAnimation {
-                duration: 320
-                easing.type: Easing.BezierSpline
+                duration: root.steady ? 145 : 320
+                easing.type: root.steady ? Easing.OutCubic : Easing.BezierSpline
                 easing.bezierCurve: [0.42, 1.5, 0.28, 0.95, 1, 1]
             }
         }

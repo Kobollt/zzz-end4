@@ -18,7 +18,8 @@ Button {
     HoverHandler { enabled: root.enabled; cursorShape: Qt.PointingHandCursor }
     background: MenuBackSurface {
         hot: root.hovered || root.down
-        keyboardFocus: root.visualFocus
+        hoverProgress: root.hoverProgress
+        keyboardFocus: root.activeFocus
     }
     contentItem: Item {}
 }

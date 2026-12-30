@@ -47,7 +47,8 @@ Item {
     WindowDialog {
         anchors.centerIn: parent
         backgroundWidth: Math.min(450, root.width - 32)
-        panelColor: "#19191c"
+        fitContent: true
+        panelColor: ZzzStyle.menuGlass
         show: false
         Component.onCompleted: {
             show = true
@@ -100,6 +101,15 @@ Item {
 
         MaterialTextField {
             id: inputField
+            color: ZzzStyle.paper
+            placeholderTextColor: ZzzStyle.muted
+            font.family: ZzzStyle.body
+            background: Rectangle {
+                radius: 16
+                color: ZzzStyle.menuCard
+                border.color: inputField.activeFocus ? ZzzStyle.accent : ZzzStyle.menuEdge
+                Behavior on border.color { ColorAnimation { duration: 130 } }
+            }
             Layout.fillWidth: true
             focus: true
             enabled: PolkitService.interactionAvailable && !!PolkitService.flow?.isResponseRequired
@@ -116,15 +126,23 @@ Item {
         }
 
         WindowDialogButtonRow {
-            Layout.bottomMargin: 10 // I honestly don't know why this is necessary
+            Layout.margins: 0
+            spacing: 8
             Item {
                 Layout.fillWidth: true
             }
             DialogButton {
+                colBackground: ZzzStyle.menuCard
+                colBackgroundHover: ZzzStyle.menuHover
+                colEnabled: ZzzStyle.paper
                 buttonText: Translation.tr("Cancel")
                 onClicked: PolkitService.cancel();
             }
             DialogButton {
+                Layout.minimumWidth: 76
+                colBackground: enabled ? ZzzStyle.accent : ZzzStyle.menuCard
+                colBackgroundHover: Qt.lighter(ZzzStyle.accent, 1.1)
+                colEnabled: ZzzStyle.ink
                 enabled: PolkitService.interactionAvailable && !!PolkitService.flow?.isResponseRequired
                 buttonText: Translation.tr("OK")
                 onClicked: root.submit();

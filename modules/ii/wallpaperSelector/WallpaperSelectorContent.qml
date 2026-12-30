@@ -521,7 +521,7 @@ MouseArea {
         anchors.bottom:parent.bottom; anchors.bottomMargin:40
         width:btnWidth+step*3; spacing:6; z:30
         property real btnHeight:46
-        property real btnWidth:Math.min(210,Math.max(168,root.width*.15))
+        property real btnWidth:Math.min(228,Math.max(184,root.width*.16))
         property real cardSkewVal:gridLoader.item?gridLoader.item.cardSkew:60
         property real cardHeightVal:gridLoader.item?gridLoader.item.cardHeight:140
         property real step:Math.max(0,Math.min(22,(btnHeight+spacing)*cardSkewVal/Math.max(1,cardHeightVal)))
@@ -591,7 +591,7 @@ MouseArea {
         }
         contentItem:Item {
             MaterialSymbol { x:14;anchors.verticalCenter:parent.verticalCenter;text:directoryButton.iconName;iconSize:22;color:directoryButton.selected?ZzzStyle.accent:ZzzStyle.paper }
-            Text { x:44;width:parent.width-55;anchors.verticalCenter:parent.verticalCenter;text:directoryButton.text;color:directoryButton.selected?ZzzStyle.accent:ZzzStyle.paper;elide:Text.ElideRight;font{family:ZzzStyle.body;pixelSize:16;italic:true;weight:Font.Black} }
+            Text { x:44;width:parent.width-53;anchors.verticalCenter:parent.verticalCenter;fontSizeMode:Text.HorizontalFit;minimumPixelSize:13;text:directoryButton.text;color:directoryButton.selected?ZzzStyle.accent:ZzzStyle.paper;elide:Text.ElideRight;font{family:ZzzStyle.body;pixelSize:16;italic:true;weight:Font.Black} }
         }
     }
 

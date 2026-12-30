@@ -59,14 +59,16 @@ Item {
         return text.slice(0, maxLength - 2).trim() + "..";
     }
 
-    implicitWidth: colLayout.implicitWidth
+    property bool vertical: Config.options.bar.vertical
+    readonly property real length: Math.min(vertical ? 162 : 360, colLayout.implicitWidth)
+    implicitWidth: vertical ? Appearance.sizes.verticalBarWidth : length
+    implicitHeight: vertical ? length : colLayout.implicitHeight
 
     ColumnLayout {
         id: colLayout
-
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.left: parent.left
-        anchors.right: parent.right
+        anchors.centerIn: parent
+        width: root.vertical ? root.height : root.width
+        rotation: root.vertical ? (Config.options.bar.bottom ? 90 : -90) : 0
         spacing: -4
 
         StyledText {

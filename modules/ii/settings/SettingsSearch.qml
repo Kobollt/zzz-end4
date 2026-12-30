@@ -16,7 +16,7 @@ TextField {
     property int currentIndex: -1
     readonly property var currentMatch: matches[currentIndex] ?? null
     rightPadding: searching ? 38 : 16
-    placeholderText: Translation.tr("Search settings") + "   Ctrl+F"
+    placeholderText: Translation.tr("Search settings")
     color: ZzzStyle.paper
     placeholderTextColor: "#ababaf"
     leftPadding: 42
@@ -33,13 +33,8 @@ TextField {
         radius: height / 2
         color: ZzzStyle.menuCard
         border.color: field.activeFocus ? ZzzStyle.accent : ZzzStyle.menuEdge
+        Behavior on border.color { ColorAnimation { duration: 125 } }
     }
-    Shortcut {
-        sequence: "Ctrl+F"
-        enabled: field.visible
-        onActivated: { field.forceActiveFocus(); field.selectAll() }
-    }
-
     // Cache translated names when Options opens, before the first keystroke.
     property int revision: 0
     Timer { id: refreshCatalog; interval: 0; onTriggered: field.revision++ }

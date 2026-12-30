@@ -10,30 +10,6 @@ Item {
     id: root
     required property Item viewport
     readonly property var barOptions: Config.options.bar
-    // The same current desktop reference as Background.qml, never a live
-    // background process or video decoder. Video uses its configured thumbnail.
-    readonly property string effectiveWallpaperPath: Wallpapers.previewPath || Wallpapers.confirmedPath || Config.options.background.wallpaperPath || ""
-    readonly property string wallpaperImagePath: /\.(mp4|webm|mkv|avi|mov)$/i.test(effectiveWallpaperPath) ? (Config.options.background.thumbnailPath ?? "") : effectiveWallpaperPath
-    readonly property bool wallpaperSafetyBlocked: {
-        const safety = Config.options.workSafety
-        if (!safety?.enable?.wallpaper) return false
-        const triggers = safety.triggerCondition
-        const file = wallpaperImagePath.toLowerCase()
-        const network = (Network.networkName ?? "").toLowerCase()
-        return containsKeyword(file,triggers?.fileKeywords ?? []) && containsKeyword(network,triggers?.networkNameKeywords ?? [])
-    }
-    function containsKeyword(value, keywords) {
-        for (let i=0;i<keywords.length;++i) if(value.includes(keywords[i])) return true
-        return false
-    }
-    readonly property url wallpaperSource: {
-        if (wallpaperSafetyBlocked) return ""
-        const path = wallpaperImagePath
-        if (path.startsWith("file:///")) return path
-        if (path.startsWith("/")) return "file://" + encodeURI(path).replace(/#/g,"%23").replace(/\?/g,"%3F")
-        if (path.startsWith("qrc:/")) return path
-        return ""
-    }
     readonly property bool vertical: barOptions.vertical ?? false
     readonly property bool opposite: barOptions.bottom ?? false
     readonly property int style: barOptions.cornerStyle ?? 0
@@ -92,38 +68,16 @@ Item {
         }
         Rectangle {
             Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: Math.min(644, root.width - 24)
-            Layout.preferredHeight: Math.min(640, root.width - 28) * 9 / 16 + 4
-            color: ZzzStyle.line
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            radius: 12
+            color: ZzzStyle.menuCard
             Item {
                 id: desktop
-                anchors.centerIn: parent
-                readonly property real screenWidth: root.entry?.monitor?.width || 1920
-                readonly property real screenHeight: root.entry?.monitor?.height || 1080
-                readonly property real ratio: Math.min((parent.width - 4) / screenWidth, (parent.height - 4) / screenHeight)
-                width: Math.round(screenWidth * ratio)
-                height: Math.round(screenHeight * ratio)
+                anchors.fill: parent
+                anchors.margins: 4
+                readonly property real ratio: Math.min(1, width / Math.max(1, root.bar?.width ?? 1), height / Math.max(1, root.bar?.height ?? 1))
                 clip: true
-                Image {
-                    anchors.fill: parent
-                    source: root.wallpaperSource
-                    sourceSize: Qt.size(1280,720)
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    mipmap: true
-                    autoTransform: true
-                }
-                BarFrameSurface {
-                    anchors.fill: parent
-                    visible: root.framed && !!root.snapshot
-                    tint: Appearance.colors.colLayer0
-                    vertical: root.vertical
-                    opposite: root.opposite
-                    thickness: Math.max(1, root.barOptions.frameThickness * desktop.ratio)
-                    rounding: root.barOptions.frameRadius * desktop.ratio
-                    barExtent: root.vertical ? strip.width : strip.height
-                    paintedExtent: barExtent
-                }
                 Image {
                     id: strip
                     source: root.snapshot?.url ?? ""
@@ -131,21 +85,8 @@ Item {
                     mipmap: true
                     width: Math.round((root.bar?.width ?? 0) * desktop.ratio)
                     height: Math.round((root.bar?.height ?? 0) * desktop.ratio)
-                    x: root.vertical ? (root.opposite ? parent.width - width : 0) : Math.round((parent.width - width) / 2)
-                    y: root.vertical ? Math.round((parent.height - height) / 2) : (root.opposite ? parent.height - height : 0)
+                    anchors.centerIn: parent
                     HoverHandler { id: hover }
-                }
-                // Complete the ends when the compositor already inset the panel.
-                Repeater {
-                    model: root.framed && root.snapshot ? 2 : 0
-                    Rectangle {
-                        required property int index
-                        color: Appearance.colors.colLayer0
-                        width: root.vertical ? strip.width : Math.max(0, index ? desktop.width - strip.x - strip.width : strip.x)
-                        height: root.vertical ? Math.max(0, index ? desktop.height - strip.y - strip.height : strip.y) : strip.height
-                        x: root.vertical ? strip.x : index ? desktop.width - width : 0
-                        y: root.vertical ? index ? desktop.height - height : 0 : strip.y
-                    }
                 }
                 // Inspect small tray icons at native size without forwarding clicks.
                 Rectangle {
@@ -154,8 +95,7 @@ Item {
                     clip: true
                     width: root.vertical ? magnified.width : desktop.width
                     height: root.vertical ? desktop.height : magnified.height
-                    x: root.vertical ? (root.opposite ? strip.x - width : strip.width) : 0
-                    y: root.vertical ? 0 : (root.opposite ? strip.y - height : strip.height)
+                    anchors.centerIn: parent
                     Image {
                         id: magnified
                         source: parent.visible ? strip.source : ""

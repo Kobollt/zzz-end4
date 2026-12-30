@@ -148,10 +148,11 @@ ContentPage {
                         uniform: true
                         visible: Config.options.overview.style !== "niri"
                         Layout.alignment: Qt.AlignHCenter
-                        Layout.leftMargin: 24
+                        Layout.fillWidth: true
                         ConfigSelectionArray {
                             optionsStyle: true
-                            Layout.alignment: Qt.AlignHCenter
+                            Layout.fillWidth: true
+                            compactLabels: true
                             currentValue: Config.options.overview.orderRightLeft
                             onSelected: newValue => {
                                 Config.options.overview.orderRightLeft = newValue
@@ -171,7 +172,8 @@ ContentPage {
                         }
                         ConfigSelectionArray {
                             optionsStyle: true
-                            Layout.alignment: Qt.AlignHCenter
+                            Layout.fillWidth: true
+                            compactLabels: true
                             currentValue: Config.options.overview.orderBottomUp
                             onSelected: newValue => {
                                 Config.options.overview.orderBottomUp = newValue
