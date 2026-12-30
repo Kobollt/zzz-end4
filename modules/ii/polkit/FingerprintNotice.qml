@@ -12,31 +12,31 @@ import qs.modules.common.widgets
 // conversation, keyboard focus and authentication result.
 Scope {
     id: notice
-    property bool waiting: false
-    function update(line) {
-        if (line.includes("VerifyStatus") || line.includes("no owner")
-                || /'finger-needed': <false>/.test(line)) {
-            expiry.stop()
-            waiting = false
-        } else if (line.includes("Device.VerifyFingerSelected") || /'finger-needed': <true>/.test(line)) {
-            waiting = true
-            expiry.restart()
-        }
+    // Keep the genuine verification indicator inside an already active Polkit
+    // dialog, without ever carrying that request into a passive overlay.
+    readonly property bool waiting: polkitState.waiting
+    FingerprintNoticeState {
+        id: polkitState
+        suppressed: GlobalStates.screenLocked || !PolkitService.active
     }
-    Timer { id: expiry; interval: 30000; onTriggered: notice.waiting = false }
+    FingerprintNoticeState {
+        id: state
+        suppressed: GlobalStates.screenLocked || PolkitService.active
+    }
     Process {
         running: true
         command: ["sh", "-c", "command -v fprintd-list >/dev/null && exec gdbus monitor --system --dest net.reactivated.Fprint"]
-        stdout: SplitParser { onRead: line => notice.update(line) }
-        onExited: notice.waiting = false
-    }
-    Timer { id: linger; interval: 150 }
-    onWaitingChanged: {
-        if (waiting) linger.stop()
-        else if (!GlobalStates.screenLocked && !PolkitService.active) linger.restart()
+        stdout: SplitParser { onRead: line => {
+            state.update(line)
+            polkitState.update(line)
+        } }
+        onExited: {
+            state.clear()
+            polkitState.clear()
+        }
     }
     Loader {
-        active: (notice.waiting || linger.running) && !GlobalStates.screenLocked && !PolkitService.active
+        active: state.showing
         sourceComponent: PanelWindow {
             implicitWidth: 416
             implicitHeight: 128
@@ -48,7 +48,7 @@ Scope {
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
             FingerprintCard {
                 anchors.centerIn: parent
-                showing: notice.waiting
+                showing: state.waiting
             }
         }
     }
