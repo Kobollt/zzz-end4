@@ -1,4 +1,7 @@
 {
+  "WAITING": "WAITING",
+  "FINGERPRINT": "FINGERPRINT",
+  "Check the request, then touch\nthe fingerprint sensor.": "Check the request, then touch\nthe fingerprint sensor.",
   "Bar preview": "Bar preview",
   "Frame": "Frame",
   "Frame thickness": "Frame thickness",

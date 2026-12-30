@@ -53,7 +53,17 @@ Item {
             show = true
         }
 
+        Item {
+            visible: root.scanning
+            Layout.fillWidth: true
+            Layout.preferredHeight: 116 * Math.min(1, width / 404)
+            FingerprintCard {
+                anchors.centerIn: parent
+                scale: Math.min(1, parent.width / 404)
+            }
+        }
         MaterialSymbol {
+            visible: !root.scanning
             Layout.alignment: Qt.AlignHCenter
             iconSize: 46
             text: root.scanning ? "fingerprint" : "security"
@@ -62,6 +72,7 @@ Item {
 
         WindowDialogTitle {
             id: titleText
+            visible: !root.scanning
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             font.family: ZzzStyle.body

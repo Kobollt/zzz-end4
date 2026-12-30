@@ -1,4 +1,7 @@
 {
+  "WAITING": "ОЖИДАНИЕ",
+  "FINGERPRINT": "Отпечаток пальца",
+  "Check the request, then touch\nthe fingerprint sensor.": "Проверьте запрос, затем\nприложите палец к датчику.",
   "Search settings": "Поиск по настройкам",
   "No results": "Ничего не найдено",
   "Fingerprint requested": "Запрошен отпечаток пальца",

@@ -30,47 +30,25 @@ Scope {
         stdout: SplitParser { onRead: line => notice.update(line) }
         onExited: notice.waiting = false
     }
+    Timer { id: linger; interval: 150 }
+    onWaitingChanged: {
+        if (waiting) linger.stop()
+        else if (!GlobalStates.screenLocked && !PolkitService.active) linger.restart()
+    }
     Loader {
-        active: notice.waiting && !GlobalStates.screenLocked && !PolkitService.active
+        active: (notice.waiting || linger.running) && !GlobalStates.screenLocked && !PolkitService.active
         sourceComponent: PanelWindow {
-            implicitWidth: 384
-            implicitHeight: 116
+            implicitWidth: 416
+            implicitHeight: 128
             color: "transparent"
             mask: Region {}
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "quickshell:fingerprint"
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-            Rectangle {
-                anchors.fill: parent
-                anchors.margins: 6
-                radius: 26
-                color: "#f5111114"
-                border.color: "#505054"
-                border.width: 2
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.margins: 18
-                    spacing: 16
-                    MaterialSymbol { text: "fingerprint"; iconSize: 50; color: ZzzStyle.accent }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        Text {
-                            Layout.fillWidth: true
-                            color: ZzzStyle.paper
-                            text: Translation.tr("Fingerprint requested")
-                            font { family: ZzzStyle.body; pixelSize: 19; weight: Font.Black; italic: true }
-                            elide: Text.ElideRight
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            color: "#c5c5c8"
-                            text: Translation.tr("Check the request before touching the sensor.")
-                            font { family: ZzzStyle.body; pixelSize: 14 }
-                            wrapMode: Text.Wrap
-                        }
-                    }
-                }
+            FingerprintCard {
+                anchors.centerIn: parent
+                showing: notice.waiting
             }
         }
     }
