@@ -41,14 +41,18 @@ def source_image(path):
             if im.format!='PNG' or im.width<1 or im.height<1 or im.width*im.height>MAX_PIXELS:raise ValueError('Unsupported screenshot dimensions')
             im.load();return im.convert('RGB')
 
-def crop_image(src,logical,crop):
+def crop_geometry(src,logical,crop):
     if len(logical)!=2 or len(crop)!=4 or not all(finite(v) for v in [*logical,*crop]):raise ValueError('Invalid region')
     sw,sh=logical;x,y,w,h=crop
     if not (0<sw<=32768 and 0<sh<=32768 and w>0 and h>0):raise ValueError('Invalid region dimensions')
     sx=src.width/sw;sy=src.height/sh
     l=clamp(rounded(x*sx),0,src.width);t=clamp(rounded(y*sy),0,src.height);r=clamp(rounded((x+w)*sx),0,src.width);b=clamp(rounded((y+h)*sy),0,src.height)
     if r<=l or b<=t:raise ValueError('Region is empty')
-    return src.crop((l,t,r,b)),(sx+sy)/2
+    return (l,t,r,b),(sx+sy)/2
+
+def crop_image(src,logical,crop):
+    box,scale=crop_geometry(src,logical,crop)
+    return src.crop(box),scale
 
 def font(size):
     for name in ('/usr/share/fonts/TTF/DejaVuSans.ttf','/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'):
@@ -99,10 +103,16 @@ def atomic_png(image,path):
     finally:os.unlink(tmp)
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--mode',choices=('preview','copy','save','cleanup'),required=True);p.add_argument('--source',type=Path);p.add_argument('--session',type=Path,required=True);p.add_argument('--logical');p.add_argument('--crop');p.add_argument('--marks',default='[]');p.add_argument('--revision',type=int,default=0);p.add_argument('--save-dir',type=Path);a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('--mode',choices=('preview','copy','save','cleanup'),required=True);p.add_argument('--source',type=Path);p.add_argument('--session',type=Path,required=True);p.add_argument('--logical');p.add_argument('--crop');p.add_argument('--marks',default='[]');p.add_argument('--marks-space',choices=('crop','screen'),default='crop');p.add_argument('--revision',type=int,default=0);p.add_argument('--save-dir',type=Path);a=p.parse_args()
     if a.mode=='cleanup':cleanup(a.session);return
     if not (0<=a.revision<=100000 and a.source and a.logical and a.crop and len(a.marks)<=250000):raise ValueError('Invalid render request')
-    safe_session(a.session);src=source_image(a.source);im,scale=crop_image(src,json.loads(a.logical),json.loads(a.crop));src.close();render(im,scale,json.loads(a.marks));result={'ok':True,'width':im.width,'height':im.height}
+    safe_session(a.session);src=source_image(a.source);box,scale=crop_geometry(src,json.loads(a.logical),json.loads(a.crop));marks=json.loads(a.marks)
+    # Screen-space marks retain their exact position while the crop changes.
+    # Render once on the decoded immutable source; clipping happens by crop,
+    # never by clamping annotation endpoints into a newly selected rectangle.
+    if a.marks_space=='screen':render(src,scale,marks);im=src.crop(box)
+    else:im=src.crop(box);render(im,scale,marks)
+    src.close();result={'ok':True,'width':im.width,'height':im.height}
     if a.mode=='preview':
         path=a.session/f'preview-{a.revision}.png'
         if path.exists():

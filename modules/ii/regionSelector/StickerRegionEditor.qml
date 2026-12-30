@@ -12,6 +12,13 @@ FocusScope {
     id: root
     required property string screenshotPath
     required property rect region
+    property rect workingRegion: region
+    property rect shownRegion: Qt.rect(0,0,0,0)
+    property rect jobRegion: Qt.rect(0,0,0,0)
+    property rect reshapeStart: Qt.rect(0,0,0,0)
+    property point reshapePointer: Qt.point(0,0)
+    property string reshapeMode: ""
+    readonly property bool reshaping: reshapeMode.length>0
     required property real monitorScale
     required property string saveDir
     signal closeRequested()
@@ -23,10 +30,13 @@ FocusScope {
     property string markColor: "#ffab6a"
     property bool paletteOpen: false
     property int revision: 0
+    property int markRevision: 0
+    property int shownMarkRevision: -1
+    property int jobMarkRevision: -1
     property int shownRevision: -1
-    property int shownCount: 0
-    property int pixelWidth: Math.max(1,Math.round((region.x+region.width)*monitorScale)-Math.round(region.x*monitorScale))
-    property int pixelHeight: Math.max(1,Math.round((region.y+region.height)*monitorScale)-Math.round(region.y*monitorScale))
+    readonly property int pixelWidth: physical.w
+    readonly property int pixelHeight: physical.h
+    readonly property var physical: Geometry.physicalSize({x:workingRegion.x,y:workingRegion.y,w:workingRegion.width,h:workingRegion.height},Math.max(1,width),Math.max(1,height),fullSource.sourceSize.width||Math.round(width*monitorScale),fullSource.sourceSize.height||Math.round(height*monitorScale))
     property string previewPath: ""
     property string pendingAction: ""
     property string jobMode: ""
@@ -49,7 +59,7 @@ FocusScope {
     readonly property color stickerOnMint: "#1a2921"
     readonly property bool drawing: draft !== null
     readonly property bool russian: Translation.languageCode === "ru_RU"
-    readonly property var layout: Geometry.layout(width,height,{x:region.x,y:region.y,w:region.width,h:region.height},russian?250:232,40,44,129,24)
+    readonly property var layout: Geometry.layout(width,height,{x:workingRegion.x,y:workingRegion.y,w:workingRegion.width,h:workingRegion.height},russian?250:232,40,44,129,24)
     component StickerIcon: IconToolbarButton {
         id:stickerIcon
         buttonRadius: Math.min(width,height)/2
@@ -86,28 +96,35 @@ FocusScope {
     ]
     focus: true
 
-    function normalized(x,y) {return [Math.round(Geometry.clamp(x/Math.max(1,viewport.width),0,1)*1000000)/1000000,Math.round(Geometry.clamp(y/Math.max(1,viewport.height),0,1)*1000000)/1000000]}
+    // Marks use absolute normalized output coordinates (not crop-relative).
+    function normalized(x,y) {return [Math.round(Geometry.clamp((viewport.x+Geometry.clamp(x,0,viewport.width))/Math.max(1,width),0,1)*1000000)/1000000,Math.round(Geometry.clamp((viewport.y+Geometry.clamp(y,0,viewport.height))/Math.max(1,height),0,1)*1000000)/1000000]}
+    function sameRect(a,b){return a.x===b.x&&a.y===b.y&&a.width===b.width&&a.height===b.height}
+    function beginReshape(mode,point){if(exporting||closing||drawing)return; if(textField.visible)commitText();paletteOpen=false;reshapeStart=workingRegion;reshapePointer=point;reshapeMode=mode;forceActiveFocus();annotation.requestPaint()}
+    function updateReshape(point){if(!reshaping)return;const v=Geometry.reshape({x:reshapeStart.x,y:reshapeStart.y,w:reshapeStart.width,h:reshapeStart.height},reshapeMode,point.x-reshapePointer.x,point.y-reshapePointer.y,width,height);workingRegion=Qt.rect(v.x,v.y,v.w,v.h)}
+    function finishReshape(cancel){if(!reshaping)return;if(cancel)workingRegion=reshapeStart;const changed=!sameRect(reshapeStart,workingRegion);reshapeMode="";if(changed)revision++;annotation.requestPaint();runNext()}
+    onWorkingRegionChanged:{frameCanvas?.requestPaint();annotation?.requestPaint()}
+
     function totalPoints() {return marks.reduce((n,m)=>n+m.points.length,0)}
     function totalText() {return marks.reduce((n,m)=>n+(m.text?m.text.length:0),0)}
     function addMark(mark) {
         if (exporting || closing || marks.length>=128 || totalPoints()+mark.points.length>4096 || totalText()+(mark.text?mark.text.length:0)>4096) return false
-        marks=marks.concat([mark]);redoMarks=[];revision++;annotation.requestPaint();runNext();return true
+        marks=marks.concat([mark]);redoMarks=[];markRevision++;revision++;annotation.requestPaint();runNext();return true
     }
-    function undo() {if(exporting||closing||!marks.length)return;redoMarks=redoMarks.concat([marks[marks.length-1]]);marks=marks.slice(0,-1);revision++;annotation.requestPaint();runNext()}
-    function redo() {if(exporting||closing||!redoMarks.length)return;marks=marks.concat([redoMarks[redoMarks.length-1]]);redoMarks=redoMarks.slice(0,-1);revision++;annotation.requestPaint();runNext()}
+    function undo() {if(exporting||closing||reshaping||!marks.length)return;redoMarks=redoMarks.concat([marks[marks.length-1]]);marks=marks.slice(0,-1);markRevision++;revision++;annotation.requestPaint();runNext()}
+    function redo() {if(exporting||closing||reshaping||!redoMarks.length)return;marks=marks.concat([redoMarks[redoMarks.length-1]]);redoMarks=redoMarks.slice(0,-1);markRevision++;revision++;annotation.requestPaint();runNext()}
     function setTool(key) {if(key==="undo")undo();else if(key==="redo")redo();else {tool=key;paletteOpen=false;forceActiveFocus()}}
     function exportAction(mode) {
-        if(exporting||closing||drawing||(mode!=="copy"&&mode!=="save"))return
+        if(exporting||closing||drawing||reshaping||(mode!=="copy"&&mode!=="save"))return
         if(textField.visible)commitText()
         pendingAction=mode;runNext()
     }
     function runNext() {
-        if(renderProc.running||closing)return
+        if(renderProc.running||closing||reshaping)return
         const mode=pendingAction!==""?pendingAction:(shownRevision!==revision?"preview":"")
         if(!mode)return
-        jobMode=mode;jobRevision=revision;jobSnapshot=marks
+        jobMode=mode;jobRevision=revision;jobSnapshot=marks;jobRegion=workingRegion;jobMarkRevision=markRevision
         const command=["python3",renderer,"--mode",mode,"--source",screenshotPath,"--session",sessionPath,
-                       "--logical",JSON.stringify([width,height]),"--crop",JSON.stringify([region.x,region.y,region.width,region.height]),"--marks",JSON.stringify(jobSnapshot),"--revision",String(jobRevision)]
+                       "--logical",JSON.stringify([width,height]),"--crop",JSON.stringify([jobRegion.x,jobRegion.y,jobRegion.width,jobRegion.height]),"--marks",JSON.stringify(jobSnapshot),"--marks-space","screen","--revision",String(jobRevision)]
         if(mode==="save")command.push("--save-dir",saveDir)
         renderProc.command=command;renderProc.running=true
     }
@@ -133,7 +150,7 @@ FocusScope {
     onWidthChanged: {frameCanvas.requestPaint();annotation.requestPaint()}
     onHeightChanged: {frameCanvas.requestPaint();annotation.requestPaint()}
     Keys.onPressed: event => {
-        if(event.key===Qt.Key_Escape){finishClose(false);event.accepted=true}
+        if(event.key===Qt.Key_Escape){if(reshaping)finishReshape(true);else finishClose(false);event.accepted=true}
         else if((event.modifiers&(Qt.ControlModifier|Qt.MetaModifier))&&event.key===Qt.Key_C){exportAction("copy");event.accepted=true}
         else if((event.modifiers&(Qt.ControlModifier|Qt.MetaModifier))&&event.key===Qt.Key_S){exportAction("save");event.accepted=true}
         else if((event.modifiers&(Qt.ControlModifier|Qt.MetaModifier))&&event.key===Qt.Key_Z){if(event.modifiers&Qt.ShiftModifier)redo();else undo();event.accepted=true}
@@ -148,9 +165,8 @@ FocusScope {
             let result={ok:false}
             try{result=JSON.parse(resultCollector.text)}catch(e){}
             if(exitCode===0&&result.ok){
-                root.pixelWidth=result.width;root.pixelHeight=result.height
                 if(root.jobMode==="preview"){
-                    root.previewPath=result.preview;root.shownRevision=root.jobRevision;root.shownCount=root.jobSnapshot.length;annotation.requestPaint()
+                    root.previewPath=result.preview;root.shownRevision=root.jobRevision;root.shownMarkRevision=root.jobMarkRevision;root.shownRegion=root.jobRegion;annotation.requestPaint()
                 }else if(root.jobMode==="copy"){root.showStatus(Translation.tr("Screenshot copied"));root.beginGlitch()}
                 else root.showStatus(Translation.tr("Saved locally"))
             }else{
@@ -167,18 +183,21 @@ FocusScope {
 
     // Frozen source and dim outside; the cropped viewport is redrawn from
     // that exact same screenshot, not a second capture of the editor UI.
-    Image {anchors.fill:parent;source:root.sourceUrl;fillMode:Image.Stretch;cache:false;asynchronous:false}
+    Image {id:fullSource;anchors.fill:parent;source:root.sourceUrl;fillMode:Image.Stretch;cache:false;asynchronous:false}
     Rectangle {anchors.fill:parent;color:"#99000000"}
     Item {
         id:viewport
         objectName:"stickerViewport"
-        x:root.region.x;y:root.region.y;width:root.region.width;height:root.region.height;clip:true
-        Image {x:-root.region.x;y:-root.region.y;width:root.width;height:root.height;source:root.sourceUrl;fillMode:Image.Stretch;cache:false;asynchronous:false}
-        Image {id:preview;anchors.fill:parent;source:root.previewPath.length?"file://"+root.previewPath:"";fillMode:Image.Stretch;cache:false;asynchronous:false;visible:status===Image.Ready}
+        x:root.workingRegion.x;y:root.workingRegion.y;width:root.workingRegion.width;height:root.workingRegion.height;clip:true
+        Image {x:-root.workingRegion.x;y:-root.workingRegion.y;width:root.width;height:root.height;source:root.sourceUrl;fillMode:Image.Stretch;cache:false;asynchronous:false}
+        // Preserve the previously rendered pixels at their fixed screen location
+        // while moving/resizing; newly exposed marks are drawn in the uncovered
+        // area until the exact local renderer returns on release.
+        Image {id:preview;x:root.shownRegion.x-viewport.x;y:root.shownRegion.y-viewport.y;width:root.shownRegion.width;height:root.shownRegion.height;source:root.previewPath.length?"file://"+root.previewPath:"";fillMode:Image.Stretch;cache:false;asynchronous:false;visible:status===Image.Ready&&root.shownMarkRevision===root.markRevision;onVisibleChanged:annotation?.requestPaint()}
         Canvas {
             id:annotation;anchors.fill:parent;antialiasing:true
             function drawMark(ctx,m) {
-                const pts=m.points.map(p=>[p[0]*width,p[1]*height]);if(!pts.length)return
+                const pts=m.points.map(p=>[p[0]*root.width-viewport.x,p[1]*root.height-viewport.y]);if(!pts.length)return
                 const a=pts[0],b=pts[pts.length-1],x=Math.min(a[0],b[0]),y=Math.min(a[1],b[1]),w=Math.abs(a[0]-b[0]),h=Math.abs(a[1]-b[1])
                 ctx.strokeStyle=m.color;ctx.fillStyle=m.color;ctx.lineWidth=3;ctx.lineCap="round";ctx.lineJoin="round";ctx.beginPath()
                 if(m.kind==="pen"){ctx.moveTo(a[0],a[1]);for(let p of pts.slice(1))ctx.lineTo(p[0],p[1]);ctx.stroke();if(pts.length===1){ctx.beginPath();ctx.arc(a[0],a[1],1.5,0,Math.PI*2);ctx.fill()}}
@@ -188,10 +207,22 @@ FocusScope {
                 else if(m.kind==="blur"){ctx.fillStyle="#3355ccaa";ctx.fillRect(x,y,w,h);ctx.strokeStyle="#aaddbb";ctx.strokeRect(x,y,w,h)}
                 else if(m.kind==="text"){ctx.font="18px Inter";ctx.textBaseline="top";ctx.fillText(m.text,a[0],a[1])}
             }
-            onPaint:{const ctx=getContext("2d");ctx.reset();ctx.clearRect(0,0,width,height);if(root.shownRevision!==root.revision&&root.marks.length>=root.shownCount){for(let m of root.marks.slice(root.shownCount))drawMark(ctx,m)}if(root.draft)drawMark(ctx,root.draft)}
+            onPaint:{
+                const ctx=getContext("2d");ctx.reset();ctx.clearRect(0,0,width,height);
+                if(root.marks.length){
+                    ctx.save();
+                    if(preview.visible){
+                        const l=Geometry.clamp(preview.x,0,width),r=Geometry.clamp(preview.x+preview.width,0,width),t=Geometry.clamp(preview.y,0,height),b=Geometry.clamp(preview.y+preview.height,0,height);
+                        ctx.beginPath();ctx.rect(0,0,width,t);ctx.rect(0,t,l,b-t);ctx.rect(r,t,width-r,b-t);ctx.rect(0,b,width,height-b);ctx.clip();
+                    }
+                    for(let m of root.marks)drawMark(ctx,m);
+                    ctx.restore();
+                }
+                if(root.draft)drawMark(ctx,root.draft)
+            }
         }
         MouseArea {
-            id:drawArea;anchors.fill:parent;acceptedButtons:Qt.LeftButton;cursorShape:Qt.CrossCursor;enabled:!root.exporting&&!root.closing
+            id:drawArea;anchors.fill:parent;acceptedButtons:Qt.LeftButton;cursorShape:Qt.CrossCursor;enabled:!root.exporting&&!root.closing&&!root.reshaping
             onPressed:m=>{root.paletteOpen=false;if(root.tool==="text"){root.beginText(m.x,m.y);return}root.forceActiveFocus();root.draft={kind:root.tool,color:root.markColor,points:[root.normalized(m.x,m.y)]};annotation.requestPaint()}
             onPositionChanged:m=>{if(!pressed||!root.draft)return;let p=root.normalized(m.x,m.y),pts=root.draft.points;if(root.tool==="pen"){if(pts.length<Math.min(1024,4096-root.totalPoints()))pts=pts.concat([p])}else pts=[pts[0],p];root.draft={kind:root.tool,color:root.markColor,points:pts};annotation.requestPaint()}
             onReleased:m=>{if(!root.draft)return;const d=root.draft;root.draft=null;if(d.kind==="pen"||d.points.length>1)root.addMark(d);annotation.requestPaint()}
@@ -213,7 +244,7 @@ FocusScope {
         id:frameCanvas;anchors.fill:parent;z:2;antialiasing:true
         onImageLoaded:requestPaint()
         onPaint:{
-            const ctx=getContext("2d"),v=root.region;ctx.reset();ctx.clearRect(0,0,width,height)
+            const ctx=getContext("2d"),v=root.workingRegion;ctx.reset();ctx.clearRect(0,0,width,height)
             if(root.glitch>0&&isImageLoaded(root.sourceUrl)){
                 const outside=[[0,0,width,v.y],[0,v.y,v.x,v.height],[v.x+v.width,v.y,width-v.x-v.width,v.height],[0,v.y+v.height,width,height-v.y-v.height]]
                 for(let r of outside){if(r[2]<=0||r[3]<=0)continue;ctx.save();ctx.beginPath();ctx.rect(r[0],r[1],r[2],r[3]);ctx.clip();ctx.globalAlpha=.18*root.glitch
@@ -232,6 +263,38 @@ FocusScope {
             }
         }
     }
+    // A real pointer grab on the border never starts an annotation.
+    // Mid-edge and corner handles resize; the remaining border moves.
+    Repeater {
+        // Static identities keep the grabbed MouseArea alive as its own
+        // position changes with the region.
+        model:["move-n","move-s","move-w","move-e","nw","n","ne","w","e","sw","s","se"]
+        delegate: MouseArea {
+            required property string modelData
+            readonly property bool moveHandle:modelData.startsWith("move-")
+            readonly property string edge:modelData.slice(-1)
+            readonly property var hit:{
+                const v=root.workingRegion,x=v.x,y=v.y,w=v.width,h=v.height,pad=6;
+                const side=Math.max(8,Math.min(14,w/3,h/3));
+                if(moveHandle){
+                    if(edge==="n"||edge==="s")return {x:x-pad,y:(edge==="n"?y:y+h)-pad,w:w+pad*2,h:pad*2};
+                    return {x:(edge==="w"?x:x+w)-pad,y:y-pad,w:pad*2,h:h+pad*2};
+                }
+                const cx=modelData.includes("w")?x:modelData.includes("e")?x+w:x+w/2;
+                const cy=modelData.includes("n")?y:modelData.includes("s")?y+h:y+h/2;
+                return {x:cx-side/2,y:cy-side/2,w:side,h:side};
+            }
+            z:moveHandle?3:3.1
+            x:hit.x;y:hit.y;width:hit.w;height:hit.h
+            acceptedButtons:Qt.LeftButton;hoverEnabled:true
+            cursorShape:moveHandle?Qt.SizeAllCursor:modelData==="n"||modelData==="s"?Qt.SizeVerCursor:modelData==="w"||modelData==="e"?Qt.SizeHorCursor:modelData==="nw"||modelData==="se"?Qt.SizeFDiagCursor:Qt.SizeBDiagCursor
+            enabled:!root.exporting&&!root.closing&&!root.drawing
+            onPressed:m=>root.beginReshape(moveHandle?"move":modelData,mapToItem(root,m.x,m.y))
+            onPositionChanged:m=>{if(pressed)root.updateReshape(mapToItem(root,m.x,m.y))}
+            onReleased:m=>root.finishReshape(false)
+            onCanceled:root.finishReshape(true)
+        }
+    }
     Rectangle {
         id:pixelBadge;objectName:"stickerPixelBadge";z:4;x:root.layout.badge.x;y:root.layout.badge.y;width:root.layout.badge.w;height:root.layout.badge.h;radius:height/2;color:root.stickerBg;border.color:root.stickerEdge
         opacity:root.drawing?0:1;visible:opacity>0&&width>18
@@ -239,7 +302,7 @@ FocusScope {
         StyledText {anchors.centerIn:parent;text:`${root.pixelWidth} × ${root.pixelHeight} px`;font.pixelSize:12;color:root.stickerCream}
     }
     Rectangle {
-        id:rail;objectName:"stickerRail";z:5;x:root.layout.rail.x;y:root.layout.rail.y;width:root.layout.rail.w;height:root.layout.rail.h;radius:Math.min(width,height)/2;color:root.stickerBg;border.color:root.stickerEdge
+        id:rail;enabled:!root.reshaping;objectName:"stickerRail";z:5;x:root.layout.rail.x;y:root.layout.rail.y;width:root.layout.rail.w;height:root.layout.rail.h;radius:Math.min(width,height)/2;color:root.stickerBg;border.color:root.stickerEdge
         Grid {anchors.centerIn:parent;columns:root.layout.rail.horizontal?9:1;spacing:2
             Repeater {model:root.tools;delegate:Item {
                 required property var modelData
@@ -262,10 +325,10 @@ FocusScope {
     }
     Rectangle {
         id:actions;objectName:"stickerActions";z:6;x:root.layout.actions.x;y:root.layout.actions.y;width:root.layout.actions.w;height:root.layout.actions.h;radius:height/2;color:root.stickerBg;border.color:root.stickerEdge
-        opacity:root.drawing?0:1;visible:opacity>0
+        opacity:root.drawing||root.reshaping?0:1;visible:opacity>0
         // The faded row must not intercept annotation gestures, and must
         // stay non-interactive until its return animation has finished.
-        enabled:!root.drawing&&opacity>=.999
+        enabled:!root.drawing&&!root.reshaping&&opacity>=.999
         Behavior on opacity {NumberAnimation{duration:120;easing.type:Easing.OutQuad}}
         readonly property real buttonW:width<138?(width-10)/3:(width-36)/2
         readonly property real copyW:buttonW+(root.russian&&width>=250?9:0)

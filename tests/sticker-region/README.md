@@ -10,6 +10,13 @@ The immutable grim PNG is used both for frozen preview and cropped document on
 Niri and Hyprland. The inline document supports Pen, Arrow, Rectangle, Circle,
 Text, Blur, colour palette, Undo/Ctrl+Z and Redo/Ctrl+Shift+Z. Copy/Ctrl+C and
 Save/Ctrl+S are explicit. Save uses the configured local path or Pictures/Screenshots.
+After selection, drag any corner or edge midpoint to resize, or the remaining
+border to move the crop (cursor changes indicate the action). It is bounded to
+this output and keeps exact physical pixel dimensions visible during the drag.
+Marks stay fixed to the immutable screen; overlapping preview pixels are kept
+while moving, clipped marks reappear if the region expands, and Undo/Redo
+continues to change annotations without moving the crop. Circle/freehand
+selection uses its bounding crop rectangle, as before.
 R starts a new selection on the same frozen frame, Esc closes. Only the exact
 physical crop and actual marks are exported; controls, Sticker frame, and the
 brief outside-only CRT displacement are never included. Temporary previews are

@@ -19,5 +19,15 @@ with tempfile.TemporaryDirectory(prefix='sticker-document-') as td:
  one=run('save',marklist,1);two=run('save',marklist,1);assert one['saved']!=two['saved'] and ImageChops.difference(Image.open(one['saved']),out).getbbox() is None;assert os.stat(one['saved']).st_mode&0o777==0o600
  blur=expected.copy();m.render(blur,2,[marklist[-1]]);diff=ImageChops.difference(blur,expected).getbbox();assert diff and diff[0]>=128 and diff[2]<=175 and diff[1]>=89 and diff[3]<=131,diff
  undo=run('preview',[],2);assert ImageChops.difference(Image.open(undo['preview']),expected).getbbox() is None
+ # Screen-space document marks do not translate/stretch when the crop moves.
+ # Include every tool and an annotation outside the first crop; expanding the
+ # crop recovers marks, shrinking clips them rather than clamping endpoints.
+ anchored=[dict(mark,points=[[.05+x*.375,.1+y/3] for x,y in mark['points']]) for mark in marklist]
+ anchored.append({'kind':'pen','points':[[.7,.7],[.9,.8]],'color':'#ffffff'})
+ full=im.copy();m.render(full,2,anchored)
+ for rev,crop in enumerate(([20,30,150,100],[80,55,150,100],[0,0,400,300]),20):
+  box,_=m.crop_geometry(im,[400,300],crop); args=[*base,'--mode','preview','--crop',json.dumps(crop),'--marks',json.dumps(anchored),'--marks-space','screen','--revision',str(rev)]; result=json.loads(subprocess.check_output(args,env=env,text=True)); assert ImageChops.difference(Image.open(result['preview']),full.crop(box)).getbbox() is None
+ assert ImageChops.difference(Image.open(source).convert('RGB'),im).getbbox() is None
+ print('STICKER_SCREEN_ANCHORED_PASS all 6 tools, move/resize/clipping and immutable source')
  subprocess.run([sys.executable,str(helper),'--mode','cleanup','--session',str(session)],env=env,check=True);assert not session.exists() and source.exists() and Path(one['saved']).exists()
  print('STICKER_EXPORT_PASS exact fractional physical crop, 6 tools, bounded blur, explicit clipboard/save, no automatic copy, undo, private cleanup')

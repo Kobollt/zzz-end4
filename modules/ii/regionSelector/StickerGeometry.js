@@ -14,6 +14,17 @@ function dimensionBadge(v,w,h,bw=129,bh=24) {
     bw=Math.min(bw,w-6);bh=Math.min(bh,h-6);
     return {x:clamp(v.x+(v.w-bw)/2,3,w-bw-3),y:clamp(v.y>=bh+8?v.y-bh-5:v.y+5,3,h-bh-3),w:bw,h:bh};
 }
+// Starting rectangle and pointer deltas are in immutable output coordinates.
+function reshape(v,mode,dx,dy,w,h,minSize=8) {
+    const mw=Math.min(minSize,w),mh=Math.min(minSize,h);
+    if(mode==="move")return {x:clamp(v.x+dx,0,w-v.w),y:clamp(v.y+dy,0,h-v.h),w:v.w,h:v.h};
+    let l=v.x,t=v.y,r=v.x+v.w,b=v.y+v.h;
+    if(mode.includes("w"))l=clamp(l+dx,0,r-mw);
+    if(mode.includes("e"))r=clamp(r+dx,l+mw,w);
+    if(mode.includes("n"))t=clamp(t+dy,0,b-mh);
+    if(mode.includes("s"))b=clamp(b+dy,t+mh,h);
+    return {x:l,y:t,w:r-l,h:b-t};
+}
 // Match Native region_layout.hpp; all dimensions are logical, never crop pixels.
 function layout(width,height,v,actionWidth,actionHeight,railWidth,badgeWidth,badgeHeight) {
     const gap=8,edge=4;

@@ -57,9 +57,20 @@ bwrap --unshare-all --die-with-parent --ro-bind / / --proc /proc --dev /dev --tm
  test -s "$preview"||{ cat /tmp/qa/qs.log;exit 1; };test "$(wl-paste --type text/plain)" = hypr-sticker-sentinel
  cp "$preview" /tmp/qa/selection.png;sleep .4;grim /tmp/qa/editor-snap.png
  python3 -c "from PIL import Image,ImageChops;import json,math;im=Image.open(\"/tmp/qa/synthetic-full.png\").convert(\"RGB\");crop=Image.open(\"/tmp/qa/selection.png\").convert(\"RGB\");m=json.load(open(\"/tmp/qa/outputs.json\"))[0];c=next(a for a in json.load(open(\"/tmp/qa/clients.json\")) if a[\"class\"]==\"region-synthetic\"); sw,sh=round(m[\"width\"]/m[\"scale\"]),round(m[\"height\"]/m[\"scale\"]);rw,rh=c[\"size\"][0]+10,c[\"size\"][1]+10;x=max(0,min(c[\"at\"][0]-5,sw-rw));y=max(0,min(c[\"at\"][1]-5,sh-rh));rw=min(rw,sw-x);rh=min(rh,sh-y);r=lambda v:math.floor(v+.5);box=(r(x*im.width/sw),r(y*im.height/sh),r((x+rw)*im.width/sw),r((y+rh)*im.height/sh));expected=im.crop(box);print(\"actual window crop\",crop.size,\"expected\",expected.size,\"scale\",m[\"scale\"]);assert crop.size==expected.size and ImageChops.difference(crop,expected).getbbox() is None"
+ # Real fractional resize handle. Original snap is padded to 16,16..1008,560
+ # for the private 1024x576 output; shrink it and ensure pixel rounding.
+ qa-pointer 16 16 "$W" "$H" drag 100 80
+ for i in $(seq 1 100);do resized=$(find "$XDG_RUNTIME_DIR/" -path "*/zzz-sticker-*/preview-1.png" -print -quit);[[ -n "$resized" ]]&&break;sleep .1;done
+ test -s "$resized";cp "$resized" /tmp/qa/resized.png
+ python3 -c "from PIL import Image,ImageChops;im=Image.open(\"/tmp/qa/synthetic-full.png\").convert(\"RGB\");out=Image.open(\"/tmp/qa/resized.png\").convert(\"RGB\");expected=im.crop((125,100,1260,700));assert out.size==expected.size and ImageChops.difference(out,expected).getbbox() is None,(out.size,expected.size);print(\"QA_STICKER_HYPR_RESIZE_PASS\",out.size)"
+ qa-pointer 300 80 "$W" "$H" drag 320 90
+ for i in $(seq 1 100);do moved=$(find "$XDG_RUNTIME_DIR/" -path "*/zzz-sticker-*/preview-2.png" -print -quit);[[ -n "$moved" ]]&&break;sleep .1;done
+ test -s "$moved";cp "$moved" /tmp/qa/moved.png
+ python3 -c "from PIL import Image,ImageChops;im=Image.open(\"/tmp/qa/synthetic-full.png\").convert(\"RGB\");out=Image.open(\"/tmp/qa/moved.png\").convert(\"RGB\");expected=im.crop((145,113,1280,713));assert out.size==expected.size and ImageChops.difference(out,expected).getbbox() is None,(out.size,expected.size);print(\"QA_STICKER_HYPR_MOVE_CLAMP_PASS\",out.size)"
+ sleep .3;grim /tmp/qa/editor-reshaped.png
  wtype -M ctrl -k c -m ctrl
  for i in $(seq 1 100);do wl-paste --type image/png >/tmp/qa/copied.png 2>/dev/null&&[[ -s /tmp/qa/copied.png ]]&&break;sleep .1;done
- test -s /tmp/qa/copied.png;cmp /tmp/qa/selection.png /tmp/qa/copied.png
+ test -s /tmp/qa/copied.png;cmp /tmp/qa/moved.png /tmp/qa/copied.png
  wtype -k Escape;sleep .8
  hyprctl -j layers|jq -e "all(..|objects;.namespace?!=\"quickshell:regionSelector\")" >/dev/null
  echo QML_STICKER_HYPR_PASS actual fractional window snap, exact physical pixels, no implicit copy, Ctrl+C and close

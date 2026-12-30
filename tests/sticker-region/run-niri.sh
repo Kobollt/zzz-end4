@@ -99,9 +99,30 @@ assert found;print(\"QA_STICKER_DRAW_FADE_PASS\")"
  for i in $(seq 1 100);do saved=$(find /tmp/qa/saved -name "screenshot-*.png" -print -quit);[[ -n "$saved" ]]&&break;sleep .1;done
  test -s "$saved";cp "$saved" /tmp/qa/saved.png
  python3 -c "from PIL import Image,ImageChops; a,b,c,d=[Image.open(\"/tmp/qa/\"+n+\".png\").convert(\"RGB\") for n in [\"selection\",\"marked\",\"copied\",\"saved\"]]; assert a.size==b.size==c.size==d.size==(400,260); original=Image.open(\"/tmp/qa/synthetic-full.png\").convert(\"RGB\").crop((120,100,520,360));assert ImageChops.difference(a,original).getbbox() is None; assert ImageChops.difference(a,b).getbbox(); assert ImageChops.difference(b,c).getbbox() is None and ImageChops.difference(b,d).getbbox() is None; print(\"QA_STICKER_PIXELS_PASS\", a.size)"
+ # After actual annotation, a non-handle top border moves the crop and
+ # NW corner restores the clipped mark while resizing. No mark is translated.
+ qa-pointer 210 100 "$W" "$H" drag 310 150;waitPreview 6
+ python3 -c "from PIL import Image,ImageChops; base=Image.open(\"/tmp/qa/synthetic-full.png\").convert(\"RGB\");base.paste(Image.open(\"/tmp/qa/marked.png\"),(120,100));out=Image.open(\"/tmp/qa/revision-6.png\").convert(\"RGB\");expected=base.crop((220,150,620,410));assert out.size==expected.size and ImageChops.difference(out,expected).getbbox() is None,(out.size,expected.size);print(\"QA_STICKER_MOVE_ANCHORED_PASS\")"
+ qa-pointer 220 150 "$W" "$H" drag 120 100 & reshape_pid=$!
+ for n in $(seq 1 50);do kill -0 "$reshape_pid" 2>/dev/null||break;grim "/tmp/qa/reshaping-$n.png";sleep .025;done;wait "$reshape_pid";waitPreview 7
+ python3 -c "from PIL import Image;import glob,subprocess,re,shutil;found=False
+for f in sorted(glob.glob(\"/tmp/qa/reshaping-*.png\")):
+ im=Image.open(f).convert(\"RGB\");area=im.crop((100,95,625,415));mask=Image.new(\"L\",area.size);mask.putdata([255 if r>240 and b>240 and g<20 else 0 for r,g,b in area.getdata()]);bb=mask.getbbox()
+ if not bb:continue
+ cx=100+(bb[0]+bb[2])//2;top=95+bb[1];crop=im.crop((cx-60,top-27,cx+60,top-7)).resize((480,80));crop.save(\"/tmp/qa/reshape-badge-ocr.png\")
+ if not shutil.which(\"tesseract\"):break
+ label=subprocess.run([\"tesseract\",\"/tmp/qa/reshape-badge-ocr.png\",\"stdout\",\"--psm\",\"7\"],capture_output=True,text=True).stdout;m=re.search(r\"(\\d+)\\s*[x×]\\s*(\\d+)\\s*px\",label)
+ if m and 400<int(m[1])<500 and 260<int(m[2])<310 and abs(int(m[1])-(bb[2]-bb[0]))<=2 and abs(int(m[2])-(bb[3]-bb[1]))<=2:shutil.copyfile(f,\"/tmp/qa/editor-reshaping.png\");found=True;print(\"QA_STICKER_RESHAPE_LIVE_SIZE_PASS\",m[0]);break
+assert found or not shutil.which(\"tesseract\")"
+
+ python3 -c "from PIL import Image,ImageChops; base=Image.open(\"/tmp/qa/synthetic-full.png\").convert(\"RGB\");base.paste(Image.open(\"/tmp/qa/marked.png\"),(120,100));out=Image.open(\"/tmp/qa/revision-7.png\").convert(\"RGB\");expected=base.crop((120,100,620,410));assert out.size==expected.size and ImageChops.difference(out,expected).getbbox() is None,(out.size,expected.size);print(\"QA_STICKER_RESIZE_ANCHORED_PASS\")"
+ wtype -M ctrl -k z -m ctrl;waitPreview 8
+ wtype -M ctrl -M shift -k z -m shift -m ctrl;waitPreview 9
+ python3 -c "from PIL import Image,ImageChops; base=Image.open(\"/tmp/qa/synthetic-full.png\").convert(\"RGB\");undo=Image.open(\"/tmp/qa/revision-8.png\").convert(\"RGB\");redo=Image.open(\"/tmp/qa/revision-9.png\").convert(\"RGB\");resized=Image.open(\"/tmp/qa/revision-7.png\").convert(\"RGB\");assert ImageChops.difference(undo,base.crop((120,100,620,410))).getbbox() is None and ImageChops.difference(redo,resized).getbbox() is None;print(\"QA_STICKER_RESHAPE_UNDO_REDO_PASS\")"
+ sleep .3;grim /tmp/qa/editor-reshaped.png
  # Close explicitly, reopen screenshot and drag near-full-output. Controls
  # remain inside centered bottom; no separate fullscreen action button.
- qa-pointer 423 391 "$W" "$H" left;sleep .8
+ qa-pointer 469 438 "$W" "$H" left;sleep .8
  niri msg -j layers|jq -e "all(.[]; .namespace!=\"quickshell:regionSelector\")" >/dev/null
  qs -p /tmp/qa/fixture/shell.qml ipc call region screenshot
  for i in $(seq 1 100);do niri msg -j layers|jq -e "any(.[]; .namespace==\"quickshell:regionSelector\")" >/dev/null&&break;sleep .1;done
