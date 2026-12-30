@@ -275,36 +275,51 @@ Singleton {
         id: validateDirProc
         property string requestedPath: ""
         property string activePath: ""
-        function setDirectoryIfValid(path) {
+        property bool fallbackHome: false
+        property bool activeFallbackHome: false
+        function setDirectoryIfValid(path, fallback = false) {
             const clean = FileUtils.trimFileProtocol(path).replace(/\/+$/, "")
             requestedPath = clean || "/"
+            fallbackHome = fallback
             if (!running) dispatch()
         }
         function dispatch() {
             if (running || !requestedPath) return
             activePath = requestedPath
+            activeFallbackHome = fallbackHome
             // Folder names are positional data, not shell interpolation.
             // Retain the old file->parent convenience without accepting invalid paths.
             exec(["bash", "-c", 'if [ -d "$1" ]; then echo dir; elif [ -f "$1" ]; then echo file; else echo invalid; fi', "folder-check", activePath])
         }
         stdout: StdioCollector {
             onStreamFinished: {
-                if (validateDirProc.activePath !== validateDirProc.requestedPath) return
+                if (validateDirProc.activePath !== validateDirProc.requestedPath || validateDirProc.activeFallbackHome !== validateDirProc.fallbackHome) return
                 const result = text.trim()
                 if (result === "dir") {
                     root.directory = Qt.resolvedUrl(validateDirProc.activePath)
                 } else if (result === "file") {
                     root.directory = Qt.resolvedUrl(FileUtils.parentDirectory(validateDirProc.activePath))
+                } else if (validateDirProc.activeFallbackHome) {
+                    root.directory = Qt.resolvedUrl(Directories.home)
+                    root.defaultDirectoryFallback()
                 }
             }
         }
         onExited: Qt.callLater(() => {
-            if (validateDirProc.activePath !== validateDirProc.requestedPath) validateDirProc.dispatch()
+            if (validateDirProc.activePath !== validateDirProc.requestedPath || validateDirProc.activeFallbackHome !== validateDirProc.fallbackHome) validateDirProc.dispatch()
         })
     }
 
     function setDirectory(path) {
         validateDirProc.setDirectoryIfValid(path)
+    }
+    signal defaultDirectoryFallback()
+    function openDefaultDirectory() {
+        const path = FileUtils.trimFileProtocol(root.defaultFolder.toString()).replace(/\/+$/, "")
+        // Shell already has a ready default FolderListModel; do not spawn
+        // two redundant directory-validation subprocesses at first open.
+        if (root.effectiveDirectory === path && folderModel.status === FolderListModel.Ready && folderModel.count > 0) return
+        validateDirProc.setDirectoryIfValid(path, true)
     }
     function navigateUp() {
         folderModel.navigateUp()
@@ -328,11 +343,12 @@ Singleton {
         sortField: FolderListModel.Time
         sortReversed: false
         onCountChanged: {
-            root.wallpapers = []
+            const paths = []
             for (let i = 0; i < folderModel.count; i++) {
                 const path = folderModel.get(i, "filePath") || FileUtils.trimFileProtocol(folderModel.get(i, "fileURL"))
-                if (path && path.length) root.wallpapers.push(path)
+                if (path && path.length) paths.push(path)
             }
+            root.wallpapers = paths
         }
     }
 

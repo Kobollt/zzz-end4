@@ -146,8 +146,9 @@ MouseArea {
                         thumbnailSizeName: "xxx-large"
                         // Isolated generated cache key; do not delete or
                         // regenerate another application's thumbnails.
-                        cacheVariant: "zzz-wallpaper-v2-2560"
-                        thumbnailMaxSize: 2560
+                        legacyCacheVariant: "zzz-wallpaper-v2-2560"
+                        cacheVariant: "zzz-wallpaper-v3-1024"
+                        thumbnailMaxSize: 1024
 
                         cache: false
 
@@ -158,7 +159,7 @@ MouseArea {
 
                         // Probe only: actual tile raster is bounded and
                         // loaded once from the generated cache thumbnail.
-                        sourceSize.width: 256
+                        sourceSize.width: Math.max(256,Math.min(1024,Math.ceil(width*Screen.devicePixelRatio)))
                         sourceSize.height: -1
 
 

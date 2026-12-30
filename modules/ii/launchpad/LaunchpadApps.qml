@@ -146,87 +146,29 @@ Item {
                 width: parent.width - 10
                 height: parent.height - 11
 
-                Rectangle {
-                    id: iconBox
-                    readonly property bool hot: mouseArea.containsMouse || isFocused
+                LaunchpadAppCard {
                     anchors.fill: parent
-                    radius: ZzzStyle.menuRadius
-                    Behavior on color { ColorAnimation { duration: 130 } }
-                    color: hot ? ZzzStyle.menuHighlight : ZzzStyle.menuCard
-                    clip: true
-
-                    // Визуальный фокус = цветная граница как при hover
-                    border.width: hot ? 2 : 1
-                    border.color: (mouseArea.containsMouse || isFocused)
-                                  ? ZzzStyle.accent
-                                  : ZzzStyle.menuEdge
-
-                    Behavior on border.width { NumberAnimation { duration: 80 } }
-                    Behavior on border.color { ColorAnimation { duration: 80 } }
-
-                    Image {
-                        id: appIcon
-                        anchors.centerIn: parent
-                        anchors.verticalCenterOffset: -11
-                        width: Math.min(56, parent.height - 38)
-                        height: width
-                        fillMode: Image.PreserveAspectFit
-                        asynchronous: true
-                        smooth: true
-                        mipmap: true
-                        source: AppSearch.iconSource(modelData.icon, modelData.id)
-                    }
-
-                    Text {
-                        anchors.centerIn: appIcon
-                        visible: appIcon.status === Image.Error || appIcon.status === Image.Null
-                        text: (modelData.name || "?").slice(0, 2).toUpperCase()
-                        color: ZzzStyle.paper
-                        font { family: ZzzStyle.display; pixelSize: 28; italic: true }
-                    }
-
-                    Rectangle {
-                        anchors {
-                            left: parent.left
-                            right: parent.right
-                            bottom: parent.bottom
-                            leftMargin: 3
-                            rightMargin: 3
-                            bottomMargin: 3
-                        }
-                        height: 24
-                        radius: 8
-                        color: iconBox.hot ? ZzzStyle.menuHighlight : ZzzStyle.menuProfile
-                    }
-
-                    Text {
-                        anchors {
-                            left: parent.left
-                            right: parent.right
-                            bottom: parent.bottom
-                            bottomMargin: 7
-                            leftMargin: 6
-                            rightMargin: 6
-                        }
-                        text: modelData.name || ""
-                        color: iconBox.hot ? ZzzStyle.accent : ZzzStyle.paper
-                        font.family: ZzzStyle.body
-                        font.pixelSize: 13
-                        minimumPixelSize: 11
-                        fontSizeMode: Text.HorizontalFit
-                        font.bold: true
-                        font.italic: true
-                        elide: Text.ElideRight
-                        maximumLineCount: 1
-                        horizontalAlignment: Text.AlignHCenter
-                        z: 1
-                    }
+                    selected: isFocused
+                    hovered: mouseArea.containsMouse
+                    cornerRadius: ZzzStyle.menuRadius
+                    normalColor: ZzzStyle.menuCard
+                    hoverColor: ZzzStyle.menuHover
+                    selectedColor: ZzzStyle.menuHighlight
+                    labelColor: ZzzStyle.menuProfile
+                    edgeColor: ZzzStyle.menuEdge
+                    accent: ZzzStyle.accent
+                    paper: ZzzStyle.paper
+                    appName: modelData.name || ""
+                    bodyFont: ZzzStyle.body
+                    displayFont: ZzzStyle.display
+                    iconSource: AppSearch.iconSource(modelData.icon, modelData.id)
+                    roundIcon: /(^|[.])syncsound(?:-personal)?(?:\.desktop)?$/i.test(String(modelData.id || ""))
                 }
             }
 
             MouseArea {
                 id: mouseArea
-                anchors.fill: parent
+                anchors.fill: card
                 acceptedButtons: Qt.LeftButton
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor

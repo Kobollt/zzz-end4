@@ -54,8 +54,19 @@ Scope {
                     Qt.callLater(() => { if (overlayMotion.interactive && visible && !GlobalStates.screenLocked) content.forceActiveFocus() })
                 } else GlobalFocusGrab.removeDismissable(panelWindow)
             }
-            Component.onCompleted: syncFocus()
-            Component.onDestruction: GlobalFocusGrab.removeDismissable(panelWindow)
+            function registerMotion() {
+                GlobalStates.wallpaperOverlayScreen = panelWindow.screen
+                GlobalStates.wallpaperOverlayMotion = overlayMotion
+            }
+            Component.onCompleted: { registerMotion(); syncFocus() }
+            onScreenChanged: registerMotion()
+            Component.onDestruction: {
+                if (GlobalStates.wallpaperOverlayMotion === overlayMotion) {
+                    GlobalStates.wallpaperOverlayScreen = null
+                    GlobalStates.wallpaperOverlayMotion = null
+                }
+                GlobalFocusGrab.removeDismissable(panelWindow)
+            }
             onVisibleChanged: syncFocus()
             Connections { target: overlayMotion; function onRequestedChanged() { panelWindow.syncFocus() }
                 function onSuspendedChanged() { panelWindow.syncFocus() }
