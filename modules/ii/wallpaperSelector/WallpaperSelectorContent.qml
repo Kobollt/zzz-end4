@@ -160,17 +160,12 @@ MouseArea {
         clearFilter()
         root.showFeaturedOnly = false
         root.activeDirKey = "wallpapers"
-        directoryCheck.running = true
+        Wallpapers.openDefaultDirectory()
     }
-
-    Process {
-        id: directoryCheck
-        readonly property string directory: Directories.pictures.replace(/^file:\/\//, "") + "/Wallpapers"
-        command: ["test", "-d", directory]
-        onExited: code => {
-            if (root.activeDirKey !== "wallpapers") return
-            if (code === 0) Wallpapers.setDirectory(directory)
-            else root.openHome()
+    Connections {
+        target: Wallpapers
+        function onDefaultDirectoryFallback() {
+            if (root.activeDirKey === "wallpapers" && !root.showFeaturedOnly) root.activeDirKey = "home"
         }
     }
 
@@ -311,6 +306,10 @@ MouseArea {
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         cache: false
+        // Keep the full wallpaper visually sharp without uploading an
+        // unbounded original-resolution image on each first opening.
+        readonly property real rasterScale: Math.min(Math.max(1,Screen.devicePixelRatio),4096/Math.max(1,width,height))
+        sourceSize: Qt.size(Math.max(1,Math.ceil(width*rasterScale)),Math.max(1,Math.ceil(height*rasterScale)))
         smooth: true
         opacity: status === Image.Error || status === Image.Null ? 0 : 1
         Behavior on opacity {
@@ -343,15 +342,21 @@ MouseArea {
         contentItem: Item {}
         onClicked: { Wallpapers.stopPreview(); GlobalStates.wallpaperSelectorOpen = false }
     }
-    MenuHeading {
-        x: backBtn.x + backBtn.width + 18
-        y: backBtn.y
-        width: Math.max(1, Math.min(290, randomBtn.x - x - 12))
-        height: 44
-        z: 100
-        text: "WALLPAPERS"
-        style: Text.Outline
-        styleColor: ZzzStyle.menuGlass
+    Rectangle {
+        x: backBtn.x + backBtn.width + 6; y: backBtn.y
+        width: 194; height: 44; z: 100; radius: 22
+        color: "#dc0b0b0c"; border.width: 2; border.color: ZzzStyle.line
+        Rectangle {
+            width:44; height:44; radius:22; anchors.left:parent.left; anchors.verticalCenter:parent.verticalCenter
+            color:"#2e000000"; border.width:2; border.color:ZzzStyle.line
+            MaterialSymbol { anchors.centerIn:parent; text:"wallpaper"; iconSize:24; color:"#e2e2e1" }
+        }
+        Text {
+            x:55; width:parent.width-65; anchors.verticalCenter:parent.verticalCenter
+            text:"WALLPAPERS"; color:ZzzStyle.paper
+            font {family:ZzzStyle.display;pixelSize:16;weight:Font.Black;italic:true}
+            minimumPixelSize:12; fontSizeMode:Text.HorizontalFit
+        }
     }
     AbstractButton {
         id: randomBtn

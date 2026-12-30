@@ -28,7 +28,10 @@ Scope {
         // their original input regions. Restore normal stacking when it hides.
         readonly property bool dockVisible: GlobalStates.frameDocks.some(dock =>
             dock?.screen?.name === frame.monitor?.name && dock.visible)
-        WlrLayershell.layer: dockVisible ? WlrLayer.Overlay : frame.panelLayer
+        // Never promote the contour over a closing overlay while its top
+        // bar is still being revealed. Keep both pieces under the shutter.
+        readonly property bool overlayMounted: GlobalStates.barOverlayMounted(frame.monitor)
+        WlrLayershell.layer: dockVisible && !overlayMounted ? WlrLayer.Overlay : frame.panelLayer
         mask: Region {}
         color: "transparent"
 

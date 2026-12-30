@@ -28,6 +28,7 @@ Item {
     MockGlobal { id: state }
     DockOverlayMotion { id: options; reducedMotion: true }
     DockOverlayMotion { id: launchpad; variant: "more"; reducedMotion: true }
+    DockOverlayMotion { id: wallpapers; variant: "wallpapers"; reducedMotion: true }
     Component { id: horizontal; MockHorizontal { globalStates:fixture.stateObject; config:fixture.configObject; appearance:fixture.appearanceObject; screen:fixture.primary } }
     Component { id: vertical; MockVertical { globalStates:fixture.stateObject; config:fixture.configObject; appearance:fixture.appearanceObject; screen:fixture.primary } }
     Loader { id: h; active:state.barOpen; sourceComponent:horizontal }
@@ -42,6 +43,9 @@ Item {
             config.options.bar.autoHide.enable=false; config.options.bar.autoHide.pushWindows=true
             options.reducedMotion=true; options.requested=false
             launchpad.reducedMotion=true; launchpad.requested=false
+            wallpapers.reducedMotion=true; wallpapers.requested=false
+            state.wallpaperSelectorOpen=false; state.launchpadOpen=false
+            state.wallpaperOverlayScreen=fixture.primary; state.wallpaperOverlayMotion=wallpapers
             state.settingsOverlayMotion=options; state.settingsOverlayScreen=fixture.primary
             state.launchpadOverlayMotions=[]
             state.registerLaunchpadOverlay(fixture.primary,launchpad)
@@ -62,6 +66,26 @@ Item {
             }
             options.reducedMotion=true; options.requested=false
             verify(hbar.inputEnabled && vbar.inputEnabled)
+        }
+        function test_wallpaper_and_dock_lifetime() {
+            const hbar=h.item, vbar=v.item
+            wallpapers.requested=true; state.wallpaperSelectorOpen=true
+            verify(state.wallpaperPresented);compare(hbar.visualOpacity,0); compare(vbar.visualOpacity,0)
+            wallpapers.reducedMotion=false; wallpapers.requested=false; state.wallpaperSelectorOpen=false
+            wallpapers.driver.pause()
+            for(const phase of [.9,.5,.49,.1]) {
+                wallpapers.progress=phase
+                verify(state.wallpaperPresented && state.barOverlayMounted(fixture.primary))
+                compare(hbar.visualOpacity,phase>=.5?0:1);compare(vbar.visualOpacity,hbar.visualOpacity)
+                verify(!hbar.inputEnabled&&!vbar.inputEnabled)
+                compare(other.visualOpacity,1);verify(other.inputEnabled)
+            }
+            wallpapers.reducedMotion=true
+            verify(!state.wallpaperPresented && hbar.inputEnabled && vbar.inputEnabled)
+            launchpad.requested=true; state.launchpadOpen=true
+            launchpad.reducedMotion=false; launchpad.requested=false; state.launchpadOpen=false
+            launchpad.driver.pause(); launchpad.progress=.25;verify(state.launchpadPresented)
+            launchpad.reducedMotion=true;verify(!state.launchpadPresented)
         }
         function test_autohide_holds_prior_reserve() {
             config.options.bar.autoHide.enable=true
@@ -98,18 +122,18 @@ Item {
             compare(other.visualOpacity,1)
         }
         function test_notification_loader_adopts_size() {
-            notifications.unread=0; notifications.silent=false
+            notifications.enabledByConfig=false
             verify(!notifications.loaded && !notifications.shown)
             for (let i=0;i<20;++i) {
-                notifications.unread=2
+                notifications.enabledByConfig=true
                 tryVerify(()=>notifications.item!==null)
                 compare(notifications.loadedHeight,notifications.item.implicitHeight)
                 compare(notifications.loadedWidth,notifications.item.implicitWidth)
-                notifications.unread=0
+                notifications.enabledByConfig=false
                 tryCompare(notifications,"item",null)
                 verify(!notifications.shown)
             }
-            notifications.silent=true
+            notifications.enabledByConfig=true
             tryVerify(()=>notifications.item!==null)
         }
     }

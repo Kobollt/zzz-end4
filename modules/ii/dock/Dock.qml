@@ -89,8 +89,8 @@ Scope {
                 compositorFullscreen: dockWindow.onNiri && WM.fullscreenOnMonitor(dockWindow.screen?.name)
                 screenLocked: GlobalStates.screenLocked
                 dockEnabled: Config.options.dock.enable
-                launchpadOpen: GlobalStates.launchpadOpen
-                wallpaperSelectorOpen: GlobalStates.wallpaperSelectorOpen
+                launchpadOpen: GlobalStates.launchpadPresented
+                wallpaperSelectorOpen: GlobalStates.wallpaperPresented
             }
 
             property bool reveal:

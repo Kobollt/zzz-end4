@@ -12,7 +12,7 @@ import sys
 root, tmp = map(Path, sys.argv[1:])
 g=(root/"GlobalStates.qml").read_text()
 state = g[g.index("    readonly property bool effectiveBarOpen:"):g.index("    property bool osdVolumeOpen:")]
-(tmp/"MockGlobal.qml").write_text("import QtQuick\nQtObject {\n property bool barOpen: true\n property bool screenLocked: false\n"+state+"}\n")
+(tmp/"MockGlobal.qml").write_text("import QtQuick\nQtObject {\n property bool barOpen: true\n property bool screenLocked: false\n property bool launchpadOpen: false\n property bool wallpaperSelectorOpen: false\n"+state+"}\n")
 for name,source in (("Horizontal","modules/ii/bar/Bar.qml"),("Vertical","modules/ii/verticalBar/VerticalBar.qml")):
     s=(root/source).read_text()
     state = s[s.index("                readonly property bool overlayMounted:"):s.index("                onOverlayMountedChanged: syncMustShow()")+len("                onOverlayMountedChanged: syncMustShow()")]
@@ -36,7 +36,8 @@ Item {
     QtObject { id: hoverRegion; property bool containsMouse: false }
 ''' + state.replace("GlobalStates", "globalStates") + "\n" + zone.replace("Config","config").replace("Appearance","appearance") + "\n" + mask + "\nComponent.onCompleted: syncMustShow()\n}\n")
 s=(root/"modules/ii/bar/SystemIcons.qml").read_text()
-loader=s[s.index("        Loader {\n            id: notifLoader"):s.index("            source: \"NotificationUnreadCount.qml\"")+len("            source: \"NotificationUnreadCount.qml\"")]
+loader=s[s.index('        Loader {\n            objectName: "notificationsIcon"'):s.index('            source: "NotificationUnreadCount.qml"')+len('            source: "NotificationUnreadCount.qml"')]
+loader=loader.replace('objectName: "notificationsIcon"', 'id: notifLoader').replace('BarSystemIcons.notifications','notificationState.enabled')
 (tmp/"MockNotification.qml").write_text('''import QtQuick
 Item {
     property alias item: notifLoader.item
@@ -44,9 +45,8 @@ Item {
     property alias loadedHeight: notifLoader.height
     property alias loaded: notifLoader.active
     property alias shown: notifLoader.visible
-    property alias unread: notificationState.unread
-    property alias silent: notificationState.silent
-    QtObject { id: notificationState; property bool silent: false; property int unread: 0 }
+    property alias enabledByConfig: notificationState.enabled
+    QtObject { id: notificationState; property bool enabled: false }
 ''' + loader.replace("Notifications","notificationState") + "\n        }\n}\n")
 (tmp/"NotificationUnreadCount.qml").write_text("import QtQuick\nText { text: 'N'; font.pixelSize: 22 }\n")
 PY

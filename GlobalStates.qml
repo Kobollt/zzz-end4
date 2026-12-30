@@ -43,6 +43,10 @@ Singleton {
     property var settingsOverlayMotion: null
     property var settingsOverlayScreen: null
     property var launchpadOverlayMotions: []
+    property var wallpaperOverlayMotion: null
+    property var wallpaperOverlayScreen: null
+    readonly property bool launchpadPresented: launchpadOpen || launchpadOverlayMotions.some(entry => entry.motion?.mounted)
+    readonly property bool wallpaperPresented: wallpaperSelectorOpen || (wallpaperOverlayMotion?.mounted ?? false)
 
     function registerLaunchpadOverlay(screen, motion) {
         launchpadOverlayMotions = launchpadOverlayMotions.filter(entry => entry.motion !== motion).concat([{screen: screen, motion: motion}])
@@ -53,6 +57,7 @@ Singleton {
     function barOverlayMounted(screen) {
         if (!screen) return false
         if (settingsOverlayScreen?.name === screen.name && settingsOverlayMotion?.mounted) return true
+        if (wallpaperOverlayScreen?.name === screen.name && wallpaperOverlayMotion?.mounted) return true
         return launchpadOverlayMotions.some(entry => entry.screen?.name === screen.name && entry.motion?.mounted)
     }
     function barOverlayCovered(screen) {
@@ -60,6 +65,7 @@ Singleton {
         // Surface/backdrop switches only while the shutter fully covers the
         // display. Bar follows that same midpoint; no separate fade/reload.
         if (settingsOverlayScreen?.name === screen.name && settingsOverlayMotion?.mounted && settingsOverlayMotion.progress >= .5) return true
+        if (wallpaperOverlayScreen?.name === screen.name && wallpaperOverlayMotion?.mounted && wallpaperOverlayMotion.progress >= .5) return true
         return launchpadOverlayMotions.some(entry => entry.screen?.name === screen.name && entry.motion?.mounted && entry.motion.progress >= .5)
     }
     property bool osdVolumeOpen: false

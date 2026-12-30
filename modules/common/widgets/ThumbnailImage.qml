@@ -18,6 +18,11 @@ StyledImage {
     required property string sourcePath
     property string thumbnailSizeName: Images.thumbnailSizeNameForDimensions(sourceSize.width, sourceSize.height)
     property string cacheVariant: ""
+    // Prefer existing higher-resolution cache files, but generate new ones
+    // only at the actual bounded tile size. No old cache files are deleted.
+    property string legacyCacheVariant: ""
+    property bool legacyMissing: false
+    readonly property bool checkingLegacy: legacyCacheVariant.length > 0 && !legacyMissing
     property int thumbnailMaxSize: Images.thumbnailSizes[thumbnailSizeName] ?? 1024
     property string attemptedPath: ""
     property string thumbnailPath: {
@@ -25,7 +30,7 @@ StyledImage {
         const resolvedUrlWithoutFileProtocol = FileUtils.trimFileProtocol(`${Qt.resolvedUrl(sourcePath)}`);
         const encodedUrlWithoutFileProtocol = resolvedUrlWithoutFileProtocol.split("/").map(part => encodeURIComponent(part)).join("/");
         const md5Hash = Qt.md5(`file://${encodedUrlWithoutFileProtocol}`);
-        return `${Directories.genericCache}/thumbnails/${cacheVariant || thumbnailSizeName}/${md5Hash}.png`;
+        return `${Directories.genericCache}/thumbnails/${checkingLegacy ? legacyCacheVariant : cacheVariant || thumbnailSizeName}/${md5Hash}.png`;
     }
     source: thumbnailPath
 
@@ -43,12 +48,12 @@ StyledImage {
     // geometry changes. One in-flight process per tile; stale completions
     // cannot replace the current texture.
     function ensureGeneration() {
-        if (!generateThumbnail || status !== Image.Error || !sourcePath || !thumbnailPath
+        if (checkingLegacy || !generateThumbnail || status !== Image.Error || !sourcePath || !thumbnailPath
                 || attemptedPath === thumbnailPath || thumbnailGeneration.running) return
         ThumbnailScheduler.request(root, startGeneration, () => root.generationPriority)
     }
     function startGeneration() {
-        if (!generateThumbnail || status !== Image.Error || !sourcePath || !thumbnailPath
+        if (checkingLegacy || !generateThumbnail || status !== Image.Error || !sourcePath || !thumbnailPath
                 || attemptedPath === thumbnailPath || thumbnailGeneration.running) return false
         attemptedPath = thumbnailPath
         thumbnailGeneration.destination = FileUtils.trimFileProtocol(thumbnailPath)
@@ -68,7 +73,11 @@ StyledImage {
         source = ""
         source = Qt.binding(() => root.thumbnailPath)
     }
-    onStatusChanged: if (status === Image.Error) Qt.callLater(ensureGeneration)
+    onSourcePathChanged: legacyMissing = false
+    onStatusChanged: if (status === Image.Error) {
+        if (checkingLegacy) legacyMissing = true
+        else Qt.callLater(ensureGeneration)
+    }
     onThumbnailPathChanged: {
         attemptedPath = ""
         Qt.callLater(ensureGeneration)
