@@ -9,46 +9,40 @@ Singleton {
      */
     function findSuitableMaterialSymbol(summary = "") {
         const defaultType = 'chat';
-        if (summary.length === 0) return defaultType;
-
-        const keywordsToTypes = {
-            'reboot': 'restart_alt',
-            'record': 'screen_record',
-            'battery': 'power',
-            'power': 'power',
-            'screenshot': 'screenshot_monitor',
-            'welcome': 'waving_hand',
-            'time': 'scheduleb',
-            'installed': 'download',
-            'configuration reloaded': 'reset_wrench',
-            'unable': 'question_mark',
-            "couldn't": 'question_mark',
-            'config': 'reset_wrench',
-            'update': 'update',
-            'ai response': 'neurology',
-            'control': 'settings',
-            'upsca': 'compare',
-            'music': 'queue_music',
-            'install': 'deployed_code_update',
-            'input': 'keyboard_alt',
-            'preedit': 'keyboard_alt',
-            'startswith:file': 'folder_copy', // Declarative startsWith check
-        };
-
-        const lowerSummary = summary.toLowerCase();
-
-        for (const [keyword, type] of Object.entries(keywordsToTypes)) {
-            if (keyword.startsWith('startswith:')) {
-                const startsWithKeyword = keyword.replace('startswith:', '');
-                if (lowerSummary.startsWith(startsWithKeyword)) {
-                    return type;
-                }
-            } else if (lowerSummary.includes(keyword)) {
-                return type;
-            }
-        }
-
+        const lower = String(summary ?? "").slice(0, 4096).toLowerCase();
+        // Match native system notification semantics, including Russian alerts.
+        if (lower.includes("configuration reloaded") || lower.includes("конфигурация перезагружена")) return "reset_wrench";
+        const rules = [
+            ["restart_alt", ["reboot", "перезагруз"]],
+            ["screen_record", ["record", "запись"]],
+            ["power", ["battery", "power", "заряд", "питан", "батаре"]],
+            ["screenshot_monitor", ["screenshot", "скриншот", "снимок"]],
+            ["waving_hand", ["welcome", "добро пожаловать"]],
+            ["schedule", ["time", "время"]],
+            ["download", ["installed", "установлен"]],
+            ["question_mark", ["unable", "couldn't", "не удалось", "невозможно"]],
+            ["reset_wrench", ["config", "конфиг"]],
+            ["update", ["update", "обновлен"]],
+            ["neurology", ["ai response", "ответ ии"]],
+            ["settings", ["control", "управлен"]],
+            ["compare", ["upsca", "апскейл"]],
+            ["queue_music", ["music", "музык"]],
+            ["deployed_code_update", ["install", "установк"]],
+            ["keyboard_alt", ["input", "preedit", "ввод", "предредактирован"]]
+        ];
+        for (const [type, keywords] of rules)
+            if (keywords.some(keyword => lower.includes(keyword))) return type;
+        if (lower.startsWith("file") || lower.startsWith("файл")) return "folder_copy";
         return defaultType;
+    }
+
+    // Presentation only; keeps existing threshold, urgency, audio and suspend policies.
+    function batterySeverity(summary, appName) {
+        if (String(appName ?? "").toLowerCase() !== "shell") return 0;
+        const text = String(summary ?? "").trim().toLowerCase();
+        if (text === "critically low battery" || text === "критически низкий заряд") return 2;
+        if (text === "low battery" || text === "низкий заряд") return 1;
+        return 0;
     }
 
     /**

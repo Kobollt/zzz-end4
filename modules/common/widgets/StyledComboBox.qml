@@ -11,7 +11,7 @@ ComboBox {
     id: root
 
     property bool optionsStyle: false
-    readonly property color foreground: optionsStyle ? ZzzStyle.paper : Appearance.colors.colOnSecondaryContainer
+    readonly property color foreground: optionsStyle ? ZzzStyle.options.paper : Appearance.colors.colOnSecondaryContainer
     property string buttonIcon: ""
     property real buttonRadius: height / 2
     property color colBackground: Appearance.colors.colSecondaryContainer
@@ -93,8 +93,8 @@ ComboBox {
         property color color: {
             if (root.optionsStyle) {
                 if (root.currentIndex === itemDelegate.index)
-                    return itemDelegate.down ? Qt.darker(ZzzStyle.accent, 1.10) : ZzzStyle.accent;
-                return itemDelegate.down ? ZzzStyle.controlPressed : itemDelegate.hovered ? ZzzStyle.controlHover : "transparent";
+                    return itemDelegate.down ? Qt.darker(ZzzStyle.options.accent, 1.10) : ZzzStyle.options.accent;
+                return itemDelegate.down ? ZzzStyle.options.controlPressed : itemDelegate.hovered ? ZzzStyle.options.controlHover : "transparent";
             }
             if (root.currentIndex === itemDelegate.index) {
                 if (itemDelegate.down) return Appearance.colors.colSecondaryContainerActive;
@@ -106,7 +106,7 @@ ComboBox {
                 return ColorUtils.transparentize(Appearance.colors.colLayer3);
             }
         }
-        property color colText: root.optionsStyle ? (root.currentIndex === itemDelegate.index ? ZzzStyle.ink : ZzzStyle.paper) : (root.currentIndex === itemDelegate.index) ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer3
+        property color colText: root.optionsStyle ? (root.currentIndex === itemDelegate.index ? ZzzStyle.options.ink : ZzzStyle.options.paper) : (root.currentIndex === itemDelegate.index) ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer3
 
         background: Rectangle {
             anchors.fill: parent
@@ -189,7 +189,7 @@ ComboBox {
                 id: popupBackground
                 anchors.fill: parent
                 radius: Appearance.rounding.normal
-                color: root.optionsStyle ? ZzzStyle.controlSurface : Appearance.m3colors.m3surfaceContainerHigh
+                color: root.optionsStyle ? ZzzStyle.options.controlSurface : Appearance.m3colors.m3surfaceContainerHigh
             }
         }
 

@@ -63,9 +63,9 @@ ContentPage {
 
                 gradient: Gradient { // I didn't like how it turned out but in case I regret it 
                     orientation: Gradient.Horizontal
-                    GradientStop { position: 0.0; color: ZzzStyle.menuCard  }
-                    GradientStop { position: 0.6; color: ZzzStyle.menuCard  }
-                    GradientStop { position: 1.0; color: ZzzStyle.menuCard  }
+                    GradientStop { position: 0.0; color: ZzzStyle.options.menuCard  }
+                    GradientStop { position: 0.6; color: ZzzStyle.options.menuCard  }
+                    GradientStop { position: 1.0; color: ZzzStyle.options.menuCard  }
                 }
 
                 property date now: new Date()
@@ -198,8 +198,8 @@ ContentPage {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     implicitHeight: mediaCol.implicitHeight + 24
-                    radius: ZzzStyle.menuRadius
-                    color: ZzzStyle.menuCard
+                    radius: ZzzStyle.options.menuRadius
+                    color: ZzzStyle.options.menuCard
                     border.width: 1
                     border.color: "transparent"
 
@@ -249,8 +249,8 @@ ContentPage {
                     Rectangle {
                         Layout.fillWidth: true
                         implicitHeight: aiCol.implicitHeight + 24
-                        radius: ZzzStyle.menuRadius
-                        color: ZzzStyle.menuCard
+                        radius: ZzzStyle.options.menuRadius
+                        color: ZzzStyle.options.menuCard
                         border.width: 1
                         border.color: "transparent"
 
@@ -289,8 +289,8 @@ ContentPage {
                     Rectangle {
                         Layout.fillWidth: true
                         implicitHeight: weebCol.implicitHeight + 24
-                        radius: ZzzStyle.menuRadius
-                        color: ZzzStyle.menuCard
+                        radius: ZzzStyle.options.menuRadius
+                        color: ZzzStyle.options.menuCard
                         border.width: 1
                         border.color: "transparent"
 
@@ -332,8 +332,8 @@ ContentPage {
                 Layout.fillWidth: true
                 Layout.topMargin: 4
                 implicitHeight: translatorCol.implicitHeight + 24
-                radius: ZzzStyle.menuRadius
-                color: ZzzStyle.menuCard
+                radius: ZzzStyle.options.menuRadius
+                color: ZzzStyle.options.menuCard
                 border.width: 1
                 border.color: "transparent"
 

@@ -157,6 +157,9 @@ Item {
                     labelColor: ZzzStyle.menuProfile
                     edgeColor: ZzzStyle.menuEdge
                     accent: ZzzStyle.accent
+                    selectedLabelSolid: !ZzzStyle.legacy
+                    selectedLabelInk: ZzzStyle.ink
+                    italicLabels: ZzzStyle.legacy || ZzzStyle.arcade
                     paper: ZzzStyle.paper
                     appName: modelData.name || ""
                     bodyFont: ZzzStyle.body

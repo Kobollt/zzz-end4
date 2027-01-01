@@ -23,6 +23,8 @@ Scope {
             title: w.title,
             appId: w.class,
             workspaceId: w.workspace?.id ?? -1,
+            width: w.size?.[0] ?? 0,
+            height: w.size?.[1] ?? 0,
             focused: w.address === HyprlandData.activeWorkspace?.lastwindow
         };
     }

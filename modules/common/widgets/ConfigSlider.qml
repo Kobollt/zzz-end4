@@ -41,11 +41,11 @@ RowLayout {
     StyledSlider {
         id: slider
         configuration: StyledSlider.Configuration.XS
-        highlightColor: root.optionsStyle ? ZzzStyle.accent : Appearance.colors.colPrimary
-        trackColor: root.optionsStyle ? ZzzStyle.controlSurface : Appearance.colors.colSecondaryContainer
-        handleColor: root.optionsStyle ? ZzzStyle.accent : Appearance.colors.colPrimary
-        dotColor: root.optionsStyle ? ZzzStyle.paper : Appearance.m3colors.m3onSecondaryContainer
-        dotColorHighlighted: root.optionsStyle ? ZzzStyle.ink : Appearance.m3colors.m3onPrimary
+        highlightColor: root.optionsStyle ? ZzzStyle.options.accent : Appearance.colors.colPrimary
+        trackColor: root.optionsStyle ? ZzzStyle.options.controlSurface : Appearance.colors.colSecondaryContainer
+        handleColor: root.optionsStyle ? ZzzStyle.options.accent : Appearance.colors.colPrimary
+        dotColor: root.optionsStyle ? ZzzStyle.options.paper : Appearance.m3colors.m3onSecondaryContainer
+        dotColorHighlighted: root.optionsStyle ? ZzzStyle.options.ink : Appearance.m3colors.m3onPrimary
         usePercentTooltip: root.usePercentTooltip
         value: root.value
         from: root.from

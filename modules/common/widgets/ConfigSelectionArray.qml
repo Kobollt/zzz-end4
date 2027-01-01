@@ -11,7 +11,7 @@ Item {
     implicitWidth: (text ? labelRow.implicitWidth : 0) + gap + buttonsFlow.requiredWidth
     readonly property bool stacked: optionsStyle && text !== "" && width < labelNatural.width + (icon !== "" ? 34 : 0) + gap + buttonsFlow.requiredWidth
     implicitHeight: stacked ? labelRow.implicitHeight + 8 + buttonsFlow.implicitHeight : Math.max(text ? labelRow.implicitHeight : 0, buttonsFlow.implicitHeight)
-    TextMetrics { id: labelNatural; font.family: ZzzStyle.body; font.weight: Font.Bold; font.pixelSize: Appearance.font.pixelSize.normal; text: root.text }
+    TextMetrics { id: labelNatural; font.family: ZzzStyle.options.body; font.weight: Font.Bold; font.pixelSize: Appearance.font.pixelSize.normal; text: root.text }
     Layout.minimumWidth: 0
     property bool optionsStyle: false
     property bool compactLabels: false
@@ -52,9 +52,9 @@ Item {
             Layout.minimumWidth: 0
             Layout.fillWidth: true
             text: root.text
-            color: root.optionsStyle ? ZzzStyle.paper : Appearance.colors.colOnSecondaryContainer
+            color: root.optionsStyle ? ZzzStyle.options.paper : Appearance.colors.colOnSecondaryContainer
             font.weight: root.optionsStyle ? Font.Bold : Font.Normal
-            font.family: root.optionsStyle ? ZzzStyle.body : Appearance.font.family.main
+            font.family: root.optionsStyle ? ZzzStyle.options.body : Appearance.font.family.main
             font.italic: false
             opacity: root.optionsStyle || root.enabled ? 1 : 0.4
         }
@@ -100,13 +100,13 @@ Item {
                 enableImplicitWidthAnimation: false
                 enableImplicitHeightAnimation: false
                 horizontalPadding: root.optionsStyle ? (root.compactLabels ? 7 : 10) : 12
-                colBackground: root.optionsStyle ? "#393a40" : Appearance.colors.colSecondaryContainer
-                colBackgroundHover: root.optionsStyle ? ZzzStyle.controlHover : Appearance.colors.colSecondaryContainerHover
-                colBackgroundActive: root.optionsStyle ? ZzzStyle.controlPressed : Appearance.colors.colSecondaryContainerActive
-                colBackgroundToggledActive: root.optionsStyle ? Qt.darker(ZzzStyle.accent, 1.10) : Appearance.colors.colPrimaryActive
-                colBackgroundToggled: root.optionsStyle ? ZzzStyle.accent : Appearance.colors.colPrimary
-                colBackgroundToggledHover: root.optionsStyle ? Qt.lighter(ZzzStyle.accent, 1.12) : Appearance.colors.colPrimaryHover
-                colText: root.optionsStyle ? (toggled ? ZzzStyle.ink : ZzzStyle.paper) : (toggled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer)
+                colBackground: root.optionsStyle ? (ZzzStyle.legacy ? "#393a40" : ZzzStyle.options.controlSurface) : Appearance.colors.colSecondaryContainer
+                colBackgroundHover: root.optionsStyle ? ZzzStyle.options.controlHover : Appearance.colors.colSecondaryContainerHover
+                colBackgroundActive: root.optionsStyle ? ZzzStyle.options.controlPressed : Appearance.colors.colSecondaryContainerActive
+                colBackgroundToggledActive: root.optionsStyle ? Qt.darker(ZzzStyle.options.accent, 1.10) : Appearance.colors.colPrimaryActive
+                colBackgroundToggled: root.optionsStyle ? ZzzStyle.options.accent : Appearance.colors.colPrimary
+                colBackgroundToggledHover: root.optionsStyle ? Qt.lighter(ZzzStyle.options.accent, 1.12) : Appearance.colors.colPrimaryHover
+                colText: root.optionsStyle ? (toggled ? ZzzStyle.options.ink : ZzzStyle.options.paper) : (toggled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer)
                 required property var modelData
                 required property int index
                 // Repeater is itself a Flow child. Use the actual delegates,

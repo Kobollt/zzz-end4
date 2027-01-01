@@ -44,6 +44,19 @@ Scope {
         return root.focusWorkspaceRecord(root.ordinaryWorkspaces.find(item => item.id === id))
     }
 
+    function promoteEmptyWorkspace(id) {
+        const ws = root.ordinaryWorkspaces.find(w => w.id === id)
+        if (!ws || ws.name || ws.output !== root.activeWorkspace?.output || actionProc.running || root.windowList.some(w => w.workspaceId === id)) return false
+        const ordinary = root.ordinaryWorkspacesForMonitor(ws.output)
+        const raw = root.workspaces.filter(w => w.output === ws.output).sort((a,b) => a.idx-b.idx)
+        if (ordinary[ordinary.length - 1]?.id !== id || raw[raw.length - 1]?.id !== id) return false
+        let n = ordinary.length
+        while (root.workspaces.some(w => w.name === `Workspace ${n}`)) n++
+        actionProc.command = NiriIpc.command(["action", "set-workspace-name", `Workspace ${n}`, "--workspace", String(ws.idx)])
+        actionProc.running = true
+        return true
+    }
+
     function switchOrdinaryWorkspace(number, output) {
         const ws = root.ordinaryWorkspacesForMonitor(output)[number - 1]
         return ws ? root.focusOrdinaryWorkspace(ws.id) : false
@@ -92,14 +105,14 @@ Scope {
     function switchWorkspace(id) {
         return root.focusWorkspaceRecord(root.workspaceById[id]);
     }
-    function moveWindowToWorkspace(id, wsId) {
+    function moveWindowToWorkspace(id, wsId, keepFocus) {
         const ws = root.workspaceById[wsId]
         const win = root.windowList.find(w => w.id === String(id))
         const source = win ? root.workspaceById[win.workspaceId] : null
         // An unnamed reference is local to an output. Do not silently move
         // to an unrelated workspace on another output.
         if (!ws || !source || (!ws.name && ws.output !== source.output)) return false
-        actionProc.command = NiriIpc.command(["action", "move-window-to-workspace", "--window-id", String(id), String(ws.name || ws.idx)]);
+        actionProc.command = NiriIpc.command(["action", "move-window-to-workspace", "--window-id", String(id), ...(keepFocus ? ["--focus", "false"] : []), String(ws.name || ws.idx)]);
         actionProc.running = true;
         return true
     }

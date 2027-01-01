@@ -12,14 +12,16 @@ Rectangle {
     property bool focusOutline: false
     property bool motionEnabled: true
     property int animationDuration: 105
-    property color restingColor: ZzzStyle.menuCard
+    property bool optionsStyle: false
+    readonly property var tokens: optionsStyle ? ZzzStyle.options : ZzzStyle
+    property color restingColor: root.tokens.menuCard
     readonly property bool highlighted: selected || (hovered && hoverSelect)
-    readonly property color foreground: highlighted ? ZzzStyle.accent : ZzzStyle.paper
-    readonly property color secondaryForeground: highlighted ? ZzzStyle.paper : ZzzStyle.muted
-    radius: ZzzStyle.menuRadius
-    color: highlighted ? (hovered || pressed ? ZzzStyle.menuHighlight : ZzzStyle.menuSelection) : hovered ? ZzzStyle.menuHover : restingColor
+    readonly property color foreground: highlighted ? root.tokens.accent : root.tokens.paper
+    readonly property color secondaryForeground: highlighted ? root.tokens.paper : root.tokens.muted
+    radius: root.tokens.menuRadius
+    color: highlighted ? (hovered || pressed ? root.tokens.menuHighlight : root.tokens.menuSelection) : hovered ? root.tokens.menuHover : restingColor
     border.width: focusOutline ? 2 : 0
-    border.color: focusOutline ? ZzzStyle.paper : "transparent"
+    border.color: focusOutline ? root.tokens.paper : "transparent"
     Behavior on color {
         enabled: root.motionEnabled
         ColorAnimation { duration: root.animationDuration }

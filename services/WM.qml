@@ -66,7 +66,7 @@ Singleton {
         backend?.switchWorkspace(number)
         return true
     }
-    function moveWindowToWorkspace(id, wsId) { backend?.moveWindowToWorkspace(id, wsId) }
+    function moveWindowToWorkspace(id, wsId, keepFocus) { return backend?.moveWindowToWorkspace(id, wsId, keepFocus) }
     function monitorFor(screen) { return backend?.monitorFor(screen) ?? null }
     function activeWorkspaceForMonitor(monitorName) { return backend?.activeWorkspaceForMonitor(monitorName) ?? null }
     function biggestWindowForWorkspace(wsId) { return backend?.biggestWindowForWorkspace(wsId) ?? null }

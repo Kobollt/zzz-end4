@@ -203,7 +203,8 @@ Item {
     RoundedMenuPrint {
         id: menuPrint
         anchors.fill: parent
-        artworkSource: Qt.resolvedUrl("OptionsPanelBackdrop.svg")
+        artworkSource: ZzzStyle.liquid ? "" : Qt.resolvedUrl("OptionsPanelBackdrop.svg")
+        opacity: ZzzStyle.legacy ? 1 : ZzzStyle.arcade ? .15 : .045
         artworkAspect: 1180 / 780
         cornerRadius: root.surfaceRadius
         borderInset: root.surfaceBorder
@@ -239,7 +240,7 @@ Item {
                     anchors.verticalCenterOffset: 0
                     visible: root.wide
                     text: "OPTIONS"
-                    color: ZzzStyle.paper
+                    color: ZzzStyle.options.paper
 
                 }
                 MaterialSymbol {
@@ -247,7 +248,7 @@ Item {
                     anchors.verticalCenterOffset: 0
                     visible: !root.wide
                     text: "instant_mix"
-                    color: ZzzStyle.paper
+                    color: ZzzStyle.options.paper
                     iconSize: 23
                 }
             }
@@ -273,7 +274,7 @@ Item {
                             width: profileTile.compact ? 32 : 40
                             height: width
                             radius: profileTile.compact ? 9 : 11
-                            color: ZzzStyle.ink
+                            color: ZzzStyle.options.ink
                         }
                         RoundedMenuPrint {
                             id: avatarImage
@@ -290,7 +291,7 @@ Item {
                             anchors.centerIn: avatarImage
                             visible: !avatarImage.imageLoaded
                             text: "person"
-                            color: ZzzStyle.paper
+                            color: ZzzStyle.options.paper
                             iconSize: 23
                         }
                     }
@@ -412,13 +413,13 @@ Item {
                     Layout.minimumWidth: 0
                     elide: Text.ElideRight
                     text: settingsSearch.currentMatch ? settingsSearch.currentMatch.context + "  /  " + settingsSearch.currentMatch.name : Translation.tr("No results")
-                    color: ZzzStyle.paper
+                    color: ZzzStyle.options.paper
                     font.weight: Font.Bold
                 }
                 StyledText {
                     visible: settingsSearch.matches.length > 0
                     text: (settingsSearch.currentIndex + 1) + " / " + settingsSearch.matches.length
-                    color: ZzzStyle.muted
+                    color: ZzzStyle.options.muted
                 }
                 Repeater {
                     model: [{symbol: "keyboard_arrow_up", delta: -1}, {symbol: "keyboard_arrow_down", delta: 1}]
@@ -429,8 +430,8 @@ Item {
                         visible: settingsSearch.matches.length > 0
                         enabled: modelData.delta < 0 ? settingsSearch.currentIndex > 0 : settingsSearch.currentIndex < settingsSearch.matches.length - 1
                         onClicked: settingsSearch.move(modelData.delta)
-                        contentItem: MaterialSymbol { text: modelData.symbol; iconSize: 20; color: ZzzStyle.paper; opacity: parent.enabled ? 1 : 0.35 }
-                        background: Rectangle { radius: 14; color: parent.hovered && parent.enabled ? "#38383c" : "transparent" }
+                        contentItem: MaterialSymbol { text: modelData.symbol; iconSize: 20; color: ZzzStyle.options.paper; opacity: parent.enabled ? 1 : 0.35 }
+                        background: Rectangle { radius: 14; color: parent.hovered && parent.enabled ? (ZzzStyle.legacy ? "#38383c" : ZzzStyle.options.controlHover) : "transparent" }
                     }
                 }
             }
@@ -521,8 +522,8 @@ Item {
                     readonly property var pageLoader: root.activePageLoader
                     visible: root.presented && !root.emptySearch && pageLoader?.status === Loader.Error
                     text: Translation.tr("Could not load settings")
-                    color: ZzzStyle.muted
-                    font { family: ZzzStyle.body; pixelSize: 16 }
+                    color: ZzzStyle.options.muted
+                    font { family: ZzzStyle.options.body; pixelSize: 16 }
                 }
             }
         }

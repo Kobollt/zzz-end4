@@ -14,7 +14,7 @@ Item {
     property var fixturePlaces: null
     // Test fixtures never access real disks, even when simulated rows are selected.
     property var fixturePreviews: ({})
-    readonly property bool artReady: backdrop.status === Image.Ready || backdrop.status === Image.Error
+    readonly property bool artReady: ZzzStyle.liquid || backdrop.status === Image.Ready || backdrop.status === Image.Error
     readonly property real outerMargin: Math.min(100, Math.max(12, width * .07))
     readonly property real paneGap: Math.min(24, Math.max(10, width * .018))
     readonly property real usableWidth: Math.max(2, width - 2*outerMargin - paneGap)
@@ -209,7 +209,7 @@ Item {
     Image {
         id: backdrop
         anchors.fill: parent
-        source: Qt.resolvedUrl("../../../assets/images/storage-menu-print.svg")
+        source: ZzzStyle.liquid ? "" : Qt.resolvedUrl("../../../assets/images/storage-menu-print.svg")
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         sourceSize.width: 2560
@@ -219,6 +219,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         opacity: root.dockMotion ? root.dockMotion.backdropOpacity : 1
+        visible: !ZzzStyle.liquid
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0; color: "#80080a0c" }
@@ -246,10 +247,10 @@ Item {
             enabled: root.dockMotion !== null && !root.dockMotion.reducedMotion && root.dockMotion.progress > 0
             NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
         }
-        radius: 24
+        radius: ZzzStyle.windowRadius
         color: ZzzStyle.menuGlass
         border.width: 1
-        border.color: ZzzStyle.menuEdge
+        border.color: ZzzStyle.windowEdge
         MouseArea { anchors.fill: parent }
 
         MenuHeading {

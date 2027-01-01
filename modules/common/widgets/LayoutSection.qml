@@ -49,10 +49,10 @@ ContentSubsection {
                         StyledToolTip { text: Translation.tr("Drag to rearrange. Click to remove.") }
                         buttonText: root.getWidgetName(modelData)
                         toggled: dragHandler.active
-                        colText: toggled ? ZzzStyle.ink : ZzzStyle.paper
+                        colText: toggled ? ZzzStyle.options.ink : ZzzStyle.options.paper
                         colBackground: "#393a40"
-                        colBackgroundHover: ZzzStyle.controlHover
-                        colBackgroundToggled: ZzzStyle.accent
+                        colBackgroundHover: ZzzStyle.options.controlHover
+                        colBackgroundToggled: ZzzStyle.options.accent
 
                         DragHandler {
                             id: dragHandler
@@ -171,12 +171,12 @@ ContentSubsection {
             implicitWidth: 34
             implicitHeight: 34
             buttonRadius: 17
-            colBackground: dropdown.dropdownOpen ? ZzzStyle.accent : "#424349"
-            colBackgroundHover: ZzzStyle.controlHover
+            colBackground: dropdown.dropdownOpen ? ZzzStyle.options.accent : "#424349"
+            colBackgroundHover: ZzzStyle.options.controlHover
             contentItem: MaterialSymbol {
                 text: dropdown.dropdownOpen ? "remove" : "add"
                 iconSize: 21
-                color: dropdown.dropdownOpen ? ZzzStyle.ink : ZzzStyle.paper
+                color: dropdown.dropdownOpen ? ZzzStyle.options.ink : ZzzStyle.options.paper
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
             }
@@ -235,9 +235,9 @@ ContentSubsection {
                             enableImplicitWidthAnimation: false
                             enableImplicitHeightAnimation: false
                             leftmost: true; rightmost: true
-                            colText: ZzzStyle.paper
+                            colText: ZzzStyle.options.paper
                             colBackground: "#393a40"
-                            colBackgroundHover: ZzzStyle.controlHover
+                            colBackgroundHover: ZzzStyle.options.controlHover
                             buttonText: modelData.name
                             buttonIcon: modelData.icon ?? ""
                             onClicked: {

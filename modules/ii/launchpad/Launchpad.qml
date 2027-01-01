@@ -413,15 +413,15 @@ Scope {
                         anchors.fill: parent
                         z: 1
                         motion: overlayMotion
-                        active: !launchpadWindow.displayedStorage
+                        active: !launchpadWindow.displayedStorage && !ZzzStyle.liquid
                         artworkSource: Qt.resolvedUrl("../../../assets/images/more-menu-print.svg")
                         darken: "#45080a0c"
                     }
                     Rectangle {
                         anchors.fill: parent
                         z: 2
-                        visible: launchpadWindow.displayedStorage
-                        color: "#a6000000"
+                        visible: launchpadWindow.displayedStorage || ZzzStyle.liquid
+                        color: ZzzStyle.liquid ? "#35080a0c" : "#a6000000"
                         opacity: overlayMotion.backdropOpacity
                     }
 
@@ -452,10 +452,10 @@ Scope {
                         Rectangle {
                             id: panelBackground
                             anchors.fill: parent
-                            radius: 24
+                            radius: ZzzStyle.windowRadius
                             color: ZzzStyle.menuGlass
                             border.width: 1
-                            border.color: ZzzStyle.menuEdge
+                            border.color: ZzzStyle.windowEdge
                             clip: true
                             z: 0
                         }
@@ -465,9 +465,9 @@ Scope {
                         // The fullscreen artwork stays separate.
                         RoundedMenuPrint {
                             id: morePanelPrint
-                            opacity: 0.18
+                            opacity: ZzzStyle.arcade ? .24 : .18
                             anchors.fill: panelBackground
-                            artworkSource: launchpadWindow.displayedStorage ? "" : Qt.resolvedUrl("../../../assets/images/more-panel-motif.svg")
+                            artworkSource: launchpadWindow.displayedStorage || ZzzStyle.liquid ? "" : Qt.resolvedUrl("../../../assets/images/more-panel-motif.svg")
                             artworkAspect: 960 / 620
                             rasterWidth: 960
                             cornerRadius: panelBackground.radius

@@ -13,6 +13,7 @@ import Quickshell.Widgets
 RippleButton {
     id: root
     property bool decorationsReady: true
+    property bool spotlightMode: false
     property var entry
     property string query
     property string itemTags: entry?.comment ?? ""
@@ -47,13 +48,14 @@ RippleButton {
 
     implicitHeight: rowLayout.implicitHeight + root.buttonVerticalPadding * 2
     implicitWidth: rowLayout.implicitWidth + root.buttonHorizontalPadding * 2
-    buttonRadius: Appearance.rounding.normal
-    colBackground: (root.down || root.keyboardDown) ? Appearance.colors.colPrimaryContainerActive : 
+    buttonRadius: root.spotlightMode ? 10 : Appearance.rounding.normal
+    colBackground: root.spotlightMode ? ((root.down || root.keyboardDown || root.selected) ? ZzzStyle.menuSelection : "transparent")
+        : (root.down || root.keyboardDown) ? Appearance.colors.colPrimaryContainerActive :
         (selected ? Appearance.colors.colPrimaryContainer : 
         ColorUtils.transparentize(Appearance.colors.colPrimaryContainer, 1))
-    colBackgroundHover: Appearance.colors.colPrimaryContainer
-    colRipple: Appearance.colors.colPrimaryContainerActive
-    property color colForeground: selected ? Appearance.colors.colOnPrimaryContainer : Appearance.m3colors.m3onSurface
+    colBackgroundHover: root.spotlightMode ? ZzzStyle.menuHover : Appearance.colors.colPrimaryContainer
+    colRipple: root.spotlightMode ? ZzzStyle.menuHighlight : Appearance.colors.colPrimaryContainerActive
+    property color colForeground: root.spotlightMode ? ZzzStyle.paper : selected ? Appearance.colors.colOnPrimaryContainer : Appearance.m3colors.m3onSurface
 
     readonly property string highlightPrefix: `<u><font color="${Appearance.colors.colPrimary}">`
     readonly property string highlightSuffix: `</font></u>`
@@ -196,7 +198,7 @@ RippleButton {
             spacing: 0
             StyledText {
                 font.pixelSize: Appearance.font.pixelSize.smaller
-                color: root.selected ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colSubtext
+                color: root.spotlightMode ? ZzzStyle.muted : root.selected ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colSubtext
                 visible: root.itemType && root.itemType != Translation.tr("App")
                 text: root.itemType
             }
@@ -243,7 +245,7 @@ RippleButton {
                 visible: root.itemTags !== "" && root.itemType === Translation.tr("Symbol")
                 Layout.fillWidth: true
                 font.pixelSize: Appearance.font.pixelSize.smaller
-                color: root.selected ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colSubtext
+                color: root.spotlightMode ? ZzzStyle.muted : root.selected ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colSubtext
                 elide: Text.ElideRight
                 text: root.itemTags
             }
@@ -266,7 +268,7 @@ RippleButton {
             visible: root.selected || root.itemType === Translation.tr("Keybind")
             id: clickAction
             font.pixelSize: Appearance.font.pixelSize.normal
-            color: Appearance.colors.colOnPrimaryContainer
+            color: root.spotlightMode ? ZzzStyle.muted : Appearance.colors.colOnPrimaryContainer
             horizontalAlignment: Text.AlignRight
             text: root.itemClickActionName
         }

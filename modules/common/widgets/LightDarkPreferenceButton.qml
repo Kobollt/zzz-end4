@@ -15,8 +15,9 @@ RippleButton {
     padding: 5
     Layout.fillWidth: true
     colBackground: Appearance.colors.colLayer2
-    toggled: Appearance.m3colors.darkmode === dark
+    toggled: Appearance.effectiveDark === dark
     onClicked: {
+        if (Appearance.selectBuiltinMode(dark)) return
         Quickshell.execDetached(["bash", "-c", `${Directories.wallpaperSwitchScriptPath} --mode ${dark ? "dark" : "light"} --noswitch`])
     }
     contentItem: Item {

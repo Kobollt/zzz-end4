@@ -1,4 +1,12 @@
 {
+  "Surface style": "Surface style",
+  "Soft frost": "Soft frost",
+  "Crisp arcade": "Crisp arcade",
+  "Translucent glass": "Translucent glass",
+  "Current appearance is unchanged until you choose a style.": "Current appearance is unchanged until you choose a style.",
+  "Real transparency; blur requires a compatible compositor layer rule.": "Real transparency; blur requires a compatible compositor layer rule.",
+  "Independent of wallpaper colors and light/dark mode.": "Independent of wallpaper colors and light/dark mode.",
+  "Restore previous appearance": "Restore previous appearance",
   "Add widget": "Add widget",
   "Change wallpaper": "Change wallpaper",
   "Move all center widgets": "Move all center widgets",
@@ -786,5 +794,12 @@
     "Text": "Text",
     "Type text · Enter": "Type text · Enter",
     "Undo": "Undo",
-    "Redo": "Redo"
+    "Redo": "Redo",
+  "System tray": "System tray",
+  "Spotlight search": "Spotlight search",
+  "Back to overview": "Back to overview",
+  "Top result": "Top result",
+  "Workspace %1": "Workspace %1",
+  "Mission Control": "Mission Control",
+  "New workspace": "New workspace"
 }

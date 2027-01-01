@@ -1,4 +1,12 @@
 {
+  "Surface style": "Стиль интерфейса",
+  "Soft frost": "Мягкое стекло",
+  "Crisp arcade": "Чёткая графика",
+  "Translucent glass": "Прозрачное стекло",
+  "Current appearance is unchanged until you choose a style.": "Текущее оформление сохранится, пока не выбран новый стиль.",
+  "Real transparency; blur requires a compatible compositor layer rule.": "Настоящая прозрачность; для размытия нужно правило слоя композитора.",
+  "Independent of wallpaper colors and light/dark mode.": "Независимо от цветов обоев и светлого или тёмного режима.",
+  "Restore previous appearance": "Вернуть прежнее оформление",
   "Preview wallpapers on hover": "Предпросмотр обоев при наведении",
   "Appearance": "Оформление",
   "Bar & Screen": "Панель и экран",
@@ -856,5 +864,12 @@
     "Text": "Текст",
     "Type text · Enter": "Введите текст · Enter",
     "Undo": "Отменить",
-    "Redo": "Повторить"
+    "Redo": "Повторить",
+  "System tray": "Системный трей",
+  "Spotlight search": "Поиск Spotlight",
+  "Back to overview": "Назад в обзор",
+  "Top result": "Лучший результат",
+  "Workspace %1": "Рабочий стол %1",
+  "Mission Control": "Mission Control",
+  "New workspace": "Новый рабочий стол"
 }

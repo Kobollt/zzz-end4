@@ -15,6 +15,7 @@ Item {
     property real verticalPadding: 5
     property real horizontalMargin: horizontalPadding
     property real verticalMargin: verticalPadding
+    property bool pearl: false
     
     function updateAnchor() {
         tooltipLoader.item?.anchor.updateAnchor();
@@ -32,6 +33,9 @@ Item {
         Component.onCompleted: shown = true
         horizontalPadding: root.horizontalPadding
         verticalPadding: root.verticalPadding
+        surfaceColor: root.pearl ? "#fae4e2df" : "#f51b1d22"
+        labelColor: root.pearl ? "#131412" : ZzzStyle.paper
+        edgeColor: root.pearl ? "transparent" : ZzzStyle.menuEdge
     }
 
     Loader {

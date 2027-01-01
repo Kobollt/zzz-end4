@@ -102,7 +102,8 @@ ContentPage {
                             displayName: Translation.tr("Niri Like"),
                             icon: "swap_vert",
                             value: "niri"
-                        }
+                        },
+                        { displayName: Translation.tr("Mission Control"), icon: "view_sidebar", value: "mission-control" }
                     ]
                 }
             }
@@ -110,14 +111,14 @@ ContentPage {
             // @hyprland-only begin
             ContentSubsection {
                 title: Translation.tr("Default Settings")
-                visible: WM.compositor !== "niri" && Config.options.overview.style !== "niri"
+                visible: WM.compositor !== "niri" && Config.options.overview.style === "default"
 
                 GroupedList {
                     optionsStyle: true
-                    visible: Config.options.overview.style !== "niri"
+                    visible: Config.options.overview.style === "default"
                     ConfigRow {
                         uniform: true
-                        visible: Config.options.overview.style !== "niri"
+                        visible: Config.options.overview.style === "default"
                         ConfigSpinBox {
                             optionsStyle: true
                             icon: "splitscreen_bottom"
@@ -146,7 +147,7 @@ ContentPage {
 
                     ConfigRow {
                         uniform: true
-                        visible: Config.options.overview.style !== "niri"
+                        visible: Config.options.overview.style === "default"
                         Layout.alignment: Qt.AlignHCenter
                         Layout.fillWidth: true
                         ConfigSelectionArray {

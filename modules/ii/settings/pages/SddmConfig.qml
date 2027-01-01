@@ -24,7 +24,7 @@ ContentPage {
         StyledText {
             visible: !page.stickyCompact; Layout.fillWidth: true
             text: page.lockTab ? Translation.tr("Lock Screen") + " · " + Translation.tr("Preview") : "SDDM · " + Translation.tr("Preview")
-            color: ZzzStyle.paper; font.family: ZzzStyle.body; font.weight: Font.Black; font.italic: true; font.pixelSize: 20
+            color: ZzzStyle.options.paper; font.family: ZzzStyle.options.body; font.weight: Font.Black; font.italic: true; font.pixelSize: 20
             elide: Text.ElideRight
         }
         Item {
@@ -228,13 +228,13 @@ ContentPage {
         id: key
         property string materialIcon
         property string mainText
-        property color colBackground: ZzzStyle.menuCard
+        property color colBackground: ZzzStyle.options.menuCard
         property bool selected: false
         // Keep background choices distinct from selected navigation tabs.
         property bool shadeSelection: false
         property bool primaryAction: false
-        readonly property color selectedBackground: shadeSelection ? Qt.darker(colBackground, 1.65) : primaryAction ? ZzzStyle.accent : ZzzStyle.menuSelection
-        readonly property color labelColor: selected && !shadeSelection ? (primaryAction ? ZzzStyle.ink : ZzzStyle.accent) : ZzzStyle.paper
+        readonly property color selectedBackground: shadeSelection ? Qt.darker(colBackground, 1.65) : primaryAction ? ZzzStyle.options.accent : ZzzStyle.options.menuSelection
+        readonly property color labelColor: selected && !shadeSelection ? (primaryAction ? ZzzStyle.options.ink : ZzzStyle.options.accent) : ZzzStyle.options.paper
         Accessible.role: shadeSelection ? Accessible.RadioButton : Accessible.Button
         Accessible.name: mainText
         Accessible.checkable: shadeSelection
@@ -250,8 +250,8 @@ ContentPage {
         Behavior on scale { NumberAnimation { duration: 135; easing.type: Easing.OutCubic } }
         background: Rectangle {
             radius: height/2
-            color: key.selected ? key.selectedBackground : key.down ? ZzzStyle.controlPressed : key.hovered ? ZzzStyle.controlHover : key.colBackground
-            border.color: key.visualFocus ? ZzzStyle.paper : ZzzStyle.menuEdge
+            color: key.selected ? key.selectedBackground : key.down ? ZzzStyle.options.controlPressed : key.hovered ? ZzzStyle.options.controlHover : key.colBackground
+            border.color: key.visualFocus ? ZzzStyle.options.paper : ZzzStyle.options.menuEdge
             border.width: 1
             Behavior on color { ColorAnimation { duration: 150 } }
         }
@@ -265,7 +265,7 @@ ContentPage {
                 wrapMode: Text.Wrap
                 text: key.mainText
                 color: key.labelColor
-                font { family: ZzzStyle.body; pixelSize: 15; weight: Font.Black; italic: true }
+                font { family: ZzzStyle.options.body; pixelSize: 15; weight: Font.Black; italic: true }
             }
         }
     }
@@ -275,7 +275,7 @@ ContentPage {
         StyledText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            color: ZzzStyle.accent
+            color: ZzzStyle.options.accent
             visible: text !== ""
             text: page.message || (page.lockTab || !page.ready ? ""
                 : !page.greeter ? Translation.tr("Run bash install.sh in the zzz-end4 folder to install SDDM.")
@@ -318,13 +318,13 @@ ContentPage {
                         Layout.preferredHeight: Math.max(126, Math.min(182, body.width / 5))
                         enabled: page.lockTab || page.ready
                         toggled: index === (page.lockTab ? Config.options.lock.clockPlate : page.loginClockPlate)
-                        buttonRadius: ZzzStyle.menuRadius
+                        buttonRadius: ZzzStyle.options.menuRadius
                         padding: 0
                         Accessible.name: modelData
-                        colBackground: ZzzStyle.menuCard
-                        colBackgroundHover: ZzzStyle.controlHover
-                        colBackgroundToggled: ZzzStyle.menuHighlight
-                        colBackgroundToggledHover: ZzzStyle.controlHover
+                        colBackground: ZzzStyle.options.menuCard
+                        colBackgroundHover: ZzzStyle.options.controlHover
+                        colBackgroundToggled: ZzzStyle.options.menuHighlight
+                        colBackgroundToggledHover: ZzzStyle.options.controlHover
                         onClicked: {
                             if (page.lockTab) Config.options.lock.clockPlate = index
                             else page.loginClockPlate = index
@@ -355,9 +355,9 @@ ContentPage {
                             Rectangle {
                                 anchors.fill: parent
                                 color: "transparent"
-                                radius: ZzzStyle.menuRadius
+                                radius: ZzzStyle.options.menuRadius
                                 border.width: choice.toggled ? 2 : 1
-                                border.color: choice.toggled ? ZzzStyle.accent : "#19ffffff"
+                                border.color: choice.toggled ? ZzzStyle.options.accent : "#19ffffff"
                             }
                             RowLayout {
                                 anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: 12 }
@@ -365,12 +365,12 @@ ContentPage {
                                     Layout.fillWidth: true
                                     text: choice.modelData
                                     elide: Text.ElideRight
-                                    color: choice.toggled ? ZzzStyle.accent : ZzzStyle.paper
-                                    font { family: ZzzStyle.body; pixelSize: 15; weight: Font.Black; italic: true }
+                                    color: choice.toggled ? ZzzStyle.options.accent : ZzzStyle.options.paper
+                                    font { family: ZzzStyle.options.body; pixelSize: 15; weight: Font.Black; italic: true }
                                 }
                                 MaterialSymbol {
                                     text: choice.toggled ? "check_circle" : "radio_button_unchecked"
-                                    color: choice.toggled ? ZzzStyle.accent : ZzzStyle.muted
+                                    color: choice.toggled ? ZzzStyle.options.accent : ZzzStyle.options.muted
                                     iconSize: 19
                                 }
                             }
@@ -450,8 +450,8 @@ ContentPage {
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: controls.implicitHeight + 20
-            radius: ZzzStyle.menuRadius
-            color: ZzzStyle.menuCard
+            radius: ZzzStyle.options.menuRadius
+            color: ZzzStyle.options.menuCard
             ColumnLayout {
                 id: controls
                 anchors.fill: parent

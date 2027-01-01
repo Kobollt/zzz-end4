@@ -120,6 +120,10 @@ Singleton {
             }
 
             property JsonObject appearance: JsonObject {
+                // Legacy is intentionally untouched until an explicit material is chosen.
+                // Unknown values likewise render the existing appearance.
+                property string surfaceStyle: "legacy" // frosted | zzz-native | liquid
+                property string surfaceMode: "inherit" // built-in material mode when wallpaper theming is disabled
                 property bool extraBackgroundTint: true
                 property int fakeScreenRounding: 2 // 0: None | 1: Always | 2: When not fullscreen
                 property JsonObject fonts: JsonObject {

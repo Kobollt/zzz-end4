@@ -11,6 +11,9 @@ Item {
     property real horizontalPadding: 10
     property real verticalPadding: 5
     property alias font: tooltipTextObject.font
+    property color surfaceColor: "#f51b1d22"
+    property color labelColor: ZzzStyle.paper
+    property color edgeColor: ZzzStyle.menuEdge
     implicitWidth: tooltipTextObject.width + 2 * root.horizontalPadding
     implicitHeight: tooltipTextObject.implicitHeight + 2 * root.verticalPadding
 
@@ -22,9 +25,9 @@ Item {
             bottom: root.bottom
             horizontalCenter: root.horizontalCenter
         }
-        color: "#f51b1d22"
+        color: root.surfaceColor
         border.width: 1
-        border.color: ZzzStyle.menuEdge
+        border.color: root.edgeColor
         radius: 13
         opacity: shown ? 1 : 0
         implicitWidth: root.implicitWidth
@@ -40,7 +43,7 @@ Item {
             text: root.text
             font.pixelSize: Appearance?.font.pixelSize.smaller ?? 14
             font.hintingPreference: Font.PreferNoHinting // Prevent shaky text
-            color: ZzzStyle.paper
+            color: root.labelColor
             wrapMode: Text.Wrap
         }
     }   

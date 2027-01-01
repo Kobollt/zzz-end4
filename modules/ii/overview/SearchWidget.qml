@@ -30,6 +30,11 @@ Item { // Wrapper
     property bool resultsPrepared: false
     property bool openingPresentation: false
     property bool decorationsReady: true
+    property bool spotlightMode: false
+    property int spotlightPanelWidth: 668
+    property int spotlightResultsMaxHeight: 600
+    signal spotlightToggleRequested()
+    signal spotlightDragRequested(real dx, real dy)
     onOpeningPresentationChanged: if (openingPresentation) searchBar.animateWidth = false
     onClipboardModeChanged: if (displayActive) Qt.callLater(appResults.updateResults)
     onDisplayActiveChanged: {
@@ -45,6 +50,9 @@ Item { // Wrapper
         })
     }
     signal focusFavoritesRequested()
+    signal activateEmptyRequested()
+    signal workspaceNavigationRequested(int direction)
+    property bool missionControlNavigation: false
 
     implicitWidth: searchWidgetContent.implicitWidth + Appearance.sizes.elevationMargin * 2
     implicitHeight: searchWidgetContent.implicitHeight + searchBar.verticalPadding * 2 + Appearance.sizes.elevationMargin * 2
@@ -158,10 +166,12 @@ Item { // Wrapper
             topMargin: Appearance.sizes.elevationMargin
         }
         clip: true
-        implicitWidth: columnLayout.implicitWidth
+        implicitWidth: root.spotlightMode ? root.spotlightPanelWidth : columnLayout.implicitWidth
         implicitHeight: columnLayout.implicitHeight
-        radius: searchBar.height / 2 + searchBar.verticalPadding
-        color: Appearance.colors.colBackgroundSurfaceContainer
+        radius: root.spotlightMode ? 22 : searchBar.height / 2 + searchBar.verticalPadding
+        color: root.spotlightMode ? ZzzStyle.menuGlass : Appearance.colors.colBackgroundSurfaceContainer
+        border.width: root.spotlightMode ? 1 : 0
+        border.color: ZzzStyle.menuEdge
 
         Behavior on implicitHeight {
             id: searchHeightBehavior
@@ -176,6 +186,7 @@ Item { // Wrapper
                 horizontalCenter: parent.horizontalCenter
             }
             spacing: 0
+            width: root.spotlightMode ? searchWidgetContent.implicitWidth : implicitWidth
 
             // clip: true
             layer.enabled: root.displayActive && GraphicsInfo.api !== GraphicsInfo.Software
@@ -189,6 +200,9 @@ Item { // Wrapper
 
             SearchBar {
                 id: searchBar
+                spotlightMode: root.spotlightMode
+                onSpotlightToggleRequested: root.spotlightToggleRequested()
+                onSpotlightDragRequested: (dx, dy) => root.spotlightDragRequested(dx, dy)
                 property real verticalPadding: 4
                 Layout.fillWidth: true
                 Layout.leftMargin: 10
@@ -197,8 +211,11 @@ Item { // Wrapper
                 Layout.bottomMargin: verticalPadding
                 canFocusResults: appResults.visible && appResults.count > 0
                 canFocusFavorites: root.hasFavorites
+                missionControlNavigation: root.missionControlNavigation
+                onWorkspaceNavigationRequested: direction => root.workspaceNavigationRequested(direction)
                 onActivateResultRequested: {
-                    if (appResults.count > 0)
+                    if (root.missionControlNavigation && root.searchingText === "") root.activateEmptyRequested()
+                    else if (appResults.count > 0)
                         (appResults.currentItem ?? appResults.itemAtIndex(0))?.clicked()
                 }
                 onFocusResultsRequested: root.focusResults(appResults.currentIndex === 0 && appResults.count > 1 ? 1 : appResults.currentIndex)
@@ -210,18 +227,27 @@ Item { // Wrapper
 
             Rectangle {
                 // Separator
-                visible: root.showResults
+                visible: root.showResults && !root.spotlightMode
                 Layout.fillWidth: true
                 height: 1
                 color: Appearance.colors.colOutlineVariant
             }
 
+            StyledText {
+                visible: root.spotlightMode && root.showResults && appResults.count > 0
+                Layout.fillWidth: true
+                Layout.leftMargin: 20
+                Layout.topMargin: 4
+                font.pixelSize: 12
+                color: ZzzStyle.muted
+                text: Translation.tr("Top result")
+            }
             ListView { // App results
                 id: appResults
                 TouchpadScroll { view: appResults }
                 visible: root.showResults && !(root.searchingText.startsWith(Config.options.search.prefix.clipboard) && appResults.count === 0)
                 Layout.fillWidth: true
-                implicitHeight: Math.min(600, appResults.contentHeight + topMargin + bottomMargin)
+                implicitHeight: Math.min(root.spotlightMode ? root.spotlightResultsMaxHeight : 600, appResults.contentHeight + topMargin + bottomMargin)
                 clip: true
                 cacheBuffer: root.clipboardMode ? 80 : 320
                 topMargin: 10
@@ -305,6 +331,7 @@ Item { // Wrapper
                     required property var modelData
                     required property int index
                     decorationsReady: root.decorationsReady
+                    spotlightMode: root.spotlightMode
                     anchors.left: parent?.left
                     anchors.right: parent?.right
                     entry: typeof modelData === "string" ? LauncherSearch.clipboardRecord(modelData, index) : modelData

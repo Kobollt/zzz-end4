@@ -133,6 +133,7 @@ Scope {
             id: optionsBackdrop
             anchors.fill: parent
             motion: overlayMotion
+            active: !ZzzStyle.liquid
             artworkSource: Qt.resolvedUrl("OptionsBackdrop.svg")
             retainArtwork: true
             decodeWidth: 1920
@@ -140,6 +141,14 @@ Scope {
             // into its SVG. Avoid compositing three fullscreen draws each frame.
             precompositedArtwork: true
             darken: "#45080a0c"
+        }
+        // The compositor may blur real pixels behind this translucent scrim.
+        // No captured wallpaper or synthetic blur is substituted.
+        Rectangle {
+            anchors.fill: parent
+            visible: ZzzStyle.liquid && overlayMotion.mounted
+            color: "#35080a0c"
+            opacity: overlayMotion.backdropOpacity
         }
         MouseArea {
             anchors.fill: parent
@@ -163,9 +172,9 @@ Scope {
             readonly property bool compactStage: parent.width < 1340
             width: Math.max(1, Math.min(parent.width - 48, compactStage ? 1100 : parent.width - 240, 1180))
             height: Math.max(1, Math.min(parent.height - (compactStage ? 112 : 48), 830))
-            color: ZzzStyle.menuGlass
+            color: ZzzStyle.options.menuGlass
             border.width: 1
-            border.color: ZzzStyle.menuEdge
+            border.color: ZzzStyle.options.windowEdge
             z: 1
             property bool userMoved: false
             anchors.centerIn: userMoved ? undefined : parent
@@ -212,7 +221,7 @@ Scope {
         }
         // SDDM-style stage shutter must be a window sibling, independent
         // of the page's opacity and rounded surface.
-        DockOverlayAccent { anchors.fill: parent; z: 4; motion: overlayMotion; accent: ZzzStyle.accent }
+        DockOverlayAccent { anchors.fill: parent; z: 4; motion: overlayMotion; accent: ZzzStyle.options.accent }
     }
 
     IpcHandler {

@@ -61,7 +61,7 @@ RowLayout {
                     radius: slot.isSelected ? Appearance.rounding.normal : width / 2
                     color: "transparent"
                     border.width: slot.isSelected ? 2 : 0
-                    border.color: root.optionsStyle ? ZzzStyle.accent : Appearance.colors.colOnLayer0
+                    border.color: root.optionsStyle ? ZzzStyle.options.accent : Appearance.colors.colOnLayer0
 
                     Behavior on radius {
                         animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)

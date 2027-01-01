@@ -41,18 +41,23 @@ ContentPage {
     component SmallLightDarkPreferenceButton: RippleButton {
         id: smallLightDarkPreferenceButton
         required property bool dark
-        property color colText: toggled ? ZzzStyle.ink : ZzzStyle.paper
+        objectName: "surfaceMode-" + (dark ? "dark" : "light")
+        property color colText: toggled ? ZzzStyle.options.ink : ZzzStyle.options.paper
         padding: 5
         Layout.fillWidth: true
         Layout.fillHeight: true
-        toggled: Appearance.m3colors.darkmode === dark
+        toggled: Appearance.effectiveDark === dark
         rippleEnabled: false
-        colBackground: "#252528"
+        colBackground: ZzzStyle.legacy ? "#252528" : ZzzStyle.options.controlSurface
         buttonRadius: 28
-        colBackgroundToggled: ZzzStyle.accent
-        colBackgroundToggledHover: Qt.lighter(ZzzStyle.accent, 1.15)
-        colBackgroundHover: ZzzStyle.controlHover
+        colBackgroundToggled: ZzzStyle.options.accent
+        colBackgroundToggledHover: Qt.lighter(ZzzStyle.options.accent, 1.15)
+        colBackgroundHover: ZzzStyle.options.controlHover
         onClicked: {
+            // Existing Matugen mode remains authoritative when enabled.
+            // When disabled, explicitly chosen materials still offer both
+            // built-in modes without invoking wallpaper/app color generation.
+            if (Appearance.selectBuiltinMode(dark)) return
             Quickshell.execDetached(["bash", "-c", `${Directories.wallpaperSwitchScriptPath} --mode ${dark ? "dark" : "light"} --noswitch`]);
         }
         contentItem: Item {
@@ -103,6 +108,8 @@ ContentPage {
                 Layout.preferredWidth: -1
                 spacing: 9
 
+                SurfaceStylePicker { title: Translation.tr("Surface style"); Layout.fillWidth: true }
+
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -141,8 +148,8 @@ ContentPage {
                             property bool hovered: hoverArea.containsMouse
                             Behavior on color { ColorAnimation { duration: 130; easing.type: Easing.OutCubic } }
                             Behavior on border.color { ColorAnimation { duration: 130 } }
-                            color: isSelected ? ZzzStyle.menuSelection : hovered ? ZzzStyle.menuHover : ZzzStyle.menuCard
-                            border.width: isSelected ? 2 : 1; border.color: isSelected ? ZzzStyle.accent : ZzzStyle.menuEdge
+                            color: isSelected ? ZzzStyle.options.menuSelection : hovered ? ZzzStyle.options.menuHover : ZzzStyle.options.menuCard
+                            border.width: isSelected ? 2 : 1; border.color: isSelected ? ZzzStyle.options.accent : ZzzStyle.options.menuEdge
 
                             // Small illustrative palette samples. Selection stays bound to
                             // the existing scheme, independently of the wallpaper accent.
@@ -152,7 +159,7 @@ ContentPage {
                                 spacing: -3
                                 Repeater {
                                     model: [
-                                        [ZzzStyle.accent, Qt.lighter(ZzzStyle.accent, 1.26), "#dededa"],
+                                        [ZzzStyle.options.accent, Qt.lighter(ZzzStyle.options.accent, 1.26), "#dededa"],
                                         ["#87ad79", "#b1c88c", "#e9ced0"],
                                         ["#a696ff", "#ffa2b0", "#ffd792"],
                                         ["#60af68", "#9fda64", "#f5e883"],
@@ -175,7 +182,7 @@ ContentPage {
                                 text: modelData.displayName
                                 font.pixelSize: 14
                                 font.weight: Font.Black
-                                color: parent.isSelected ? ZzzStyle.accent : ZzzStyle.paper
+                                color: parent.isSelected ? ZzzStyle.options.accent : ZzzStyle.options.paper
                             }
 
                             MouseArea {
@@ -232,8 +239,8 @@ ContentPage {
                     Layout.fillWidth: true
                     Layout.preferredHeight: barPosCol.implicitHeight + 24
                     Layout.fillHeight: true
-                    radius: ZzzStyle.menuRadius
-                    color: ZzzStyle.menuCard
+                    radius: ZzzStyle.options.menuRadius
+                    color: ZzzStyle.options.menuCard
                     border.width: 1
                     border.color: "transparent"
 
@@ -247,12 +254,12 @@ ContentPage {
                             MaterialSymbol {
                                 text: "swap_vert"
                                 iconSize: Appearance.font.pixelSize.normal + 4
-                                color: ZzzStyle.paper
+                                color: ZzzStyle.options.paper
                             }
                             StyledText {
                                 text: Translation.tr("Bar position")
                                 font.pixelSize: Appearance.font.pixelSize.normal
-                                color: ZzzStyle.paper
+                                color: ZzzStyle.options.paper
                                 font.weight: Font.Black
                             }
                         }
@@ -280,8 +287,8 @@ ContentPage {
                     Layout.fillWidth: true
                     Layout.preferredHeight: barStyleCol.implicitHeight + 24
                     Layout.fillHeight: true
-                    radius: ZzzStyle.menuRadius
-                    color: ZzzStyle.menuCard
+                    radius: ZzzStyle.options.menuRadius
+                    color: ZzzStyle.options.menuCard
                     border.width: 1
                     border.color: "transparent"
 
@@ -295,12 +302,12 @@ ContentPage {
                             MaterialSymbol {
                                 text: "settop_component"
                                 iconSize: Appearance.font.pixelSize.normal + 4
-                                color: ZzzStyle.paper
+                                color: ZzzStyle.options.paper
                             }
                             StyledText {
                                 text: Translation.tr("Bar style")
                                 font.pixelSize: Appearance.font.pixelSize.normal
-                                color: ZzzStyle.paper
+                                color: ZzzStyle.options.paper
                                 font.weight: Font.Black
                             }
                         }
@@ -334,8 +341,8 @@ ContentPage {
                     Layout.fillWidth: true
                     Layout.preferredHeight: groupStyleCol.implicitHeight + 24
                     Layout.fillHeight: true
-                    radius: ZzzStyle.menuRadius
-                    color: ZzzStyle.menuCard
+                    radius: ZzzStyle.options.menuRadius
+                    color: ZzzStyle.options.menuCard
                     ColumnLayout {
                         id: groupStyleCol
                         anchors { fill: parent; margins: 12 }
@@ -346,12 +353,12 @@ ContentPage {
                             MaterialSymbol {
                                 text: "tab_group"
                                 iconSize: Appearance.font.pixelSize.normal + 4
-                                color: ZzzStyle.paper
+                                color: ZzzStyle.options.paper
                             }
                             StyledText {
                                 text: Translation.tr("Group style")
                                 font.pixelSize: Appearance.font.pixelSize.normal
-                                color: ZzzStyle.paper
+                                color: ZzzStyle.options.paper
                                 font.weight: Font.Black
                             }
                         }
@@ -379,8 +386,8 @@ ContentPage {
                     Layout.fillWidth: true
                     Layout.preferredHeight: screenRoundCol.implicitHeight + 24
                     Layout.fillHeight: true
-                    radius: ZzzStyle.menuRadius
-                    color: ZzzStyle.menuCard
+                    radius: ZzzStyle.options.menuRadius
+                    color: ZzzStyle.options.menuCard
 
                     ColumnLayout {
                         id: screenRoundCol
@@ -392,12 +399,12 @@ ContentPage {
                             MaterialSymbol {
                                 text: "rounded_corner"
                                 iconSize: Appearance.font.pixelSize.normal + 4
-                                color: ZzzStyle.paper
+                                color: ZzzStyle.options.paper
                             }
                             StyledText {
                                 text: Translation.tr("Screen round corner")
                                 font.pixelSize: Appearance.font.pixelSize.normal
-                                color: ZzzStyle.paper
+                                color: ZzzStyle.options.paper
                                 font.weight: Font.Black
                             }
                         }

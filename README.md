@@ -157,3 +157,48 @@ Apply changes the theme for SDDM and leaves the active display manager and sessi
 ### Fingerprint prompts
 
 The lock screen uses its existing fprintd PAM service. Polkit displays the authentication service's instructions. For terminal sudo the centered notice is informational and appears when fprintd emits a sensor request. The shell never reads the terminal password. Check which application requested authentication before touching the reader. Register a finger with fprintd and configure sudo and Polkit through your distribution's PAM setup if needed. Installing or updating the shell does not change PAM.
+
+### Optional surface materials
+
+In Options → Quick → Wallpaper & Colors, select **Frosted**, **ZZZ Native** or
+**Liquid** to preview and apply the shell-wide surface material. Existing
+installations keep their exact previous appearance until a style is selected;
+the restore button returns to that look. The persisted
+`appearance.surfaceStyle` is separate from `appearance.palette`, wallpaper,
+fonts and transparency. When wallpaper theming is disabled, explicit styles
+also support a built-in light/dark choice (`appearance.surfaceMode`, inherited
+until changed); with Matugen enabled its original colors/mode remain the
+source of truth.
+
+Liquid reveals actual live pixels beneath the Options and Launchpad/Storage
+layers. This is transparency, not a wallpaper copy or simulated blur. If your
+compositor has live layer blur enabled, you may opt those existing namespaces
+into blur. For Niri builds that support background effects, the optional rule is:
+
+```kdl
+layer-rule {
+    match namespace="^quickshell:(settings|launchpad)$"
+    background-effect {
+        blur true
+        xray false
+    }
+}
+```
+
+For current Hyprland Lua configurations, with global blur enabled:
+
+```lua
+hl.layer_rule({match={namespace="^quickshell:(settings|launchpad)$"},
+               blur=true, ignore_alpha=0.02, xray=false})
+```
+
+These rules are optional examples, not applied by the style picker. Without
+compositor support or the layer rule, Liquid still renders translucent surfaces
+and does not claim that they are blurred. Attached bar/frame/sidebar geometry
+and their user transparency settings are unchanged.
+
+### Native-inspired overview and search (optional)
+
+- Options → Interface → Overview → Style → **Mission Control** adds the left, scrollable four-slot filmstrip, a full-size `+` at its end, live wallpaper, local workspace preview, Enter to confirm and Escape to cancel; existing `Default` and `Niri Like` styles are unchanged. Hyprland cannot persist a truly empty numeric workspace without a workspace rule: the new pending slot materializes on explicit Enter or window drop. On Niri the actual trailing empty workspace is promoted without activating it. Real compositor thumbnail availability follows the existing backend protocols; there is no screen-scraping workaround.
+- Click the magnifying-glass badge in the ordinary search, or invoke `qs -c zzz-end4 ipc call search spotlightToggle`, to show the movable **Spotlight** view. Drag its magnifier; the text input and existing calculation, app, help/prefix actions remain unchanged. The trailing overview button returns to the previous style. The position is transient, not written to the personal config.
+- The new appearance material selector is opt-in. The existing config values, keyboard bindings, autostart, compositor and lock settings are not migrated or replaced by this source update.

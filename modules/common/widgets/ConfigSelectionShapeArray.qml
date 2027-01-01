@@ -84,12 +84,12 @@ Flow {
             rightRadius: (toggled || rightmost) ? (height / 2) : Appearance.rounding.unsharpenmore
             horizontalPadding: 12
             verticalPadding: 8
-            colBackground: root.optionsStyle ? ZzzStyle.controlSurface : Appearance.colors.colSecondaryContainer
-            colBackgroundHover: root.optionsStyle ? ZzzStyle.controlHover : Appearance.colors.colSecondaryContainerHover
-            colBackgroundActive: root.optionsStyle ? ZzzStyle.controlPressed : Appearance.colors.colSecondaryContainerActive
-            colBackgroundToggled: root.optionsStyle ? ZzzStyle.accent : Appearance.colors.colPrimary
-            colBackgroundToggledHover: root.optionsStyle ? Qt.lighter(ZzzStyle.accent, 1.10) : Appearance.colors.colPrimaryHover
-            colBackgroundToggledActive: root.optionsStyle ? Qt.darker(ZzzStyle.accent, 1.10) : Appearance.colors.colPrimaryActive
+            colBackground: root.optionsStyle ? ZzzStyle.options.controlSurface : Appearance.colors.colSecondaryContainer
+            colBackgroundHover: root.optionsStyle ? ZzzStyle.options.controlHover : Appearance.colors.colSecondaryContainerHover
+            colBackgroundActive: root.optionsStyle ? ZzzStyle.options.controlPressed : Appearance.colors.colSecondaryContainerActive
+            colBackgroundToggled: root.optionsStyle ? ZzzStyle.options.accent : Appearance.colors.colPrimary
+            colBackgroundToggledHover: root.optionsStyle ? Qt.lighter(ZzzStyle.options.accent, 1.10) : Appearance.colors.colPrimaryHover
+            colBackgroundToggledActive: root.optionsStyle ? Qt.darker(ZzzStyle.options.accent, 1.10) : Appearance.colors.colPrimaryActive
 
 
             contentItem: MaterialShape {
@@ -97,8 +97,8 @@ Flow {
                 implicitSize: Appearance.font.pixelSize.larger
                 shape: root.getShape(shapeButton.modelData)
                 color: shapeButton.toggled
-                    ? (root.optionsStyle ? ZzzStyle.ink : Appearance.colors.colOnPrimary)
-                    : (root.optionsStyle ? ZzzStyle.paper : root.shapeColor)
+                    ? (root.optionsStyle ? ZzzStyle.options.ink : Appearance.colors.colOnPrimary)
+                    : (root.optionsStyle ? ZzzStyle.options.paper : root.shapeColor)
                 Behavior on color {
                     ColorAnimation { duration: 180 }
                 }

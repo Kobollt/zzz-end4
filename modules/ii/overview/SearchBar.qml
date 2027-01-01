@@ -16,6 +16,11 @@ RowLayout {
     property string searchingText
     property bool canFocusResults: false
     property bool canFocusFavorites: false
+    property bool spotlightMode: false
+    signal spotlightToggleRequested()
+    signal spotlightDragRequested(real dx, real dy)
+    property bool missionControlNavigation: false
+    signal workspaceNavigationRequested(int direction)
 
     signal activateResultRequested()
     signal focusResultsRequested()
@@ -44,6 +49,7 @@ RowLayout {
     
     MaterialShapeWrappedMaterialSymbol {
         id: searchIcon
+        visible: !root.spotlightMode
         Layout.alignment: Qt.AlignVCenter
         iconSize: Appearance.font.pixelSize.huge
         shape: switch(root.searchPrefixType) {
@@ -73,20 +79,58 @@ RowLayout {
             case SearchBar.SearchPrefixType.Keybinds: return "keyboard_command_key";
             default: return "search";
         }
+        MouseArea {
+            id: normalSpotlightGrip
+            anchors.fill: parent
+            enabled: root.searchPrefixType === SearchBar.SearchPrefixType.DefaultSearch
+            hoverEnabled: true
+            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: root.spotlightToggleRequested()
+            StyledToolTip { extraVisibleCondition: normalSpotlightGrip.enabled && normalSpotlightGrip.containsMouse; text: Translation.tr("Spotlight search") }
+        }
+    }
+    Item {
+        visible: root.spotlightMode
+        Layout.preferredWidth: 48
+        Layout.preferredHeight: 60
+        MaterialSymbol {
+            anchors.centerIn: parent
+            iconSize: 28
+            text: "search"
+            color: ZzzStyle.muted
+        }
+        MouseArea {
+            id: spotlightGrip
+            objectName: "spotlight-drag-grip"
+            anchors.fill: parent
+            cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+            property point lastPoint
+            onPressed: mouse => { lastPoint = mapToItem(null, mouse.x, mouse.y) }
+            onPositionChanged: mouse => {
+                if (!pressed) return
+                const point = mapToItem(null, mouse.x, mouse.y)
+                root.spotlightDragRequested(point.x - lastPoint.x, point.y - lastPoint.y)
+                lastPoint = point
+            }
+        }
     }
     ToolbarTextField { // Search box
         id: searchInput
         Layout.topMargin: 4
         Layout.bottomMargin: 4
-        implicitHeight: 40
+        implicitHeight: root.spotlightMode ? 58 : 40
+        Layout.fillWidth: root.spotlightMode
+        colBackground: root.spotlightMode ? "transparent" : Appearance.colors.colLayer1
+        color: root.spotlightMode ? ZzzStyle.paper : Appearance.colors.colOnLayer1
+        placeholderTextColor: root.spotlightMode ? ZzzStyle.muted : Appearance.colors.colSubtext
         focus: GlobalStates.overviewOpen
-        font.pixelSize: Appearance.font.pixelSize.small
-        placeholderText: Translation.tr("Search, calculate or run")
-        implicitWidth: root.searchingText == "" ? Appearance.sizes.searchWidthCollapsed : Appearance.sizes.searchWidth
+        font.pixelSize: root.spotlightMode ? 23 : Appearance.font.pixelSize.small
+        placeholderText: Translation.tr(root.spotlightMode ? "Spotlight search" : "Search, calculate or run")
+        implicitWidth: root.spotlightMode ? 480 : root.searchingText == "" ? Appearance.sizes.searchWidthCollapsed : Appearance.sizes.searchWidth
 
         Behavior on implicitWidth {
             id: searchWidthBehavior
-            enabled: root.animateWidth
+            enabled: root.animateWidth && !root.spotlightMode
             NumberAnimation {
                 duration: 300
                 easing.type: Appearance.animation.elementMove.type
@@ -99,6 +143,9 @@ RowLayout {
         onAccepted: root.activateResultRequested()
 
         Keys.onPressed: event => {
+            if (root.missionControlNavigation && text === "" && [Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down].includes(event.key)) {
+                root.workspaceNavigationRequested(event.key === Qt.Key_Left || event.key === Qt.Key_Up ? -1 : 1); event.accepted = true; return
+            }
             if (event.key === Qt.Key_Tab) {
                 if (LauncherSearch.results.length === 0) return;
                 const tabbedText = LauncherSearch.resultDisplayName(LauncherSearch.results[0]);
@@ -136,6 +183,7 @@ RowLayout {
     }
 
     IconToolbarButton {
+        visible: !root.spotlightMode
         Layout.topMargin: 4
         Layout.bottomMargin: 4
         onClicked: {
@@ -150,6 +198,7 @@ RowLayout {
 
     IconToolbarButton {
         id: songRecButton
+        visible: !root.spotlightMode
         Layout.topMargin: 4
         Layout.bottomMargin: 4
         Layout.rightMargin: 4
@@ -190,4 +239,14 @@ RowLayout {
             }
         }
     }
+
+    IconToolbarButton {
+        visible: root.spotlightMode
+        Layout.rightMargin: 6
+        colText: ZzzStyle.muted
+        text: "overview_key"
+        onClicked: root.spotlightToggleRequested()
+        StyledToolTip { text: Translation.tr("Back to overview") }
+    }
+
 }

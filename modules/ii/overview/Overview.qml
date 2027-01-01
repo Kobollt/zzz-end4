@@ -14,6 +14,27 @@ import Quickshell.Wayland
 Scope {
     id: overviewScope
     property bool dontAutoCancelSearch: false
+    // Standalone search is a transient view. Do not bind a new global shortcut
+    // or change the user's configured overview style/settings.
+    property bool spotlightMode: false
+    property real spotlightX: -1
+    property real spotlightY: -1
+    readonly property Item spotlightSearch: searchWidget
+    function toggleSpotlight() {
+        if (GlobalStates.screenLocked) return
+        if (!GlobalStates.overviewOpen) {
+            spotlightMode = true
+            GlobalStates.overviewOpen = true
+        } else {
+            spotlightMode = !spotlightMode
+            Qt.callLater(() => searchWidget.focusSearchInput())
+        }
+    }
+    function moveSpotlight(dx, dy) {
+        if (!spotlightMode || !Number.isFinite(dx) || !Number.isFinite(dy)) return
+        spotlightX = Math.max(12, Math.min(Math.max(12, panelWindow.layoutWidth - columnLayout.width - 12), columnLayout.x + dx))
+        spotlightY = Math.max(12, Math.min(Math.max(12, panelWindow.height - 155), columnLayout.y + dy))
+    }
     readonly property int resultCount: searchWidget.resultCount
     readonly property bool favoritesLoaded: favoritesPanel.status === Loader.Ready
     readonly property bool hasClipboardFavorites: favoritesPanel.item?.hasFavorites ?? false
@@ -79,11 +100,12 @@ Scope {
         id: panelWindow
         property string searchingText: ""
         readonly property bool isClipboardMode: searchingText.startsWith(Config.options.search.prefix.clipboard)
+        onIsClipboardModeChanged: if (isClipboardMode) overviewScope.spotlightMode = false
         Binding {
             target: panelWindow
             property: "screen"
-            when: WM.compositor === "niri"
-            value: Quickshell.screens.find(s => s.name === WM.activeWorkspace?.output) ?? Quickshell.screens[0]
+            when: WM.compositor === "niri" || panelWindow.missionControl || overviewScope.spotlightMode
+            value: Quickshell.screens.find(s => s.name === (WM.compositor === "niri" ? WM.activeWorkspace?.output : WM.focusedMonitor?.name)) ?? Quickshell.screens[0]
             restoreMode: Binding.RestoreBindingOrValue
         }
         readonly property bool requested: GlobalStates.overviewOpen && !GlobalStates.screenLocked
@@ -127,6 +149,7 @@ Scope {
                 if (!GlobalStates.overviewOpen) {
                     searchWidget.disableExpandAnimation();
                     overviewScope.dontAutoCancelSearch = false;
+                    overviewScope.spotlightMode = false;
                     GlobalFocusGrab.dismiss();
                 } else {
                     if (!overviewScope.dontAutoCancelSearch) {
@@ -189,38 +212,50 @@ Scope {
             searchWidget.focusFirstItem();
         }
 
+        readonly property bool missionControl: Config.options.overview.style === "mission-control"
         Column {
             id: columnLayout
             visible: panelWindow.presentationOpen
             enabled: panelWindow.inputAllowed
             opacity: panelWindow.isClipboardMode ? Math.max(0.02, Math.min(1, overviewScope.clipboardProgress * 3)) : 1
             transform: Translate { y: panelWindow.isClipboardMode ? -12 * (1 - overviewScope.clipboardProgress) : 0 }
-            anchors {
-                horizontalCenter: parent.horizontalCenter
-                top: parent.top
-            }
+            // Explicit geometry avoids QML anchors overwriting x/y when switching modes.
+            x: overviewScope.spotlightMode ? Math.max(12, Math.min(Math.max(12, panelWindow.layoutWidth - width - 12), overviewScope.spotlightX >= 0 ? overviewScope.spotlightX : (panelWindow.layoutWidth - width) / 2)) : (panelWindow.width - width) / 2
+            y: overviewScope.spotlightMode ? Math.max(12, Math.min(Math.max(12, panelWindow.height - 155), overviewScope.spotlightY >= 0 ? overviewScope.spotlightY : panelWindow.height * 0.18)) : 0
             spacing: -8
 
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_Escape) {
+                    if (overviewLoader.item?.dragging) { overviewLoader.item.cancelDrag(); event.accepted = true; return }
                     GlobalStates.overviewOpen = false;
+                } else if (!panelWindow.searchingText && !overviewScope.spotlightMode && panelWindow.missionControl && [Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down].includes(event.key)) {
+                    overviewLoader.item?.step(event.key === Qt.Key_Left || event.key === Qt.Key_Up ? -1 : 1); event.accepted = true;
                 } else if (event.key === Qt.Key_Left) {
-                    if (!panelWindow.searchingText)
+                    if (!panelWindow.searchingText && !overviewScope.spotlightMode)
                         WM.switchWorkspaceRelative("prev");
                 } else if (event.key === Qt.Key_Right) {
-                    if (!panelWindow.searchingText)
+                    if (!panelWindow.searchingText && !overviewScope.spotlightMode)
                         WM.switchWorkspaceRelative("next");
                 }
             }
 
             SearchWidget {
                 id: searchWidget
+                objectName: "overview-search-widget"
+                spotlightMode: overviewScope.spotlightMode
+                spotlightPanelWidth: Math.max(180, Math.min(668, panelWindow.layoutWidth - 52))
+                spotlightResultsMaxHeight: Math.max(52, Math.min(600, panelWindow.height - columnLayout.y - 135))
+                onSpotlightToggleRequested: overviewScope.toggleSpotlight()
+                onSpotlightDragRequested: (dx, dy) => overviewScope.moveSpotlight(dx, dy)
+                missionControlNavigation: !overviewScope.spotlightMode && panelWindow.missionControl && overviewLoader.status === Loader.Ready
+                onWorkspaceNavigationRequested: direction => overviewLoader.item?.step(direction)
                 anchors.horizontalCenter: parent.horizontalCenter
                 hasFavorites: favoritesPanel.item?.hasFavorites ?? false
                 openingPresentation: overviewScope.clipboardOpening
                 decorationsReady: !overviewScope.clipboardOpening
                 favoritesFocused: favoritesPanel.item?.activeFocus ?? false
                 onFocusFavoritesRequested: favoritesPanel.item?.focusFirstItem()
+                onActivateEmptyRequested: if (panelWindow.missionControl) overviewLoader.item?.confirmSelection()
                 Synchronizer on searchingText {
                     property alias source: panelWindow.searchingText
                 }
@@ -228,10 +263,12 @@ Scope {
 
             Loader {
                 id: overviewLoader
-                active: GlobalStates.overviewOpen && (Config?.options.overview.enable ?? true)
-                    && (WM.compositor !== "niri" || panelWindow.searchingText === "")
-                sourceComponent: WM.compositor === "niri" ? actualNiriComponent
+                active: GlobalStates.overviewOpen && !overviewScope.spotlightMode && (Config?.options.overview.enable ?? true)
+                    && ((WM.compositor !== "niri" && !panelWindow.missionControl) || panelWindow.searchingText === "")
+                sourceComponent: panelWindow.missionControl ? missionComponent : WM.compositor === "niri" ? actualNiriComponent
                     : (Config?.options.overview.style ?? "default") === "niri" ? niriComponent : defaultComponent
+
+                Component { id: missionComponent; MissionControl { screen: panelWindow.screen } }
 
                 Component {
                     id: actualNiriComponent
@@ -283,6 +320,7 @@ Scope {
 
     function toggleClipboard() {
         if (GlobalStates.screenLocked) return
+        overviewScope.spotlightMode = false
         if (GlobalStates.overviewOpen && overviewScope.dontAutoCancelSearch) {
             GlobalStates.overviewOpen = false;
             return;
@@ -293,6 +331,7 @@ Scope {
     }
 
     function toggleEmojis() {
+        overviewScope.spotlightMode = false
         if (GlobalStates.overviewOpen && overviewScope.dontAutoCancelSearch) {
             GlobalStates.overviewOpen = false;
             return;
@@ -303,6 +342,7 @@ Scope {
     }
 
     function toggleSymbols() {
+        overviewScope.spotlightMode = false
         if (GlobalStates.overviewOpen && overviewScope.dontAutoCancelSearch) {
             GlobalStates.overviewOpen = false;
             return;
@@ -332,6 +372,9 @@ Scope {
         }
         function clipboardToggle() {
             overviewScope.toggleClipboard();
+        }
+        function spotlightToggle() {
+            overviewScope.toggleSpotlight();
         }
     }
 

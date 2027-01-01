@@ -7,7 +7,7 @@ Text {
     font.family: ZzzStyle.display
     font.pixelSize: secondary ? 21 : ZzzStyle.menuTitleSize
     font.weight: Font.Black
-    font.italic: true
+    font.italic: ZzzStyle.legacy || ZzzStyle.arcade
     textFormat: Text.PlainText
     maximumLineCount: 1
     elide: Text.ElideRight

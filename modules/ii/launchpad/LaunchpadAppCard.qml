@@ -7,6 +7,9 @@ Item {
     property bool selected: false
     property bool hovered: false
     property bool roundIcon: false
+    property bool selectedLabelSolid: false
+    property color selectedLabelInk: "#0b0b0c"
+    property bool italicLabels: true
     property real cornerRadius: 19
     property color normalColor: "#24262b"
     property color hoverColor: "#3a3c42"
@@ -97,18 +100,18 @@ Item {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: root.labelInset }
             height: Math.min(24, Math.max(1,parent.height-root.labelInset*2))
             radius: Math.max(0,Math.min(root.radius-root.labelInset,height/2))
-            color: root.selected ? Qt.tint(root.labelColor, Qt.rgba(root.accent.r,root.accent.g,root.accent.b,.14)) : root.labelColor
+            color: root.selected ? (root.selectedLabelSolid ? root.accent : Qt.tint(root.labelColor, Qt.rgba(root.accent.r,root.accent.g,root.accent.b,.14))) : root.labelColor
             Behavior on color { ColorAnimation { duration: 130 } }
             Text {
                 anchors { fill: parent; leftMargin: 5; rightMargin: 5 }
                 text: root.appName
-                color: root.selected ? root.accent : root.paper
+                color: root.selected ? (root.selectedLabelSolid ? root.selectedLabelInk : root.accent) : root.paper
                 font.family: root.bodyFont
                 font.pixelSize: 13
                 minimumPixelSize: 11
                 fontSizeMode: Text.HorizontalFit
                 font.bold: true
-                font.italic: true
+                font.italic: root.italicLabels
                 elide: Text.ElideRight
                 maximumLineCount: 1
                 horizontalAlignment: Text.AlignHCenter

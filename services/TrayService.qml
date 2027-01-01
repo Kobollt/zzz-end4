@@ -30,11 +30,22 @@ Singleton {
     property list<var> pinnedItems: invertPins ? itemsNotInUserList : itemsInUserList
     property list<var> unpinnedItems: invertPins ? itemsInUserList : itemsNotInUserList
 
+    function readableTrayLabel(value) {
+        if (typeof value !== "string") return "";
+        const name = value.trim();
+        if (!name || name.length > 512 || /[\x00-\x1f\x7f]/.test(name)) return "";
+        if (/^(statusnotifieritem|status_notifier_item|(?:chrome|chromium)_status_icon.*)$/i.test(name)) return "";
+        return name;
+    }
+
     function getTooltipForItem(item) {
-        var result = item.tooltipTitle.length > 0 ? item.tooltipTitle
-                : (item.title.length > 0 ? item.title : item.id);
-        if (item.tooltipDescription.length > 0) result += " • " + item.tooltipDescription;
-        if (Config.options.tray.showItemId) result += "\n[" + item.id + "]";
+        if (!item) return "";
+        let result = readableTrayLabel(item.tooltipTitle) || readableTrayLabel(item.title)
+            || readableTrayLabel(item.id) || Translation.tr("System tray");
+        const description = String(item.tooltipDescription ?? "").trim();
+        // Preserve the existing description and explicit Show item ID option.
+        if (description && description.length <= 512 && description !== result) result += " • " + description;
+        if (Config.options.tray.showItemId && item.id) result += "\n[" + item.id + "]";
         return result;
     }
 

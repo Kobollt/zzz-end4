@@ -10,10 +10,10 @@ SpinBox {
     id: root
 
     property bool optionsStyle: false
-    readonly property color foreground: optionsStyle ? ZzzStyle.paper : Appearance.colors.colOnLayer2
-    readonly property color controlSurface: optionsStyle ? ZzzStyle.controlSurface : Appearance.colors.colLayer2
-    readonly property color controlHover: optionsStyle ? ZzzStyle.controlHover : Appearance.colors.colLayer2Hover
-    readonly property color controlPressed: optionsStyle ? ZzzStyle.controlPressed : Appearance.colors.colLayer2Active
+    readonly property color foreground: optionsStyle ? ZzzStyle.options.paper : Appearance.colors.colOnLayer2
+    readonly property color controlSurface: optionsStyle ? ZzzStyle.options.controlSurface : Appearance.colors.colLayer2
+    readonly property color controlHover: optionsStyle ? ZzzStyle.options.controlHover : Appearance.colors.colLayer2Hover
+    readonly property color controlPressed: optionsStyle ? ZzzStyle.options.controlPressed : Appearance.colors.colLayer2Active
     property real baseHeight: 35
     property real radius: Appearance.rounding.small
     property real innerButtonRadius: Appearance.rounding.unsharpen

@@ -155,7 +155,7 @@ Item {
         Rectangle {
             id: mark
             opacity: 0
-            color: ZzzStyle.accent
+            color: ZzzStyle.options.accent
             radius: 10
             z: 5
             NumberAnimation { id: fade; target: mark; property: "opacity"; from: 0.26; to: 0; duration: 1100 }
@@ -186,7 +186,7 @@ Item {
         clip: root.stickyCompact
         Rectangle {
             id: previewMark
-            z: 20; opacity: 0; color: ZzzStyle.accent; radius: 10
+            z: 20; opacity: 0; color: ZzzStyle.options.accent; radius: 10
             NumberAnimation { id: previewFade; target: previewMark; property: "opacity"; from: .24; to: 0; duration: 1100 }
         }
     }
@@ -202,8 +202,8 @@ Item {
             opacity: view.contentHeight > view.height && (index ? !view.atYEnd : !view.atYBeginning) ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 100 } }
             gradient: Gradient {
-                GradientStop { position: 0; color: "#70090a0d" }
-                GradientStop { position: 1; color: "#00090a0d" }
+                GradientStop { position: 0; color: ZzzStyle.legacy ? "#70090a0d" : Qt.rgba(Appearance.material.background.r, Appearance.material.background.g, Appearance.material.background.b, .44) }
+                GradientStop { position: 1; color: ZzzStyle.legacy ? "#00090a0d" : "transparent" }
             }
         }
     }

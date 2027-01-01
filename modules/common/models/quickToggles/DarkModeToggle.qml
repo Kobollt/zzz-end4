@@ -8,13 +8,14 @@ import qs.modules.common.widgets
 
 QuickToggleModel {
     name: Translation.tr("Dark Mode")
-    statusText: Appearance.m3colors.darkmode ? Translation.tr("Dark") : Translation.tr("Light")
+    statusText: Appearance.effectiveDark ? Translation.tr("Dark") : Translation.tr("Light")
 
-    toggled: Appearance.m3colors.darkmode
+    toggled: Appearance.effectiveDark
     icon: "contrast"
     
     mainAction: () => {
-        if (Appearance.m3colors.darkmode) {
+        if (Appearance.selectBuiltinMode(!Appearance.effectiveDark)) return
+        if (Appearance.effectiveDark) {
             Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--mode", "light", "--noswitch"]);
         } else {
             Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--mode", "dark", "--noswitch"]);

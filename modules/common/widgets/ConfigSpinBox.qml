@@ -29,9 +29,9 @@ RowLayout {
             Layout.fillWidth: true
             text: root.text
             font.weight: root.optionsStyle ? Font.Bold : Font.Normal
-            font.family: root.optionsStyle ? ZzzStyle.body : Appearance.font.family.main
+            font.family: root.optionsStyle ? ZzzStyle.options.body : Appearance.font.family.main
             font.italic: false
-            color: root.optionsStyle ? ZzzStyle.paper : Appearance.colors.colOnSecondaryContainer
+            color: root.optionsStyle ? ZzzStyle.options.paper : Appearance.colors.colOnSecondaryContainer
             opacity: root.enabled ? 1 : root.optionsStyle ? 0.72 : 0.4
         }
     }

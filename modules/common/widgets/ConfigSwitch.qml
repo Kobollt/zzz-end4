@@ -20,7 +20,7 @@ RippleButton {
     implicitHeight: contentItem.implicitHeight + 8 
     font.pixelSize: optionsStyle ? 16 : Appearance.font.pixelSize.small
     font.weight: optionsStyle ? Font.Bold : Font.Normal
-    font.family: optionsStyle ? ZzzStyle.body : Appearance.font.family.main
+    font.family: optionsStyle ? ZzzStyle.options.body : Appearance.font.family.main
     font.italic: false
     
     onClicked: checked = !checked
@@ -40,20 +40,20 @@ RippleButton {
             wrapMode: Text.Wrap
             Layout.minimumWidth: 0
             font: root.font
-            color: root.optionsStyle ? ZzzStyle.paper : Appearance.colors.colOnSecondaryContainer
+            color: root.optionsStyle ? ZzzStyle.options.paper : Appearance.colors.colOnSecondaryContainer
             opacity: root.optionsStyle || root.enabled ? 1 : 0.4
         }
         StyledSwitch {
             id: switchWidget
             steady: root.optionsStyle
-            activeColor: root.optionsStyle ? (root.enabled ? ZzzStyle.accent : ZzzStyle.menuHighlight) : Appearance.colors.colPrimaryContainer
-            inactiveColor: root.optionsStyle ? ZzzStyle.controlSurface : Appearance.m3colors.m3surfaceBright
+            activeColor: root.optionsStyle ? (root.enabled ? ZzzStyle.options.accent : ZzzStyle.options.menuHighlight) : Appearance.colors.colPrimaryContainer
+            inactiveColor: root.optionsStyle ? ZzzStyle.options.controlSurface : Appearance.m3colors.m3surfaceBright
             // A single click owner keeps the thumb bound to the setting.
             focusPolicy: root.optionsStyle ? Qt.NoFocus : Qt.StrongFocus
             checkable: !root.optionsStyle
             down: root.down
             useShadowEffect: !root.optionsStyle
-            thumbColor: root.optionsStyle ? (root.enabled && root.checked ? ZzzStyle.controlAccentThumb : ZzzStyle.controlThumb) : Appearance.colors.colPrimary
+            thumbColor: root.optionsStyle ? (root.enabled && root.checked ? ZzzStyle.options.controlAccentThumb : ZzzStyle.options.controlThumb) : Appearance.colors.colPrimary
             Layout.fillWidth: false
             checked: root.checked
             onClicked: root.clicked()

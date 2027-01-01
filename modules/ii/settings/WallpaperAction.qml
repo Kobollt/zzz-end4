@@ -10,20 +10,20 @@ RippleButton {
     implicitHeight: 38
     implicitWidth: label.implicitWidth + 32
     buttonRadius: height / 2
-    colBackground: ZzzStyle.controlSurface
-    colBackgroundHover: ZzzStyle.controlHover
+    colBackground: ZzzStyle.options.controlSurface
+    colBackgroundHover: ZzzStyle.options.controlHover
     text: Translation.tr("Change wallpaper")
     Accessible.name: text
     contentItem: RowLayout {
         id: label
         spacing: 8
         Item { Layout.fillWidth: true }
-        MaterialSymbol { text: "wallpaper"; iconSize: 20; color: ZzzStyle.paper }
+        MaterialSymbol { text: "wallpaper"; iconSize: 20; color: ZzzStyle.options.paper }
         StyledText {
         text: action.text
         font.weight: Font.Bold
         font.pixelSize: 14
-        color: ZzzStyle.paper
+        color: ZzzStyle.options.paper
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight

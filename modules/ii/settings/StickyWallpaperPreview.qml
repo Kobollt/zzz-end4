@@ -17,14 +17,14 @@ ColumnLayout {
         visible: !root.compact
         Layout.fillWidth: true
         text: Translation.tr("Wallpaper preview")
-        font.family: ZzzStyle.body; font.weight: Font.Black; font.italic: true; font.pixelSize: 20
-        color: ZzzStyle.paper
+        font.family: ZzzStyle.options.body; font.weight: Font.Black; font.italic: true; font.pixelSize: 20
+        color: ZzzStyle.options.paper
         elide: Text.ElideRight
     }
     Rectangle {
         Layout.fillWidth: true
         Layout.preferredHeight: root.compact ? 65 : Math.min(230, Math.max(100, root.width * .66))
-        radius: ZzzStyle.menuRadius; color: ZzzStyle.menuCard; clip: true
+        radius: ZzzStyle.options.menuRadius; color: ZzzStyle.options.menuCard; clip: true
         RoundedWallpaperPreview {
             anchors.fill: parent
             artworkSource: root.source
@@ -41,7 +41,7 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: !root.compact && text !== ""
         text: Config.options.background.wallpaperPath.split("/").pop()
-        color: ZzzStyle.muted; elide: Text.ElideMiddle
+        color: ZzzStyle.options.muted; elide: Text.ElideMiddle
         font.pixelSize: 12
     }
     RowLayout {
@@ -55,9 +55,9 @@ ColumnLayout {
             visible: root.accentAction
             Layout.preferredHeight: 38; Layout.preferredWidth: 38
             buttonRadius: height/2; rippleEnabled: false
-            colBackground: ZzzStyle.controlSurface; colBackgroundHover: ZzzStyle.controlHover
+            colBackground: ZzzStyle.options.controlSurface; colBackgroundHover: ZzzStyle.options.controlHover
             Accessible.name: Translation.tr("Change accent color")
-            contentItem: MaterialSymbol { text: "colorize"; iconSize: 20; color: ZzzStyle.accent; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+            contentItem: MaterialSymbol { text: "colorize"; iconSize: 20; color: ZzzStyle.options.accent; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
             onClicked: SettingsExternalHandoff.detached([Directories.wallpaperSwitchScriptPath,"--noswitch","--color"])
             StyledToolTip { text: Translation.tr("Change accent color") }
         }

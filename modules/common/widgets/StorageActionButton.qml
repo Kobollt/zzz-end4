@@ -11,6 +11,8 @@ AbstractButton {
     property bool compact: false
     property bool refined: false
     property string visualStyle: "normal" // Options navigation, profile, or utility
+    readonly property bool optionsStyle: visualStyle !== "normal"
+    readonly property var tokens: optionsStyle ? ZzzStyle.options : ZzzStyle
     property bool showChevron: true
     property bool motionEnabled: true
     property int iconPixelSize: refined ? 24 : 26
@@ -57,18 +59,19 @@ AbstractButton {
     background: StorageChoiceSurface {
         id: tile
         selected: root.selected
+        optionsStyle: root.optionsStyle
         hovered: root.enabled && (root.hovered || root.down)
         hoverSelect: false
         pressed: root.enabled && root.down
         focusOutline: root.keyboardFocusOutline
         motionEnabled: root.motionEnabled
-        restingColor: root.visualStyle === "profile" ? ZzzStyle.menuProfile : (root.visualStyle === "navigation" || root.visualStyle === "utility") ? "transparent" : "#e0303238"
-        radius: root.visualStyle === "profile" ? 17 : height/2
+        restingColor: root.visualStyle === "profile" ? root.tokens.menuProfile : (root.visualStyle === "navigation" || root.visualStyle === "utility") ? "transparent" : "#e0303238"
+        radius: root.visualStyle === "profile" ? (ZzzStyle.legacy ? 17 : root.tokens.menuRadius) : height/2
         border.width: focusOutline ? 2 : 1
-        border.color: focusOutline ? ZzzStyle.paper : root.selected ? Qt.alpha(ZzzStyle.accent, 0.38) : (root.visualStyle === "navigation" || root.visualStyle === "utility") ? "transparent" : ZzzStyle.menuEdge
+        border.color: focusOutline ? root.tokens.paper : root.selected ? Qt.alpha(root.tokens.accent, 0.38) : (root.visualStyle === "navigation" || root.visualStyle === "utility") ? "transparent" : root.tokens.menuEdge
     }
     contentItem: Item {
-        TextMetrics { id: utilityMetrics; font.family: ZzzStyle.body; font.pixelSize: 17; font.weight: Font.DemiBold; text: root.text }
+        TextMetrics { id: utilityMetrics; font.family: root.tokens.body; font.pixelSize: 17; font.weight: Font.DemiBold; text: root.text }
         Item {
             id: leadingSlot
             readonly property real center: root.compact ? parent.width / 2 : root.visualStyle === "utility" ? Math.max(21,(parent.width - Math.min(utilityMetrics.width, parent.width - 44) - 42)/2 + 21) : 27
@@ -85,7 +88,7 @@ AbstractButton {
                 anchors.centerIn: parent
                 width: Math.min(37, parent.width); height: width; radius: width/2
                 visible: root.visualStyle === "navigation"
-                color: "#35363c"
+                color: root.optionsStyle && !ZzzStyle.legacy ? root.tokens.controlSurface : "#35363c"
             }
             MaterialSymbol {
                 anchors.centerIn: parent
@@ -95,7 +98,7 @@ AbstractButton {
                 text: root.iconName
                 iconSize: root.iconPixelSize
                 rotation: root.iconRotation
-                color: root.visualStyle === "utility" ? ZzzStyle.accent : root.visualStyle === "navigation" ? (root.selected ? ZzzStyle.muted : ZzzStyle.paper) : tile.foreground
+                color: root.visualStyle === "utility" ? root.tokens.accent : root.visualStyle === "navigation" ? (root.selected ? root.tokens.muted : root.tokens.paper) : tile.foreground
             }
         }
         Column {
@@ -112,7 +115,7 @@ AbstractButton {
                 text: root.text
                 color: tile.foreground
                 elide: Text.ElideRight
-                font { family: ZzzStyle.body; pixelSize: root.visualStyle === "profile" ? 17 : root.refined ? 17 : 19; weight: root.selected ? Font.Black : Font.DemiBold; italic: root.selected || root.visualStyle === "profile" }
+                font { family: root.tokens.body; pixelSize: root.visualStyle === "profile" ? 17 : root.refined ? 17 : 19; weight: root.selected ? Font.Black : Font.DemiBold; italic: root.selected || root.visualStyle === "profile" }
                 minimumPixelSize: 13
                 fontSizeMode: root.subtitle ? Text.FixedSize : Text.HorizontalFit
             }
@@ -122,7 +125,7 @@ AbstractButton {
                 text: root.subtitle
                 color: tile.secondaryForeground
                 elide: Text.ElideRight
-                font { family: ZzzStyle.body; pixelSize: 13; weight: root.visualStyle === "profile" ? Font.Medium : Font.DemiBold }
+                font { family: root.tokens.body; pixelSize: 13; weight: root.visualStyle === "profile" ? Font.Medium : Font.DemiBold }
             }
         }
         MaterialSymbol {

@@ -36,7 +36,7 @@ RowLayout {
         StyledText {
             Layout.fillWidth: true
             text: root.text
-            font.weight: Font.Black; font.family: ZzzStyle.body; color: ZzzStyle.paper
+            font.weight: Font.Black; font.family: ZzzStyle.options.body; color: ZzzStyle.options.paper
             opacity: root.enabled ? 1 : 0.4
         }
         StyledText {
@@ -53,9 +53,9 @@ RowLayout {
     StyledComboBox {
         id: comboBox
         optionsStyle: true
-        colBackground: ZzzStyle.controlSurface
-        colBackgroundHover: ZzzStyle.controlHover
-        colBackgroundActive: ZzzStyle.controlPressed
+        colBackground: ZzzStyle.options.controlSurface
+        colBackgroundHover: ZzzStyle.options.controlHover
+        colBackgroundActive: ZzzStyle.options.controlPressed
         Layout.preferredWidth: root.fieldWidth
         Layout.alignment: Qt.AlignVCenter
         enabled: root.enabled

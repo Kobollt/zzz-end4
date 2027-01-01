@@ -17,7 +17,7 @@ TextField {
     readonly property var currentMatch: matches[currentIndex] ?? null
     rightPadding: searching ? 38 : 16
     placeholderText: Translation.tr("Search settings")
-    color: ZzzStyle.paper
+    color: ZzzStyle.options.paper
     placeholderTextColor: "#ababaf"
     leftPadding: 42
     MaterialSymbol {
@@ -26,13 +26,13 @@ TextField {
         anchors.verticalCenter: parent.verticalCenter
         text: "search"
         iconSize: 20
-        color: ZzzStyle.muted
+        color: ZzzStyle.options.muted
     }
-    font.family: ZzzStyle.body
+    font.family: ZzzStyle.options.body
     background: Rectangle {
         radius: height / 2
-        color: ZzzStyle.menuCard
-        border.color: field.activeFocus ? ZzzStyle.accent : ZzzStyle.menuEdge
+        color: ZzzStyle.options.menuCard
+        border.color: field.activeFocus ? ZzzStyle.options.accent : ZzzStyle.options.menuEdge
         Behavior on border.color { ColorAnimation { duration: 125 } }
     }
     // Cache translated names when Options opens, before the first keystroke.
@@ -131,7 +131,7 @@ TextField {
         visible: field.searching
         focusPolicy: Qt.NoFocus
         onClicked: field.clearSearch()
-        contentItem: MaterialSymbol { text: "close"; iconSize: 18; color: ZzzStyle.paper }
-        background: Rectangle { radius: 16; color: parent.hovered ? "#38383c" : "transparent" }
+        contentItem: MaterialSymbol { text: "close"; iconSize: 18; color: ZzzStyle.options.paper }
+        background: Rectangle { radius: 16; color: parent.hovered ? (ZzzStyle.legacy ? "#38383c" : ZzzStyle.options.controlHover) : "transparent" }
     }
 }

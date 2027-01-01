@@ -849,8 +849,8 @@ ContentPage {
                     delegate: Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 105
-                        radius: ZzzStyle.menuRadius
-                        color: ZzzStyle.menuCard
+                        radius: ZzzStyle.options.menuRadius
+                        color: ZzzStyle.options.menuCard
                         border.width: 1
                         border.color: Appearance.colors.colLayer0Border
                         ColumnLayout {

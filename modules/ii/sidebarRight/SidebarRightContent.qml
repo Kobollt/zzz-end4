@@ -84,7 +84,11 @@ Item {
         color: Appearance.colors.colLayer0
         border.width: 1
         border.color: Appearance.colors.colLayer0Border
-        radius: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 5
+        // Preserve the existing sidebar placement; in Frame mode use the
+        // exact user frame radius so curves match instead of diverging.
+        radius: Appearance.materialEnabled ? (Config.options.bar.cornerStyle === 4
+            ? Math.max(0, Math.min(64, Config.options.bar.frameRadius)) : Appearance.material.windowRadius)
+            : Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 5
 
         ColumnLayout {
             anchors.fill: parent
@@ -313,7 +317,7 @@ Item {
                     player: root.activePlayer
                     visualizerPoints: GlobalStates.visualizerPoints
                     implicitHeight: 160
-                    radius: Appearance.rounding.normal
+                    radius: Appearance.materialEnabled ? Appearance.material.cardRadius : Appearance.rounding.normal
                 }
             }
 
@@ -436,7 +440,7 @@ Item {
                 left: parent.left
             }
             color: Appearance.colors.colLayer1
-            radius: Appearance.rounding.normal
+            radius: Appearance.materialEnabled ? Appearance.material.cardRadius : Appearance.rounding.normal
             implicitWidth: uptimeRow.implicitWidth + 24
             implicitHeight: uptimeRow.implicitHeight + 8
 

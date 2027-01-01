@@ -20,8 +20,8 @@ ContentPage {
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: page.stickyCompact ? 110 : Config.options.bar.vertical ? Math.min(390,page.height - 18) : 223
-            radius: ZzzStyle.menuRadius
-            color: ZzzStyle.menuCard
+            radius: ZzzStyle.options.menuRadius
+            color: ZzzStyle.options.menuCard
             BarSettingsPreview {
                 id: preview
                 anchors.fill: parent
@@ -34,7 +34,7 @@ ContentPage {
             visible: !preview.bar && !page.stickyCompact
             text: Translation.tr("Bar preview is unavailable on the selected screen")
             wrapMode: Text.Wrap
-            color: ZzzStyle.muted
+            color: ZzzStyle.options.muted
         }
     }
 
@@ -71,11 +71,11 @@ ContentPage {
         required property int maximum
         signal edited(int pixels)
         spacing: 10
-        MaterialSymbol { text: parent.icon; color: ZzzStyle.paper }
+        MaterialSymbol { text: parent.icon; color: ZzzStyle.options.paper }
         Text {
             text: parent.label
-            color: ZzzStyle.paper
-            font { family: ZzzStyle.body; pixelSize: 15; bold: true }
+            color: ZzzStyle.options.paper
+            font { family: ZzzStyle.options.body; pixelSize: 15; bold: true }
         }
         StyledSlider {
             id: control
@@ -87,16 +87,16 @@ ContentPage {
             value: parent.current
             onMoved: parent.edited(Math.round(value))
             usePercentTooltip: false
-            highlightColor: ZzzStyle.accent
-            trackColor: ZzzStyle.controlSurface
-            handleColor: ZzzStyle.accent
+            highlightColor: ZzzStyle.options.accent
+            trackColor: ZzzStyle.options.controlSurface
+            handleColor: ZzzStyle.options.accent
             Accessible.name: parent.label
         }
         Text {
             Layout.preferredWidth: 55
             text: Math.round(control.value) + " px"
-            color: ZzzStyle.paper
-            font { family: ZzzStyle.body; pixelSize: 15; bold: true }
+            color: ZzzStyle.options.paper
+            font { family: ZzzStyle.options.body; pixelSize: 15; bold: true }
         }
     }
 
@@ -191,7 +191,7 @@ ContentPage {
                         id: allRow
                         Layout.fillWidth: true
                         implicitHeight: allSwitchItem.implicitHeight + 16 + 8
-                        color: ZzzStyle.menuCard
+                        color: ZzzStyle.options.menuCard
                         topLeftRadius: Appearance.rounding.normal
                         topRightRadius: Appearance.rounding.normal
                         bottomLeftRadius: Appearance.rounding.unsharpenmore
@@ -225,7 +225,7 @@ ContentPage {
 
                             Layout.fillWidth: true
                             implicitHeight: switchItem.implicitHeight + 16 + 8
-                            color: ZzzStyle.menuCard
+                            color: ZzzStyle.options.menuCard
                             topLeftRadius:     Appearance.rounding.unsharpenmore
                             topRightRadius:    Appearance.rounding.unsharpenmore
                             bottomLeftRadius:  isLast ? Appearance.rounding.normal : Appearance.rounding.unsharpenmore
@@ -282,8 +282,8 @@ ContentPage {
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: leftLane.implicitHeight + 24
-                    radius: ZzzStyle.menuRadius
-                    color: ZzzStyle.menuCard
+                    radius: ZzzStyle.options.menuRadius
+                    color: ZzzStyle.options.menuCard
                     LayoutSection {
                         id: leftLane
                         anchors.fill: parent; anchors.margins: 12
@@ -300,8 +300,8 @@ ContentPage {
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: middleLane.implicitHeight + 24
-                    radius: ZzzStyle.menuRadius
-                    color: ZzzStyle.menuCard
+                    radius: ZzzStyle.options.menuRadius
+                    color: ZzzStyle.options.menuCard
                     LayoutSection {
                         id: middleLane
                         anchors.fill: parent; anchors.margins: 12
@@ -318,8 +318,8 @@ ContentPage {
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: rightLane.implicitHeight + 24
-                    radius: ZzzStyle.menuRadius
-                    color: ZzzStyle.menuCard
+                    radius: ZzzStyle.options.menuRadius
+                    color: ZzzStyle.options.menuCard
                     LayoutSection {
                         id: rightLane
                         anchors.fill: parent; anchors.margins: 12

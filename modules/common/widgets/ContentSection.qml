@@ -28,13 +28,13 @@ ColumnLayout {
             text: root.icon
             iconSize: Appearance.font.pixelSize.large + 1
 
-            color: ZzzStyle.accent
+            color: ZzzStyle.options.accent
         }
         StyledText {
             text: root.title
             font.pixelSize: 23
-            font.family: ZzzStyle.body; font.italic: true; font.weight: Font.Black
-            color: ZzzStyle.paper
+            font.family: ZzzStyle.options.body; font.italic: ZzzStyle.legacy || ZzzStyle.arcade; font.weight: Font.Black
+            color: ZzzStyle.options.paper
         }
     }
     ColumnLayout {

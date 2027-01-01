@@ -15,6 +15,59 @@ Singleton {
     property QtObject sizes
     property string syntaxHighlightingTheme
 
+    // Derived material roles only; the raw Matugen palette is never rewritten.
+    readonly property string surfaceStyle: ["frosted", "zzz-native", "liquid"].includes(Config.options.appearance.surfaceStyle)
+        ? Config.options.appearance.surfaceStyle : "legacy"
+    readonly property bool materialEnabled: surfaceStyle !== "legacy"
+    readonly property bool effectiveDark: materialEnabled && !Config.options.appearance.wallpaperTheming.enableAppsAndShell
+        && ["dark", "light"].includes(Config.options.appearance.surfaceMode)
+        ? Config.options.appearance.surfaceMode === "dark" : m3colors.darkmode
+    readonly property var material: materialFor(surfaceStyle)
+    // Returns false for the existing Matugen/system-mode workflow.
+    function selectBuiltinMode(dark) {
+        if (!materialEnabled || Config.options.appearance.wallpaperTheming.enableAppsAndShell) return false
+        Config.options.appearance.surfaceMode = dark ? "dark" : "light"
+        return true
+    }
+    function materialFor(id) {
+        const dark = effectiveDark
+        const generated = Config.options.appearance.wallpaperTheming.enableAppsAndShell
+        const arcade = id === "zzz-native", liquid = id === "liquid"
+        const existing = id === "legacy" || (id === "frosted" && generated)
+        function tint(nativeColor, oldColor) {
+            return Qt.color(generated ? ColorUtils.mix(nativeColor, oldColor, 0.72) : nativeColor)
+        }
+        let bg = m3colors.m3background, panel = m3colors.m3surfaceContainerLow
+        let tile = m3colors.m3surfaceContainer, high = m3colors.m3surfaceContainerHigh
+        let highest = m3colors.m3surfaceContainerHighest
+        let paper = dark ? "#f4f3f1" : "#202127", muted = dark ? "#bcbcc5" : "#535460"
+        let accent = dark ? "#eeebe6" : "#343541", onAccent = dark ? "#18181b" : "#ffffff"
+        if (existing) {
+            paper = m3colors.m3onSurface; muted = m3colors.m3onSurfaceVariant
+            accent = m3colors.m3primary; onAccent = m3colors.m3onPrimary
+        } else if (arcade || liquid) {
+            bg = tint(dark ? (arcade ? "#101012" : "#151a32") : (arcade ? "#ecebef" : "#e9f3ff"), bg)
+            panel = tint(dark ? (arcade ? "#212124" : "#282e4c") : (arcade ? "#faf9fb" : "#f5faff"), panel)
+            tile = tint(dark ? (arcade ? "#2d2d30" : "#373f60") : (arcade ? "#e2e1e4" : "#d9e8f8"), tile)
+            high = tint(dark ? (arcade ? "#424245" : "#4a5578") : (arcade ? "#d4d3d9" : "#c2dcf5"), high)
+            highest = ColorUtils.mix(high, paper, 0.88)
+            accent = dark ? (arcade ? "#ffcf32" : "#b5eaff") : (arcade ? "#795100" : "#005f87")
+            onAccent = dark ? (arcade ? "#17130a" : "#0b1c2a") : "#ffffff"
+        } else {
+            bg = dark ? "#151519" : "#f0f0f3"
+            panel = dark ? "#222228" : "#fafafd"
+            tile = dark ? "#303036" : "#e4e4ea"
+            high = dark ? "#414149" : "#d3d4dc"
+            highest = dark ? "#4b4b54" : "#c4c6cf"
+        }
+        return { background: Qt.color(bg), panel: Qt.color(panel), tile: Qt.color(tile),
+            high: Qt.color(high), highest: Qt.color(highest), paper: Qt.color(paper),
+            muted: Qt.color(muted), accent: Qt.color(accent), onAccent: Qt.color(onAccent),
+            windowRadius: id === "legacy" ? 24 : arcade ? 19 : liquid ? 38 : 26,
+            cardRadius: id === "legacy" ? 19 : arcade ? 12 : liquid ? 21 : 19,
+            windowAlpha: id === "legacy" ? .85 : arcade ? 1 : liquid ? (dark ? .51 : .65) : Math.max(.72, .83 * (1 - Math.max(0, backgroundTransparency))) }
+    }
+
     // Transparency. The quadratic functions were derived from analysis of hand-picked transparency values.
     ColorQuantizer {
         id: wallColorQuant
@@ -28,7 +81,7 @@ Singleton {
     property real autoBackgroundTransparency: { // y = 0.5768x^2 - 0.759x + 0.2896
         let x = wallpaperVibrancy
         let y = 0.5768 * (x * x) - 0.759 * (x) + 0.2896
-        return Math.max(0, Math.min(0.22, y)) - 0.12 * (m3colors.darkmode ? 0 : 1)
+        return Math.max(0, Math.min(0.22, y)) - 0.12 * (effectiveDark ? 0 : 1)
     }
     property real autoContentTransparency: 0.9
     property real backgroundTransparency: Config?.options.appearance.transparency.enable ? Config?.options.appearance.transparency.automatic ? autoBackgroundTransparency : Config?.options.appearance.transparency.backgroundTransparency : 0
@@ -122,85 +175,85 @@ Singleton {
         property color colDockShadow: "#80000000"
         property color colDockAccentDim: ColorUtils.transparentize("#E9FF4A", 0.35)
 
-        property color colSubtext: m3colors.m3outline
+        property color colSubtext: root.materialEnabled ? root.material.muted : m3colors.m3outline
         // Layer 0
-        property color colLayer0Base: ColorUtils.mix(m3colors.m3background, m3colors.m3primary, Config.options.appearance.extraBackgroundTint ? 0.99 : 1)
+        property color colLayer0Base: ColorUtils.mix(root.materialEnabled ? root.material.background : m3colors.m3background, root.materialEnabled ? root.material.accent : m3colors.m3primary, Config.options.appearance.extraBackgroundTint ? 0.99 : 1)
         property color colLayer0: ColorUtils.transparentize(colLayer0Base, root.backgroundTransparency)
-        property color colOnLayer0: m3colors.m3onBackground
+        property color colOnLayer0: root.materialEnabled ? root.material.paper : m3colors.m3onBackground
         property color colLayer0Hover: ColorUtils.transparentize(ColorUtils.mix(colLayer0, colOnLayer0, 0.9, root.contentTransparency))
         property color colLayer0Active: ColorUtils.transparentize(ColorUtils.mix(colLayer0, colOnLayer0, 0.8, root.contentTransparency))
-        property color colLayer0Border: ColorUtils.mix(root.m3colors.m3outlineVariant, colLayer0, 0.4)
+        property color colLayer0Border: ColorUtils.mix(root.materialEnabled ? root.material.muted : root.m3colors.m3outlineVariant, colLayer0, 0.4)
         // Layer 1
-        property color colLayer1Base: m3colors.m3surfaceContainerLow
+        property color colLayer1Base: root.materialEnabled ? root.material.panel : m3colors.m3surfaceContainerLow
         property color colLayer1: ColorUtils.solveOverlayColor(colLayer0Base, colLayer1Base, 1 - root.contentTransparency);
-        property color colOnLayer1: m3colors.m3onSurfaceVariant;
+        property color colOnLayer1: root.materialEnabled ? root.material.muted : m3colors.m3onSurfaceVariant;
         property color colOnLayer1Inactive: ColorUtils.mix(colOnLayer1, colLayer1, 0.45);
         property color colLayer1Hover: ColorUtils.transparentize(ColorUtils.mix(colLayer1, colOnLayer1, 0.92), root.contentTransparency)
         property color colLayer1Active: ColorUtils.transparentize(ColorUtils.mix(colLayer1, colOnLayer1, 0.85), root.contentTransparency);
         // Layer 2
-        property color colLayer2Base: m3colors.m3surfaceContainer
+        property color colLayer2Base: root.materialEnabled ? root.material.tile : m3colors.m3surfaceContainer
         property color colLayer2: ColorUtils.solveOverlayColor(colLayer1Base, colLayer2Base, 1 - root.contentTransparency)
         property color colLayer2Hover: ColorUtils.solveOverlayColor(colLayer1Base, ColorUtils.mix(colLayer2Base, colOnLayer2, 0.90), 1 - root.contentTransparency)
         property color colLayer2Active: ColorUtils.solveOverlayColor(colLayer1Base, ColorUtils.mix(colLayer2Base, colOnLayer2, 0.80), 1 - root.contentTransparency);
-        property color colLayer2Disabled: ColorUtils.solveOverlayColor(colLayer1Base, ColorUtils.mix(colLayer2Base, m3colors.m3background, 0.8), 1 - root.contentTransparency);
-        property color colOnLayer2: m3colors.m3onSurface;
-        property color colOnLayer2Disabled: ColorUtils.mix(colOnLayer2, m3colors.m3background, 0.4);
+        property color colLayer2Disabled: ColorUtils.solveOverlayColor(colLayer1Base, ColorUtils.mix(colLayer2Base, root.materialEnabled ? root.material.background : m3colors.m3background, 0.8), 1 - root.contentTransparency);
+        property color colOnLayer2: root.materialEnabled ? root.material.paper : m3colors.m3onSurface;
+        property color colOnLayer2Disabled: ColorUtils.mix(colOnLayer2, root.materialEnabled ? root.material.background : m3colors.m3background, 0.4);
         // Layer 3
-        property color colLayer3Base: m3colors.m3surfaceContainerHigh
+        property color colLayer3Base: root.materialEnabled ? root.material.high : m3colors.m3surfaceContainerHigh
         property color colLayer3: ColorUtils.solveOverlayColor(colLayer2Base, colLayer3Base, 1 - root.contentTransparency)
         property color colLayer3Hover: ColorUtils.solveOverlayColor(colLayer2Base, ColorUtils.mix(colLayer3Base, colOnLayer3, 0.90), 1 - root.contentTransparency)
         property color colLayer3Active: ColorUtils.solveOverlayColor(colLayer2Base, ColorUtils.mix(colLayer3Base, colOnLayer3, 0.80), 1 - root.contentTransparency);
-        property color colOnLayer3: m3colors.m3onSurface;
+        property color colOnLayer3: root.materialEnabled ? root.material.paper : m3colors.m3onSurface;
         // Layer 4
-        property color colLayer4Base: m3colors.m3surfaceContainerHighest
+        property color colLayer4Base: root.materialEnabled ? root.material.highest : m3colors.m3surfaceContainerHighest
         property color colLayer4: ColorUtils.solveOverlayColor(colLayer3Base, colLayer4Base, 1 - root.contentTransparency)
         property color colLayer4Hover: ColorUtils.solveOverlayColor(colLayer3Base, ColorUtils.mix(colLayer4Base, colOnLayer4, 0.90), 1 - root.contentTransparency)
         property color colLayer4Active: ColorUtils.solveOverlayColor(colLayer3Base, ColorUtils.mix(colLayer4Base, colOnLayer4, 0.80), 1 - root.contentTransparency);
-        property color colOnLayer4: m3colors.m3onSurface;
+        property color colOnLayer4: root.materialEnabled ? root.material.paper : m3colors.m3onSurface;
         // Primary
-        property color colPrimary: m3colors.m3primary
-        property color colOnPrimary: m3colors.m3onPrimary
+        property color colPrimary: root.materialEnabled ? root.material.accent : m3colors.m3primary
+        property color colOnPrimary: root.materialEnabled ? root.material.onAccent : m3colors.m3onPrimary
         property color colPrimaryHover: ColorUtils.mix(colors.colPrimary, colLayer1Hover, 0.87)
         property color colPrimaryActive: ColorUtils.mix(colors.colPrimary, colLayer1Active, 0.7)
-        property color colPrimaryContainer: m3colors.m3primaryContainer
+        property color colPrimaryContainer: root.materialEnabled ? ColorUtils.mix(root.material.panel, root.material.accent, .72) : m3colors.m3primaryContainer
         property color colPrimaryContainerHover: ColorUtils.mix(colors.colPrimaryContainer, colors.colOnPrimaryContainer, 0.9)
         property color colPrimaryContainerActive: ColorUtils.mix(colors.colPrimaryContainer, colors.colOnPrimaryContainer, 0.8)
-        property color colOnPrimaryContainer: m3colors.m3onPrimaryContainer
+        property color colOnPrimaryContainer: root.materialEnabled ? root.material.paper : m3colors.m3onPrimaryContainer
         // Secondary
         property color colSecondary: m3colors.m3secondary
         property color colSecondaryHover: ColorUtils.mix(m3colors.m3secondary, colLayer1Hover, 0.85)
         property color colSecondaryActive: ColorUtils.mix(m3colors.m3secondary, colLayer1Active, 0.4)
         property color colOnSecondary: m3colors.m3onSecondary
-        property color colSecondaryContainer: m3colors.m3secondaryContainer
-        property color colSecondaryContainerHover: ColorUtils.mix(m3colors.m3secondaryContainer, m3colors.m3onSecondaryContainer, 0.90)
-        property color colSecondaryContainerActive: ColorUtils.mix(m3colors.m3secondaryContainer, m3colors.m3onSecondaryContainer, 0.54)
-        property color colOnSecondaryContainer: m3colors.m3onSecondaryContainer
+        property color colSecondaryContainer: root.materialEnabled ? ColorUtils.mix(root.material.panel, root.material.accent, .85) : m3colors.m3secondaryContainer
+        property color colSecondaryContainerHover: ColorUtils.mix(colSecondaryContainer, colOnSecondaryContainer, 0.90)
+        property color colSecondaryContainerActive: ColorUtils.mix(colSecondaryContainer, colOnSecondaryContainer, 0.54)
+        property color colOnSecondaryContainer: root.materialEnabled ? root.material.paper : m3colors.m3onSecondaryContainer
         // Tertiary
         property color colTertiary: m3colors.m3tertiary
         property color colTertiaryHover: ColorUtils.mix(m3colors.m3tertiary, colLayer1Hover, 0.85)
         property color colTertiaryActive: ColorUtils.mix(m3colors.m3tertiary, colLayer1Active, 0.4)
-        property color colTertiaryContainer: m3colors.m3tertiaryContainer
-        property color colTertiaryContainerHover: ColorUtils.mix(m3colors.m3tertiaryContainer, m3colors.m3onTertiaryContainer, 0.90)
-        property color colTertiaryContainerActive: ColorUtils.mix(m3colors.m3tertiaryContainer, colLayer1Active, 0.54)
+        property color colTertiaryContainer: root.materialEnabled ? root.material.high : m3colors.m3tertiaryContainer
+        property color colTertiaryContainerHover: ColorUtils.mix(colTertiaryContainer, colOnTertiaryContainer, 0.90)
+        property color colTertiaryContainerActive: ColorUtils.mix(colTertiaryContainer, colLayer1Active, 0.54)
         property color colOnTertiary: m3colors.m3onTertiary
-        property color colOnTertiaryContainer: m3colors.m3onTertiaryContainer
+        property color colOnTertiaryContainer: root.materialEnabled ? root.material.paper : m3colors.m3onTertiaryContainer
         // Surface
-        property color colBackgroundSurfaceContainer: ColorUtils.transparentize(m3colors.m3surfaceContainer, root.backgroundTransparency)
-        property color colSurfaceContainerLow: ColorUtils.solveOverlayColor(m3colors.m3background, m3colors.m3surfaceContainerLow, 1 - root.contentTransparency)
-        property color colSurfaceContainer: ColorUtils.solveOverlayColor(m3colors.m3surfaceContainerLow, m3colors.m3surfaceContainer, 1 - root.contentTransparency)
-        property color colSurfaceContainerHigh: ColorUtils.solveOverlayColor(m3colors.m3surfaceContainer, m3colors.m3surfaceContainerHigh, 1 - root.contentTransparency)
-        property color colSurfaceContainerHighest: ColorUtils.solveOverlayColor(m3colors.m3surfaceContainerHigh, m3colors.m3surfaceContainerHighest, 1 - root.contentTransparency)
-        property color colSurfaceContainerHighestHover: ColorUtils.mix(m3colors.m3surfaceContainerHighest, m3colors.m3onSurface, 0.95)
-        property color colSurfaceContainerHighestActive: ColorUtils.mix(m3colors.m3surfaceContainerHighest, m3colors.m3onSurface, 0.85)
-        property color colOnSurface: m3colors.m3onSurface
-        property color colOnSurfaceVariant: m3colors.m3onSurfaceVariant
+        property color colBackgroundSurfaceContainer: ColorUtils.transparentize(root.materialEnabled ? root.material.tile : m3colors.m3surfaceContainer, root.backgroundTransparency)
+        property color colSurfaceContainerLow: root.materialEnabled ? colLayer1 : ColorUtils.solveOverlayColor(m3colors.m3background, m3colors.m3surfaceContainerLow, 1 - root.contentTransparency)
+        property color colSurfaceContainer: root.materialEnabled ? colLayer2 : ColorUtils.solveOverlayColor(m3colors.m3surfaceContainerLow, m3colors.m3surfaceContainer, 1 - root.contentTransparency)
+        property color colSurfaceContainerHigh: root.materialEnabled ? colLayer3 : ColorUtils.solveOverlayColor(m3colors.m3surfaceContainer, m3colors.m3surfaceContainerHigh, 1 - root.contentTransparency)
+        property color colSurfaceContainerHighest: root.materialEnabled ? colLayer4 : ColorUtils.solveOverlayColor(m3colors.m3surfaceContainerHigh, m3colors.m3surfaceContainerHighest, 1 - root.contentTransparency)
+        property color colSurfaceContainerHighestHover: ColorUtils.mix(root.materialEnabled ? root.material.highest : m3colors.m3surfaceContainerHighest, colOnSurface, 0.95)
+        property color colSurfaceContainerHighestActive: ColorUtils.mix(root.materialEnabled ? root.material.highest : m3colors.m3surfaceContainerHighest, colOnSurface, 0.85)
+        property color colOnSurface: root.materialEnabled ? root.material.paper : m3colors.m3onSurface
+        property color colOnSurfaceVariant: root.materialEnabled ? root.material.muted : m3colors.m3onSurfaceVariant
         // Misc
         property color colTooltip: m3colors.m3inverseSurface
         property color colOnTooltip: m3colors.m3inverseOnSurface
         property color colScrim: ColorUtils.transparentize(m3colors.m3scrim, 0.5)
         property color colShadow: ColorUtils.transparentize(m3colors.m3shadow, 0.7)
-        property color colOutline: m3colors.m3outline
-        property color colOutlineVariant: m3colors.m3outlineVariant
+        property color colOutline: root.materialEnabled ? root.material.muted : m3colors.m3outline
+        property color colOutlineVariant: root.materialEnabled ? ColorUtils.mix(root.material.muted, root.material.background, .68) : m3colors.m3outlineVariant
         property color colError: m3colors.m3error
         property color colErrorHover: ColorUtils.mix(m3colors.m3error, colLayer1Hover, 0.85)
         property color colErrorActive: ColorUtils.mix(m3colors.m3error, colLayer1Active, 0.7)

@@ -126,6 +126,8 @@ Singleton {
                     time: 0
                 };
             }
+            // If an older notification lacks an app icon, keep a later explicit icon.
+            if (!groups[notif.appName].appIcon && notif.appIcon) groups[notif.appName].appIcon = notif.appIcon;
             groups[notif.appName].notifications.push(notif);
             // Always set to the latest time in the group
             groups[notif.appName].time = latestTimeForApp[notif.appName] || notif.time;

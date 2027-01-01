@@ -36,10 +36,6 @@ MouseArea {
         }
         event.accepted = true;
     }
-    onEntered: {
-        tooltip.text = TrayService.getTooltipForItem(root.item);
-    }
-
     Loader {
         id: menu
         function open() {
@@ -98,9 +94,13 @@ MouseArea {
 
     PopupToolTip {
         id: tooltip
+        pearl: true
+        text: TrayService.getTooltipForItem(root.item)
         extraVisibleCondition: root.containsMouse && !menu.active
         alternativeVisibleCondition: extraVisibleCondition
-        anchorEdges: (!Config.options.bar.bottom && !Config.options.bar.vertical) ? Edges.Bottom : Edges.Top
+        anchorEdges: Config.options.bar.vertical
+            ? (Config.options.bar.bottom ? Edges.Left : Edges.Right)
+            : (Config.options.bar.bottom ? Edges.Top : Edges.Bottom)
     }
 
 }

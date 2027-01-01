@@ -64,8 +64,8 @@ Item {
         Text {
             Layout.fillWidth: true
             text: Translation.tr("Bar preview")
-            font { family: ZzzStyle.body; pixelSize: 20; italic: true; weight: Font.Black }
-            color: ZzzStyle.paper
+            font { family: ZzzStyle.options.body; pixelSize: 20; italic: true; weight: Font.Black }
+            color: ZzzStyle.options.paper
             elide: Text.ElideRight
         }
         Rectangle {
@@ -74,7 +74,7 @@ Item {
             Layout.fillHeight: !root.stickyDetail || root.vertical
             Layout.preferredHeight: root.stickyDetail && !root.vertical ? 28 : -1
             radius: 12
-            color: ZzzStyle.menuCard
+            color: ZzzStyle.options.menuCard
             Item {
                 id: desktop
                 anchors.fill: parent
@@ -140,8 +140,8 @@ Item {
             text: [root.vertical ? (root.opposite ? Translation.tr("Right") : Translation.tr("Left")) : (root.opposite ? Translation.tr("Bottom") : Translation.tr("Top")),
                 ["Hug","Float","Islands","M3",Translation.tr("Frame")][root.style] ?? "",
                 root.framed ? root.barOptions.frameThickness + " px · R " + root.barOptions.frameRadius + " px" : Translation.tr("Preview only")].join(" · ")
-            color: ZzzStyle.muted
-            font { family: ZzzStyle.body; pixelSize: 12 }
+            color: ZzzStyle.options.muted
+            font { family: ZzzStyle.options.body; pixelSize: 12 }
             elide: Text.ElideRight
         }
     }

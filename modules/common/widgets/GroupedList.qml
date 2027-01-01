@@ -6,12 +6,12 @@ import "../functions/OptionsViewport.js" as Viewport
 
 Rectangle {
     id: root
-    color: optionsStyle ? ZzzStyle.menuCard : "transparent"
-    radius: optionsStyle ? ZzzStyle.menuRadius : 0
+    color: optionsStyle ? ZzzStyle.options.menuCard : "transparent"
+    radius: optionsStyle ? ZzzStyle.options.menuRadius : 0
     property bool optionsStyle: false
     default property list<Item> items
-    property real bigRadius: optionsStyle ? ZzzStyle.menuRadius : Appearance.rounding.normal
-    property real smallRadius: optionsStyle ? ZzzStyle.menuRadius : Appearance.rounding.unsharpenmore
+    property real bigRadius: optionsStyle ? ZzzStyle.options.menuRadius : Appearance.rounding.normal
+    property real smallRadius: optionsStyle ? ZzzStyle.options.menuRadius : Appearance.rounding.unsharpenmore
     property color bgcolor: Appearance.colors.colLayer1
     property real itemVerticalPadding: optionsStyle ? 16 : 24
     readonly property Item scrollViewport: root.optionsStyle ? Viewport.find(root) : null
@@ -45,10 +45,10 @@ Rectangle {
                     || Viewport.near(row, root.scrollViewport) ? 1 : 0
                 Layout.fillWidth: true
                 implicitHeight: (root.items[index]?.implicitHeight ?? 0) + root.itemVerticalPadding
-                color: root.optionsStyle ? hover.hovered ? "#0affffff" : "transparent" : root.bgcolor
+                color: root.optionsStyle ? hover.hovered ? (ZzzStyle.legacy ? "#0affffff" : ZzzStyle.options.menuHover) : "transparent" : root.bgcolor
                 HoverHandler { id: hover; enabled: root.optionsStyle }
                 border.width: 0
-                border.color: "#13ffffff"
+                border.color: ZzzStyle.legacy ? "#13ffffff" : ZzzStyle.options.menuEdge
                 Behavior on color {
                     enabled: !root.optionsStyle || (WM.compositor === "niri" ? NiriConfig.options.animations.enable : Config.options.hyprland.animations.enable)
                     ColorAnimation { duration: 125; easing.type: Easing.OutCubic }
